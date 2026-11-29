@@ -82,6 +82,12 @@ canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%;
 .cta.music { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .cta.music svg { width: 16px; height: 16px; fill: currentColor; }
 .cta:active { transform: translateY(1px) scale(.98); }
 .ctarow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.diffsw { display: inline-flex; align-items: center; gap: 10px; font: 800 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: #cfc7ef; }
+.diffsw .pill { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(6,2,26,.85); border: 1px solid rgba(255,255,255,.18); }
+.diffsw button { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #b3aad8; font: inherit; letter-spacing: .12em; padding: 9px 16px; border-radius: 999px; cursor: pointer; min-height: 38px; min-width: 72px; touch-action: manipulation; }
+.diffsw button[aria-checked="true"] { background: linear-gradient(90deg, #00c2ff, #8a2bff); color: #fff; }
+.diffsw button[data-diff="hard"][aria-checked="true"] { background: linear-gradient(90deg, #ff2e4d, #ff2bd6); }
+.diffsw button:focus-visible { outline: 2px solid #00e5ff; outline-offset: 2px; }
 .sub { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
 .result h2, #pauseMenu h2, #dives h2 { margin: 0; font: 400 clamp(28px, 8vw, 50px) var(--display); color: #fff; text-shadow: 0 0 12px var(--accent), 0 0 30px var(--glow); text-wrap: balance; }
 .big { font: 400 clamp(40px, 12vw, 72px)/1 var(--display); color: #fff; text-shadow: 0 0 14px var(--accent); font-variant-numeric: tabular-nums; }
@@ -125,7 +131,7 @@ canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%;
   #menu > * { margin: 0; justify-self: center; }
   #menu .logo { grid-area: 1 / 1; } #menu .tag { grid-area: 2 / 1; } #menu .ctarow { grid-area: 3 / 1; } #menu #menuBest { grid-area: 4 / 1; } #menu .how { grid-area: 5 / 1 / 7 / 2; font-size: 12px; line-height: 1.4; }
   #menu .skins { grid-area: 1 / 2 / 3 / 3; align-self: center; grid-template-columns: repeat(4, 54px); gap: 6px; } #menu .skin { width: 54px; height: 40px; } #menu .skin canvas { width: 46px; height: 28px; }
-  #menu .skinname { grid-area: 3 / 2; } #menu .music { grid-area: 4 / 2; align-self: start; } #menu .gfx-row { grid-area: 5 / 2; }
+  #menu .skinname { grid-area: 3 / 2; } #menu .music { grid-area: 4 / 2; align-self: start; } #menu .diffsw { grid-area: 4 / 2; } #menu .gfx-row { grid-area: 5 / 2; }
   #win, #over { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 340px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 8px; }
   #win > *, #over > * { margin: 0; justify-self: center; }
   #win h2, #over h2 { grid-column: 1 / 3; }
@@ -158,6 +164,7 @@ canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%;
   <h1 class="logo">NIGHT REEF</h1>
   <p class="tag">A reef that glows in the dark. Eat smaller fish, grow, and become the biggest light in the deep.</p>
   <div class="ctarow"><button class="cta" id="play">Play</button><button class="cta ghost" id="divesBtn">Dives</button></div>
+  <div class="diffsw" id="diffSw"><span class="lbl" id="diffLbl">Difficulty</span><span class="pill" role="radiogroup" aria-labelledby="diffLbl"><button type="button" role="radio" data-diff="normal" title="Prey tire sooner, hunters give up sooner, and you grow faster">Normal</button><button type="button" role="radio" data-diff="hard" title="Quick prey, relentless hunters, slower growth and two lives">Hard</button></span></div>
   <div class="sub" id="menuBest"></div>
   <div class="skins" id="skins" role="radiogroup" aria-label="Your fish"></div>
   <div class="skinname" id="skinName"></div>
@@ -936,6 +943,15 @@ const RAINBOW = (t, o = 0) => { const h = ((t * 0.35 + o) % 1 + 1) % 1, f = (n) 
 
 // ---------- the reef's creatures: s is body length in world units; you can eat anything clearly smaller than you ----------
 const EAT_K = 0.86, THREAT_K = 1.12;
+// two ways to play. Normal: prey that tire sooner and run slower, hunters that notice you later and give up sooner, faster growth.
+// Hard: quick prey, relentless hunters, slower growth and two lives.
+const DIFF = {
+  normal: { id: "normal", lives: 3, flee: 0.8, fleeR: [80, 1.0], fleeE: [0.9, 1.3], tired: 0.45, recover: 0.35, puff: 0.85, chase: 0.85, chaseUp: 0.15, detect: [180, 1.5],
+    stam: [2.2, 3.4], rest: [3.5, 5.5], lungeCD: 3.6, lungeR: 140, lunge: 1.7, bite: 0.9, thr: [3, 7], calm: 12, grow: 8.5, growCap: 0.105, feast: 1.1, par: 150 },
+  hard: { id: "hard", lives: 2, flee: 1.0, fleeR: [95, 1.3], fleeE: [1.2, 1.8], tired: 0.55, recover: 0.45, puff: 1.0, chase: 1.0, chaseUp: 0.25, detect: [250, 2.1],
+    stam: [3.5, 5.5], rest: [2.6, 4.2], lungeCD: 2.6, lungeR: 170, lunge: 1.9, bite: 1.0, thr: [2, 4], calm: 7, grow: 10, growCap: 0.09, feast: 1.0, par: 180 },
+};
+let D = DIFF.normal;
 const SP = {
   shrimp:  { name: "Glow shrimp",  s: 12,  speed: 55,  flee: 215, hz: 4,   c1: NEON.orange, c2: NEON.pink,   pts: 10,  group: [3, 5],  depth: [0.93, 1] },
   fry:     { name: "Sparkfry",     s: 14,  speed: 100, flee: 185, hz: 9,   c1: NEON.cyan,   c2: NEON.white,  pts: 10,  group: [7, 12], depth: [0.05, 0.75] },
@@ -982,10 +998,15 @@ const SKINS = [
 const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
 // ---------- saved progress ----------
-let save = { unlocked: 0, stars: [], best: [], skin: "lumi", hinted: false };
+let save = { unlocked: 0, stars: [], best: [], skin: "lumi", hinted: false, mode: "normal", hard: { stars: [], best: [] } };
 try { const s = JSON.parse(store.get("reef-save") || "null"); if (s && typeof s === "object") save = Object.assign(save, s); } catch (e) { /* a broken save starts fresh */ }
+if (!save.hard || typeof save.hard !== "object") save.hard = {};
+for (const o of [save, save.hard]) for (const k of ["stars", "best"]) if (!Array.isArray(o[k])) o[k] = [];
 const persist = () => store.set("reef-save", JSON.stringify(save));
-const totalStars = () => save.stars.reduce((a, b) => a + (b || 0), 0);
+const modeOf = () => (save.mode === "hard" ? "hard" : "normal");
+const recs = (m = modeOf()) => (m === "hard" ? save.hard : save);   // stars and best scores for Normal (kept where they always were) or Hard
+// stars count once per dive (the better of Normal and Hard), so Hard stars help unlock fish too
+const totalStars = () => { let n = 0; for (let i = 0; i < Math.max(save.stars.length, save.hard.stars.length); i++) n += Math.max(save.stars[i] || 0, save.hard.stars[i] || 0); return n; };
 
 // ---------- the reef: floor, coral, kelp, urchins, the far reef ----------
 const WW = 4200, WH = 1700;
@@ -1071,12 +1092,12 @@ let me = null, fish = [], pearls = [], parts = [], pops = [], uid = 1, groupId =
 const groups = new Map();
 function makeMe() {
   return { x: 420, y: WH * 0.36, vx: 0, vy: 0, m: sq(TIERS[0]), s: TIERS[0], tier: 0, face: 1, flip: 1, ph: 0, tilt: 0, mouth: 0, chomp: 0, dashT: 0, dashCD: 0, inv: 0, stun: 0, shield: 0,
-    vortexT: 0, inkT: 0, surgeT: 0, frenzyT: 0, fz: 0, combo: 0, lastEat: -9, dead: false, deadT: 0, lives: 3, lost: 0 };
+    vortexT: 0, inkT: 0, surgeT: 0, frenzyT: 0, fz: 0, combo: 0, lastEat: -9, dead: false, deadT: 0, lives: D.lives, lost: 0 };
 }
 function makeFish(sp, x, y, gid = 0, scale = rnd(0.88, 1.16)) {
   const S = SP[sp], dir = Math.random() < 0.5 ? -1 : 1;
   return { id: uid++, sp, S, s: S.s * scale, x, y, vx: 0, vy: 0, face: dir, flip: dir, dir, ph: Math.random() * TAU, gid, cruise: rnd(0.55, 1), wt: rnd(0.5, 3), prefY: y,
-    mode: "swim", stam: rnd(3.5, 5.5), restT: 0, fleeE: rnd(1.2, 1.8), inf: 0, infT: 0, lunge: 0, lungeCD: rnd(0.5, 2), pulse: Math.random() * TAU, eatCD: 0, huntT: 0, prey: null, a: 0, gone: false, hopT: rnd(0.5, 2) };
+    mode: "swim", stam: rnd(D.stam[0], D.stam[1]), restT: 0, fleeE: rnd(D.fleeE[0], D.fleeE[1]), inf: 0, infT: 0, lunge: 0, lungeCD: rnd(0.5, 2), pulse: Math.random() * TAU, eatCD: 0, huntT: 0, prey: null, a: 0, gone: false, hopT: rnd(0.5, 2) };
 }
 const canEat = (big, small) => effS(small) < big.s * EAT_K;
 const effS = (f) => (f.sp === "puff" ? f.s * (1 + f.inf * 0.8) : f.s);
@@ -1091,14 +1112,14 @@ function spawnGroup(sp, x, dir, yIn) {
   for (let i = 0; i < n; i++) { const f = makeFish(sp, clamp(x + (n > 1 ? rnd(-55, 55) : 0), 30, WW - 30), y + (n > 1 ? rnd(-36, 36) : 0), gid);
     f.y = clamp(f.y, f.s * 0.5 + 12, floorY(f.x) - f.s * 0.5 - 8); f.dir = f.face = f.flip = dir; f.vx = dir * S.speed * 0.5; f.prefY = f.y; fish.push(f); }
 }
-const maxThreats = (tier) => clamp(1 + Math.floor(tier / 2) + Math.floor(dive / 5), 1, 4);
+const maxThreats = (tier) => clamp(1 + Math.floor(tier / D.thr[0]) + Math.floor(dive / D.thr[1]), 1, 4);
 const fishWeight = (f) => (f.s < 17 ? 0.3 : 1);
 function pickSpecies() {
   const tier = me ? me.tier : 1; let threats = 0, glooms = 0;
   for (const f of fish) { if (me && isThreat(f)) threats++; if (f.sp === "gloom") glooms++; }
   for (let i = 0; i < 8; i++) { const sp = wpick(POOL[tier]), S = SP[sp];
     if (sp === "gloom" && (glooms > 0 || tier < 2)) continue;
-    if (me && S.bite && S.s * 0.95 > me.s * THREAT_K && (threats >= maxThreats(tier) || (state === "play" && diveT < 9))) continue;   // a calm start, then a few hunters at a time
+    if (me && S.bite && S.s * 0.95 > me.s * THREAT_K && (threats >= maxThreats(tier) || (state === "play" && diveT < D.calm))) continue;   // a calm start, then a few hunters at a time
     return sp; }
   return "fry";
 }
@@ -1134,7 +1155,7 @@ function hint(html, ms = 5200) { const el = $("hint"); el.innerHTML = html; el.h
 
 // ---------- game state ----------
 let state = "menu", paused = false, time = 0, score = 0, flash = 0, shake = 0, slow = 1, apexT = 0, diveT = 0, eaten = 0, pearlT = 10, dangerT = 0;
-let camX = WW * 0.3, camY = WH * 0.45, zoom = 1;
+let camX = WW * 0.3, camY = WH * 0.45, zoom = 1, leadX = 0, leadY = 0;
 
 // ---------- the fish think ----------
 function groupStats() { groups.clear(); for (const f of fish) { if (!f.gid) continue; let g = groups.get(f.gid); if (!g) { g = { x: 0, y: 0, vx: 0, vy: 0, n: 0 }; groups.set(f.gid, g); } g.x += f.x; g.y += f.y; g.vx += f.vx; g.vy += f.vy; g.n++; }
@@ -1149,7 +1170,7 @@ function fishStep(f, dt, playing) {
     f.pulse += dt * TAU * 0.42; const p = Math.max(0, Math.sin(f.pulse)); tx = f.dir * 9; ty = -p * 62 + 20; acc = 2;
     if (f.y < S.depth[0] * WH + 40) ty += 30;
   } else if (sp === "puff") {   // puffers swell up when something that could eat them comes close
-    if (live && me.s * EAT_K > f.s && d < 70 + me.s * 1.25) f.infT = 1.4; f.infT -= dt; f.inf += ((f.infT > 0 ? 1 : 0) - f.inf) * Math.min(1, dt * 7);
+    if (live && me.s * EAT_K > f.s && d < (70 + me.s * 1.25) * D.puff) f.infT = 1.4; f.infT -= dt; f.inf += ((f.infT > 0 ? 1 : 0) - f.inf) * Math.min(1, dt * 7);
     if (f.inf > 0.3) { tx *= 0.2; ty *= 0.3; }
   } else if (sp === "horse") { ty = Math.sin(time * 1.6 + f.id) * 14 + clamp((f.prefY - f.y) * 0.4, -12, 12); tx = f.dir * S.speed * 0.6; }
   else if (sp === "eel") { ty += Math.sin(time * 1.2 + f.id) * 34; }
@@ -1157,16 +1178,16 @@ function fishStep(f, dt, playing) {
   else if (sp === "shrimp") {   // shrimp hop along the floor and flick backward when scared
     f.hopT -= dt; if (f.hopT <= 0) { f.hopT = rnd(0.8, 2.4); f.vx += f.dir * rnd(40, 90); f.vy -= rnd(10, 40); } tx = f.dir * 8; ty = (floorY(f.x) - 26 - f.y) * 0.8; }
   let fleeing = false;
-  if (live && S.flee && sp !== "jelly" && me.s * EAT_K > effS(f) && d < 95 + me.s * 1.3 && !(sp === "puff" && f.inf > 0.5)) {   // run from you, until they tire
-    f.fleeE -= dt; const k = S.flee * (f.fleeE > 0 ? 1 : 0.55) * (me.inkT > 0 ? 0.55 : 1); tx = -dx / d * k; ty = -dy / d * k * 0.8; acc = 5; fleeing = true;
+  if (live && S.flee && sp !== "jelly" && me.s * EAT_K > effS(f) && d < D.fleeR[0] + me.s * D.fleeR[1] && !(sp === "puff" && f.inf > 0.5)) {   // run from you, until they tire
+    f.fleeE -= dt; const k = S.flee * D.flee * (f.fleeE > 0 ? 1 : D.tired) * (me.inkT > 0 ? 0.55 : 1); tx = -dx / d * k; ty = -dy / d * k * 0.8; acc = 5; fleeing = true;
     if (sp !== "shrimp") f.dir = tx < 0 ? -1 : 1;
   } else if (S.bite) {
-    const hunting = live && f.s > me.s * THREAT_K && f.restT <= 0 && me.inkT <= 0 && me.inv <= 0.6 && d < 250 + f.s * 2.1;
+    const hunting = live && f.s > me.s * THREAT_K && f.restT <= 0 && me.inkT <= 0 && me.inv <= 0.6 && d < D.detect[0] + f.s * D.detect[1];
     if (hunting) {   // hunt you (for a while: then it tires and gives up)
-      f.mode = "chase"; f.stam -= dt; if (f.stam <= 0) { f.restT = rnd(2.6, 4.2); f.stam = rnd(3.5, 5.5); }
+      f.mode = "chase"; f.stam -= dt; if (f.stam <= 0) { f.restT = rnd(D.rest[0], D.rest[1]); f.stam = rnd(D.stam[0], D.stam[1]); }
       const lead = Math.min(0.45, d / 650), px = me.x + me.vx * lead, py = me.y + me.vy * lead, ex = px - f.x, ey = py - f.y, e = Math.hypot(ex, ey) || 1;
-      let v = S.chase * (1 + Math.min(0.25, dive * 0.018));
-      if (sp === "gulper") { if (f.lungeCD <= 0 && d < 170 + f.s) { f.lunge = 0.7; f.lungeCD = 2.6; } v = f.lunge > 0 ? v * 1.9 : v * 0.55; }
+      let v = S.chase * D.chase * (1 + Math.min(D.chaseUp, dive * 0.018));
+      if (sp === "gulper") { if (f.lungeCD <= 0 && d < D.lungeR + f.s) { f.lunge = 0.7; f.lungeCD = D.lungeCD; } v = f.lunge > 0 ? v * D.lunge : v * 0.55; }
       tx = ex / e * v; ty = ey / e * v; acc = 3; f.dir = tx < 0 ? -1 : 1;
     } else {
       if (f.mode === "chase" && f.restT <= 0 && me.inkT > 0) f.restT = 1.5;
@@ -1177,7 +1198,7 @@ function fishStep(f, dt, playing) {
     }
   }
   if (f.lunge > 0) f.lunge -= dt;
-  if (!fleeing) f.fleeE = Math.min(1.8, f.fleeE + dt * 0.45);
+  if (!fleeing) f.fleeE = Math.min(D.fleeE[1], f.fleeE + dt * D.recover);
   if (fleeing) f.mode = "flee"; else if (!S.bite) f.mode = "swim";
   // schools stay together
   if (f.gid && !fleeing) { const g = groups.get(f.gid); if (g && g.n > 1) { tx += (g.x - f.x) * 0.7 + (g.vx - f.vx) * 0.35; ty += (g.y - f.y) * 0.7 + (g.vy - f.vy) * 0.35; } }
@@ -1215,15 +1236,15 @@ function playerStep(dt) {
   if (t.dead) { t.deadT += dt; t.vx *= 0.9; t.vy *= 0.9; if (t.deadT > 1.6) { if (t.lives > 0) respawn(); else if (state === "play") endDive(false); } return; }
   const [ix, iy, mag] = inputDir();
   const vmax = (250 + t.s * 1.0) * (t.surgeT > 0 ? 1.3 : 1) * (t.frenzyT > 0 ? 1.18 : 1) * (t.stun > 0 ? 0.35 : 1) * (t.dashT > 0 ? 2.15 : 1);
-  const acc = t.dashT > 0 ? 10 : t.stun > 0 ? 1.5 : 4.2, k = Math.min(1, acc * dt);
+  const acc = t.dashT > 0 ? 10 : t.stun > 0 ? 1.5 : 6.5, k = 1 - Math.exp(-acc * dt);   // quick to answer, never jerky
   t.vx += (ix * vmax * mag - t.vx) * k; t.vy += (iy * vmax * mag - t.vy) * k;
   t.x += t.vx * dt; t.y += t.vy * dt;
   t.x = clamp(t.x, t.s * 0.6, WW - t.s * 0.6); const top = t.s * 0.3, bot = floorY(t.x) - t.s * 0.3;
   if (t.y < top) { t.y = top; t.vy = Math.max(0, t.vy); } if (t.y > bot) { t.y = bot; t.vy = Math.min(0, t.vy); }
   if (Math.abs(t.vx) > 14) t.face = t.vx < 0 ? -1 : 1;
-  t.flip += (t.face - t.flip) * Math.min(1, dt * 9);
+  t.flip += (t.face - t.flip) * (1 - Math.exp(-dt * 10));
   const v = Math.hypot(t.vx, t.vy); t.ph += dt * TAU * (1.4 + v / 110);
-  t.tilt += (clamp(Math.atan2(t.vy, Math.abs(t.vx) + 30), -0.7, 0.7) * 0.75 - t.tilt) * Math.min(1, dt * 6);
+  t.tilt += (clamp(Math.atan2(t.vy, Math.abs(t.vx) + 30), -0.7, 0.7) * 0.75 - t.tilt) * (1 - Math.exp(-dt * 7));
   if (t.dashT > 0 && Math.random() < 0.6) bubbles(t.x - t.face * t.s * 0.4, t.y, 1, 2 + t.s * 0.03);
   else if (Math.random() < dt * 1.6) bubbles(t.x + t.face * t.s * 0.45, t.y - t.s * 0.08, 1, 1.6 + t.s * 0.02);
 }
@@ -1250,7 +1271,7 @@ function eatChecks(dt) {
       if (Math.hypot(bx, by) < me.s * 0.33 + fs * (f.sp === "jelly" ? 0.5 : 0.42)) sting(f.x, f.y, f.S.c1);
     } else if (isThreat(f) && me.inv <= 0) {
       const fx = f.x + Math.sign(f.flip || 1) * f.s * (f.sp === "eel" ? 0.48 : 0.4);
-      if (Math.hypot(fx - me.x, f.y - me.y) < f.s * 0.24 + me.s * 0.34) bitten(f);
+      if (Math.hypot(fx - me.x, f.y - me.y) < (f.s * 0.24 + me.s * 0.34) * D.bite) bitten(f);
     }
   }
   for (const u of urchins) { const uy = floorY(u.x) - u.s * 0.45; if (Math.hypot(u.x - me.x, uy - me.y) < u.s * 0.55 + me.s * 0.3) sting(u.x, uy, NEON.pink); }
@@ -1260,13 +1281,13 @@ function eatFish(f) {
   f.gone = true; eaten++; parts.push({ k: "swal", f: Object.assign({}, f, { gone: false }), x0: f.x, y0: f.y, s0: f.s, life: 0.16, max: 0.16 });
   const fr = me.frenzyT > 0;
   const [k0] = tierProg(me.m), span = (k0 < 5 ? sq(TIERS[k0 + 1]) : sq(APEX)) - sq(TIERS[k0]);   // each size takes about the same number of good meals
-  me.m = Math.min(sq(APEX), me.m + span * Math.min(0.09, sq(f.s / me.s) / 10) * (fr ? 1.4 : 1));
+  me.m = Math.min(sq(APEX), me.m + span * Math.min(D.growCap, sq(f.s / me.s) / D.grow) * (fr ? 1.4 : 1));
   me.combo = time - me.lastEat < 1.8 ? me.combo + 1 : 1; me.lastEat = time; me.chomp = 0.18;
   const pts = Math.round(f.S.pts * (1 + Math.min(4, Math.floor((me.combo - 1) / 3))) * (fr ? 2 : 1)); score += pts;
   pop(f.x, f.y - f.s * 0.3, `+${pts}`, f.S.c1); if (me.combo >= 3 && me.combo % 3 === 0) pop(me.x, me.y - me.s * 0.8, `${me.combo} COMBO`, NEON.gold, true);
   burst(f.x, f.y, f.S.c1, 7 + Math.min(14, f.s * 0.2), 70 + f.s, 2 + f.s * 0.03, 0.5); bubbles(f.x, f.y, 2 + Math.min(4, f.s * 0.04), 1.5 + f.s * 0.03);
   sfx.eat(f.s, me.combo);
-  if (!fr) { me.fz = Math.min(1, me.fz + 0.035 + 0.006 * Math.min(10, me.combo)); if (me.fz >= 1) startFrenzy(); }
+  if (!fr) { me.fz = Math.min(1, me.fz + (0.035 + 0.006 * Math.min(10, me.combo)) * D.feast); if (me.fz >= 1) startFrenzy(); }
   const nk = tierOf(me.m); if (nk > me.tier) sizeUp(nk);
   if (me.m >= sq(APEX) && state === "play") apex();
 }
@@ -1332,8 +1353,8 @@ function inputDir() {
   let kx = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0), ky = (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0) - (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0);
   if (kx || ky) { const l = Math.hypot(kx, ky); return [kx / l, ky / l, 1]; }
   if (padDir) return padDir;
-  if (joy) { const dx = joy.cx - joy.x, dy = joy.cy - joy.y, l = Math.hypot(dx, dy); return l < 6 ? [0, 0, 0] : [dx / l, dy / l, Math.min(1, l / 56)]; }
-  if (mouse && me) { const [wx, wy] = toWorld(mouse[0], mouse[1]), dx = wx - me.x, dy = wy - me.y, l = Math.hypot(dx, dy); if (l < me.s * 0.25) return [0, 0, 0]; return [dx / l, dy / l, clamp(l / (me.s * 2 + 50), 0, 1)]; }
+  if (joy) { const dx = joy.cx - joy.x, dy = joy.cy - joy.y, l = Math.hypot(dx, dy); return l < 6 ? [0, 0, 0] : [dx / l, dy / l, Math.min(1, (l - 6) / 46)]; }
+  if (mouse && me) { const [wx, wy] = toWorld(mouse[0], mouse[1]), dx = wx - me.x, dy = wy - me.y, l = Math.hypot(dx, dy); if (l < me.s * 0.25) return [0, 0, 0]; return [dx / l, dy / l, clamp(l / (me.s * 1.5 + 40), 0, 1)]; }
   return [0, 0, 0];
 }
 cvs.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") mouse = [e.clientX, e.clientY]; else if (joy && e.pointerId === joy.id) { joy.cx = e.clientX; joy.cy = e.clientY; } });
@@ -1391,8 +1412,9 @@ function attract(dt) { me.x += 60 * dt * me.face; if (me.x > WW - 600) me.face =
 function camera(dt, playing) {
   const units = 240 + me.s * 4.1, zt = Math.min(W, H) / (playing ? units : 520);
   zoom += (zt - zoom) * ease(0.05, dt);
-  const tx = me.x + (playing ? me.vx * 0.3 : 0), ty = me.y + (playing ? me.vy * 0.15 : 0);
-  camX += (tx - camX) * ease(playing ? 0.09 : 0.03, dt); camY += (ty - camY) * ease(playing ? 0.09 : 0.03, dt);
+  leadX += ((playing ? me.vx * 0.26 : 0) - leadX) * ease(0.035, dt); leadY += ((playing ? me.vy * 0.12 : 0) - leadY) * ease(0.035, dt);
+  const tx = me.x + leadX, ty = me.y + leadY;
+  camX += (tx - camX) * ease(playing ? 0.12 : 0.03, dt); camY += (ty - camY) * ease(playing ? 0.12 : 0.03, dt);
   const hw = W / 2 / zoom, hh = H / 2 / zoom;
   camX = clamp(camX, Math.min(WW / 2, hw - 40), Math.max(WW / 2, WW - hw + 40)); camY = clamp(camY, Math.min(WH / 2, hh - 130), Math.max(WH / 2, WH - hh + 40));
 }
@@ -1823,7 +1845,7 @@ let hudCache = {};
 function hud() {
   if (!me) return;
   const [k, pr] = tierProg(me.m), set = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } };
-  set("score", score.toLocaleString()); set("diveLbl", `Dive ${dive + 1} · ${P.name}`);
+  set("score", score.toLocaleString()); set("diveLbl", `${D.id === "hard" ? "Hard · " : ""}Dive ${dive + 1} · ${P.name}`);
   if (hudCache.lives !== me.lives) { hudCache.lives = me.lives; $("lives").innerHTML = FISH_ICON.repeat(Math.max(0, me.lives)); $("lives").setAttribute("aria-label", `${me.lives} lives`); }
   $("growFill").style.width = `${((k + pr) / 6) * 100}%`;
   const sl = `Size <b>${k + 1}</b>`; if (hudCache.sizeL !== sl) { hudCache.sizeL = sl; $("sizeL").innerHTML = sl; } set("sizeR", k < 5 ? `Next: size ${k + 2}` : "Grow to the apex");
@@ -1877,49 +1899,52 @@ function buildSkins() {
   markSkins();
 }
 function markSkins() { for (const b of $("skins").children) { const on = b.dataset.id === save.skin; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); } $("skinName").textContent = skinById(save.skin).name; }
+function markDiff() { for (const b of document.querySelectorAll("#diffSw button")) b.setAttribute("aria-checked", String(b.dataset.diff === modeOf())); }
+for (const b of document.querySelectorAll("#diffSw button")) b.addEventListener("click", () => { save.mode = b.dataset.diff; persist(); refreshMenu(); });
 function refreshMenu() {
-  const cur = Math.min(save.unlocked, 98), st = totalStars(), tot = save.best.reduce((a, b) => a + (b || 0), 0);
+  markDiff();
+  const cur = Math.min(save.unlocked, 98), st = totalStars(), tot = recs().best.reduce((a, b) => a + (b || 0), 0);
   $("play").textContent = cur > 0 ? `Play · Dive ${cur + 1}` : "Play";
   $("menuBest").textContent = st || tot ? `Reef score ${tot.toLocaleString()} · ★ ${st} of ${TH.length * 3}` : "Fourteen dives · one glowing reef";
   if (skinById(save.skin).stars && st < skinById(save.skin).stars) save.skin = "lumi";
   buildSkins();
 }
 function buildDives() {
-  const box = $("diveGrid"); box.innerHTML = ""; const cur = Math.min(save.unlocked, TH.length - 1);
-  TH.forEach((p, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "dive" + (i === cur ? " cur" : ""); const st = save.stars[i] || 0;
+  const box = $("diveGrid"); box.innerHTML = ""; const cur = Math.min(save.unlocked, TH.length - 1), R = recs(); $("dives").querySelector("h2").textContent = modeOf() === "hard" ? "Dives · Hard" : "Dives";
+  TH.forEach((p, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "dive" + (i === cur ? " cur" : ""); const st = R.stars[i] || 0;
     b.style.background = `linear-gradient(160deg, ${css(mix(p.s1, p.s2, 0.25))}, ${css(p.s0)} 75%)`; b.style.borderColor = css(p.a, 0.7);
     b.innerHTML = `${i + 1}<small>${"★".repeat(st)}${"☆".repeat(3 - st)}</small>`; b.setAttribute("aria-label", `Dive ${i + 1}, ${p.name}, ${st} stars${i > save.unlocked ? ", locked" : ""}`);
     if (i > save.unlocked) b.disabled = true;
-    b.addEventListener("click", () => begin(i)); const show = () => { $("diveName").textContent = `${p.name}${save.best[i] ? ` · best ${save.best[i].toLocaleString()}` : ""}`; };
+    b.addEventListener("click", () => begin(i)); const show = () => { $("diveName").textContent = `${p.name}${R.best[i] ? ` · best ${R.best[i].toLocaleString()}` : ""}`; };
     b.addEventListener("pointerenter", show); b.addEventListener("focus", show); box.appendChild(b); });
   $("diveName").textContent = TH[cur].name;
 }
 function showOnly(id) { for (const o of ["menu", "dives", "pauseMenu", "win", "over"]) $(o).hidden = o !== id; if (id) { $("banner").classList.remove("go"); $("hint").hidden = true; } }
 function begin(d) {
-  audio.init(); dive = d; buildReef(d); me = makeMe(); me.y = floorY(me.x) - 175;   // start beside the reef, where there's light and food
+  audio.init(); dive = d; D = DIFF[modeOf()]; buildReef(d); me = makeMe(); me.y = floorY(me.x) - 175;   // start beside the reef, where there's light and food
   fish = []; pearls = []; parts = []; pops = []; score = 0; eaten = 0; diveT = 0; pearlT = 9; time = 0; slow = 1; flash = 0; shake = 0; hudCache = {};
-  camX = me.x; camY = me.y; zoom = Math.min(W, H) / (240 + me.s * 4.1); populate();
+  camX = me.x; camY = me.y; leadX = leadY = 0; zoom = Math.min(W, H) / (240 + me.s * 4.1); populate();
   state = "play"; paused = false; joy = null; mouse = null; keys.clear(); showOnly(null); $("hud").hidden = false; $("pauseBtn").hidden = false; $("dashBtn").hidden = !TOUCH;
-  banner(`Dive ${d + 1}`, P.name); hud();
+  banner(`Dive ${d + 1}`, D.id === "hard" ? `${P.name} · Hard` : P.name); hud();
   if (!save.hinted) { hint(TOUCH ? "<b>Drag anywhere</b> to swim · tap <b>Dash</b> for a burst · eat anything smaller than you" : "<b>Swim</b> toward your mouse (or arrows, WASD, a stick) · <b>click</b> or <b>Space</b> to dash · eat anything smaller than you", 6500); save.hinted = true; persist(); }
   if (window.ArcadeSound) { window.ArcadeSound.style("reef"); window.ArcadeSound.pause(false); window.ArcadeSound.play(); }
 }
 function winDive() {
   if (state !== "apex") return;
-  state = "won"; const par = 150 + dive * 6, got = [true, me.lost === 0, diveT <= par], n = got.filter(Boolean).length;
-  const isNew = score > (save.best[dive] || 0); if (isNew) save.best[dive] = score; save.stars[dive] = Math.max(save.stars[dive] || 0, n); save.unlocked = Math.max(save.unlocked, dive + 1); persist();
+  state = "won"; const par = D.par + dive * 6, got = [true, me.lost === 0, diveT <= par], n = got.filter(Boolean).length, R = recs(D.id);
+  const isNew = score > (R.best[dive] || 0); if (isNew) R.best[dive] = score; R.stars[dive] = Math.max(R.stars[dive] || 0, n); save.unlocked = Math.max(save.unlocked, dive + 1); persist();
   $("winTitle").textContent = "Apex of the reef"; $("winStars").innerHTML = [0, 1, 2].map((i) => `<span class="${got[i] ? "" : "off"}">★</span>`).join(""); $("winStars").setAttribute("aria-label", `${n} of 3 stars`);
   $("winWhy").innerHTML = [["Became the apex", got[0]], ["No lives lost", got[1]], [`Under ${Math.floor(par / 60)}:${String(par % 60).padStart(2, "0")}`, got[2]]].map(([t, ok]) => `<span class="${ok ? "ok" : "no"}">${ok ? "✓" : "–"} ${t}</span>`).join("");
   $("winScore").textContent = score.toLocaleString(); $("winNew").hidden = !isNew;
-  $("winStats").innerHTML = `<span>Fish eaten</span><b>${eaten}</b><span>Time</span><b>${fmt(diveT)}</b><span>Lives lost</span><b>${me.lost}</b><span>Best for this dive</span><b>${(save.best[dive] || 0).toLocaleString()}</b>`;
+  $("winStats").innerHTML = `<span>Fish eaten</span><b>${eaten}</b><span>Time</span><b>${fmt(diveT)}</b><span>Lives lost</span><b>${me.lost}</b><span>Best for this dive${D.id === "hard" ? " (Hard)" : ""}</span><b>${(R.best[dive] || 0).toLocaleString()}</b>`;
   $("next").textContent = `Next dive · ${TH[(dive + 1) % TH.length].name}`;
   $("hud").hidden = true; $("pauseBtn").hidden = true; $("dashBtn").hidden = true; showOnly("win");
 }
 function endDive() {
-  state = "over"; const isNew = score > (save.best[dive] || 0); if (isNew) { save.best[dive] = score; persist(); }
+  state = "over"; const R = recs(D.id), isNew = score > (R.best[dive] || 0); if (isNew) { R.best[dive] = score; persist(); }
   $("overTitle").textContent = "Eaten"; $("overScore").textContent = score.toLocaleString(); $("overNew").hidden = !isNew;
   const [k] = tierProg(me.m);
-  $("overStats").innerHTML = `<span>Reached</span><b>Size ${k + 1}</b><span>Fish eaten</span><b>${eaten}</b><span>Time</span><b>${fmt(diveT)}</b><span>Best for this dive</span><b>${(save.best[dive] || 0).toLocaleString()}</b>`;
+  $("overStats").innerHTML = `<span>Reached</span><b>Size ${k + 1}</b><span>Fish eaten</span><b>${eaten}</b><span>Time</span><b>${fmt(diveT)}</b><span>Best for this dive${D.id === "hard" ? " (Hard)" : ""}</span><b>${(R.best[dive] || 0).toLocaleString()}</b>`;
   $("hud").hidden = true; $("pauseBtn").hidden = true; $("dashBtn").hidden = true; showOnly("over");
 }
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -1959,7 +1984,7 @@ if (window.NAGFX && window.NAGFX.is3D) import("./js/hd.js").then((m) => { window
 if (window.NAGFX) { window.NAGFX.mountRow("#menu"); window.NAGFX.mountRow("#pauseMenu"); }
 requestAnimationFrame(frame);
 if (/debug/.test(location.hash)) window.__NR = {
-  deaths: [], get state() { return state; }, get me() { return me; }, get fish() { return fish; }, get pearls() { return pearls; }, get dive() { return dive; }, get score() { return score; }, get zoom() { return zoom; }, get cam() { return [camX, camY]; }, get diveT() { return diveT; },
+  deaths: [], get mode() { return D.id; }, get state() { return state; }, get me() { return me; }, get fish() { return fish; }, get pearls() { return pearls; }, get dive() { return dive; }, get score() { return score; }, get zoom() { return zoom; }, get cam() { return [camX, camY]; }, get diveT() { return diveT; },
   begin, toMenu, step, draw, hud, SP, ORDER, TIERS, APEX, isThreat, canEat: (f) => canEat(me, f), floorY, winDive, endDive, apex, dash, save: () => save,
   grow(m) { me.m = m; me.s = Math.sqrt(m); me.tier = tierOf(m); }, give(type) { takePearl({ type, x: me.x, y: me.y }); }, set god(v) { window.__god = v; },
   spawn(sp, dx = 200, dy = 0) { const n0 = fish.length; spawnGroup(sp, me.x + dx, dx > 0 ? -1 : 1, me.y + dy); return fish.slice(n0); },
@@ -1967,4 +1992,4 @@ if (/debug/.test(location.hash)) window.__NR = {
 };
 })();
 </script>
-<script>window.ArcadePad = { menuOnly: true, menu: ".cta, .skin, .dive" };   // controller: the game reads the stick itself (how far you push is how fast you swim); the shared pad layer drives the menus</script>
+<script>window.ArcadePad = { menuOnly: true, menu: ".cta, .diffsw button, .skin, .dive" };   // controller: the game reads the stick itself (how far you push is how fast you swim); the shared pad layer drives the menus</script>

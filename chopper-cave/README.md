@@ -15,7 +15,9 @@ A neon cave-flying game: steer a glowing helicopter through a tunnel of light fo
 
 The note button (and Music & sound on the pause screen) picks the music: the game's own techno soundtrack, your own songs or music app, or none, with a separate switch for sound effects. Opening it pauses the flight.
 
+**Original** draws the cave on a 2D canvas. **3D** (the Graphics switch on the title screen or the pause screen) builds it in real time: crystal-studded rock behind the neon tunnel, a lightning storm rolling through the cavern, arcs crackling between the crystals and a thunder strike as each colour zone opens. Hyperspace is 3D too: the striped sun sinks over a glowing grid floor and ceiling, the rainbow laser tunnel weaves through it, and the orbs, rings and laser gates are modelled. The helicopter is built to the Original's drawing and drawn after the 3D lighting, so it keeps the Original's vivid blue, cyan edge and glowing cockpit. Both play exactly the same.
+
 Open `index.html` in any browser. It plays best with the phone turned sideways.
-Single file, no dependencies.
+The Original needs nothing else; 3D adds `js/hd.js` and the shared 3D kit.
 
 Your best distance stands in the cave as a glowing dashed **BEST gate**; fly through it for a **New record**.

@@ -12,6 +12,7 @@ A reef that glows in the dark. Eat smaller fish, grow, and become the biggest li
 - **Pearls** drift by now and then: Bubble shield (blocks one bite or sting), Vortex (pulls food into your mouth), Ink cloud (hunters lose sight of you), Surge (faster, with quick dashes) and, rarely, an extra life.
 - Fill the bar at size six to become **the apex of the reef** and finish the dive. Stars: one for finishing, one for losing no lives, one for beating the time. Each of the 14 dives has its own colour scheme (the same night schemes as the other games) and gets a little harder; Dives on the main menu replays any you've reached.
 - Stars unlock four more fish to play as, on the main menu.
+- **Normal or Hard** (the Difficulty switch on the main menu). Normal is the relaxed way to play: prey tire sooner and swim slower, hunters notice you later and give up sooner, and every meal grows you a little more. Hard has quick prey, relentless hunters (more of them, sooner), slower growth, two lives and three minutes for the time star. Stars and best scores are kept for each; a dive you've reached is open in both, and stars count toward new fish once per dive (the better of the two).
 
 The note button (and Music & sound on the pause screen) picks the music: the game's own deep dub soundtrack, your own songs or music app, or none, with a separate switch for sound effects. Escape or P pauses; the pause screen has Restart dive and Main menu.
 
