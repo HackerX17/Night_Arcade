@@ -23,6 +23,8 @@ html, body { height: 100%; }
 body { margin: 0; overflow: hidden; background: var(--bg); color: var(--cream); font-family: var(--body); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
 canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%; cursor: crosshair; }
 .hbtns { position: fixed; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+/* menus, pause and result screens have their own Music & sound button: the corner buttons step aside rather than sit dead under the screen (and over the logo) */
+body:has(.overlay:not([hidden])) .hbtns { display: none; }
 .iconbtn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(243,240,255,.5); background: rgba(10,4,40,.6); color: var(--cream); cursor: pointer; display: inline-grid; place-items: center; padding: 0; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .iconbtn svg { width: 18px; height: 18px; fill: currentColor; }
 .iconbtn[aria-pressed="true"] { color: #ff8fa8; border-color: rgba(255,143,168,.6); }
@@ -58,7 +60,7 @@ canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%;
 #banner span { display: block; margin-top: 8px; font: 800 clamp(12px, 2.2vw, 15px)/1.45 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); text-shadow: 0 0 10px rgba(0,0,0,.9); }
 #banner.go { animation: bannerIn 2.8s ease both; }
 @keyframes bannerIn { 0% { opacity: 0; transform: translate(-50%, -40%) scale(.92); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -58%); } }
-#hint { position: fixed; z-index: 6; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); transform: translateX(-50%); max-width: calc(100vw - 150px); padding: 9px 16px; border-radius: 16px; background: rgba(4,2,24,.78); border: 1px solid rgba(0,240,255,.45); font: 600 14px/1.4 var(--body); text-align: center; pointer-events: none; transition: opacity .6s; }
+#hint { box-sizing: border-box; position: fixed; z-index: 6; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); transform: translateX(-50%); max-width: calc(100vw - 150px); padding: 9px 16px; border-radius: 16px; background: rgba(4,2,24,.78); border: 1px solid rgba(0,240,255,.45); font: 600 14px/1.4 var(--body); text-align: center; pointer-events: none; transition: opacity .6s; }
 #hint b { color: var(--accent); }
 /* overlays */
 .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 14px;
@@ -112,7 +114,7 @@ canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%;
   #chain { height: 19px; margin-bottom: 3px; } #chain canvas { width: 30px; height: 18px; }
   #scoreBox { padding: 5px 10px 6px; } #score { font-size: 20px; } #diveLbl { font-size: 9px; } #lives svg { width: 17px; height: 11px; }
   #chips { top: calc(env(safe-area-inset-top, 0px) + 148px); }
-  #hint { max-width: calc(100vw - 130px); font-size: 12px; left: 16px; transform: none; text-align: left; }
+  #hint { max-width: calc(100vw - 136px - env(safe-area-inset-right, 0px)); font-size: 12px; left: 16px; transform: none; text-align: left; }   /* stops short of the Dash button */
 }
 @media (max-height: 560px) {
   .overlay { gap: 8px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
@@ -137,7 +139,13 @@ canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%;
   #win h2, #over h2 { grid-column: 1 / 3; }
   #win .col, #over .col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 }
+@media (max-height: 420px) and (min-aspect-ratio: 5/4) {
+  #menu { row-gap: 4px; } #menu .tag { display: none; } #menu .logo { font-size: clamp(26px, 10vh, 38px); }
+  #menu .ctarow .cta { min-width: 140px; padding: 9px 22px; } #menu .skin { width: 48px; height: 34px; } #menu .skin canvas { width: 42px; height: 24px; }
+}
 @media (prefers-reduced-motion: reduce) { .cta:active { transform: none; } #banner.go { animation-duration: 3.2s; } #frenzyBar.on #frenzyFill { animation: none; } }
+/* short screens (an iPhone in Safari, a laptop): the how-to moves to the end, so Play, the options and Music & sound / Graphics are all above the fold */
+@media (max-height: 760px) { #menu .how { order: 1; } }
 </style>
 
 <canvas id="c" aria-label="Night Reef game. Your fish swims toward your pointer or finger; eat smaller fish to grow and keep away from bigger ones."></canvas>
@@ -1233,7 +1241,7 @@ function playerStep(dt) {
   for (const k of ["dashT", "dashCD", "inv", "stun", "vortexT", "inkT", "surgeT", "frenzyT", "chomp"]) t[k] = Math.max(0, t[k] - dt);
   if (t.frenzyT <= 0 && t.fz > 0 && time - t.lastEat > 3) t.fz = Math.max(0, t.fz - dt * 0.03);
   if (time - t.lastEat > 1.8) t.combo = 0;
-  if (t.dead) { t.deadT += dt; t.vx *= 0.9; t.vy *= 0.9; if (t.deadT > 1.6) { if (t.lives > 0) respawn(); else if (state === "play") endDive(false); } return; }
+  if (t.dead) { t.deadT += dt; t.vx *= Math.pow(0.9, dt * 60); t.vy *= Math.pow(0.9, dt * 60); if (t.deadT > 1.6) { if (t.lives > 0) respawn(); else if (state === "play") endDive(false); } return; }
   const [ix, iy, mag] = inputDir();
   const vmax = (250 + t.s * 1.0) * (t.surgeT > 0 ? 1.3 : 1) * (t.frenzyT > 0 ? 1.18 : 1) * (t.stun > 0 ? 0.35 : 1) * (t.dashT > 0 ? 2.15 : 1);
   const acc = t.dashT > 0 ? 10 : t.stun > 0 ? 1.5 : 6.5, k = 1 - Math.exp(-acc * dt);   // quick to answer, never jerky
@@ -1400,7 +1408,8 @@ function step(rdt) {
   for (const f of fish) if (!f.gone) fishStep(f, dt, state === "play");
   hunts(dt);
   if (playing || state === "menu" || state === "dives") spawnTick(dt);
-  for (const p of parts) { p.life -= dt; if (p.k === "dot") { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; } else if (p.k === "bub") { p.ph += dt * 5; p.x += (p.vx + Math.sin(p.ph) * 12) * dt; p.y += p.vy * dt; } }
+  const drag = Math.pow(0.94, dt * 60);   // particles slow the same at 60 or 120 frames a second
+  for (const p of parts) { p.life -= dt; if (p.k === "dot") { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= drag; p.vy *= drag; } else if (p.k === "bub") { p.ph += dt * 5; p.x += (p.vx + Math.sin(p.ph) * 12) * dt; p.y += p.vy * dt; } }
   parts = parts.filter((p) => p.life > 0 && !(p.k === "bub" && p.y < 4));
   for (const q of pops) { q.t += dt; q.y -= dt * 26; } pops = pops.filter((q) => q.t < 1.1);
   flash = Math.max(0, flash - rdt * 2.2); shake = Math.max(0, shake - rdt * 2.5);

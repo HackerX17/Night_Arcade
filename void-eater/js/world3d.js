@@ -95,7 +95,9 @@ const winMat = new THREE.ShaderMaterial({
       } else { float e = max(abs(vO.x), abs(vO.z)); col = vec3(0.05, 0.035, 0.11) + vec3(0.03, 0.02, 0.05) * step(0.5, fract(vW.x * 1.5)) * step(0.5, fract(vW.z * 1.5)); col += vC * 1.7 * smoothstep(0.43, 0.47, e); col += vC * 0.35 * smoothstep(0.30, 0.43, e) * (1.0 - smoothstep(0.43, 0.47, e)); }
       float f = 1.0 - exp(-uFogD * uFogD * vD * vD); gl_FragColor = vec4(mix(col, uFog, f), 1.0); }`,
 });
-const std = (o = {}) => new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.25, ...o });
+// the props glow in their own colour (the glow is tinted by each instance's colour; on its own it would be plain white)
+const tintGlow = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor;\n#endif"); }; m.customProgramCacheKey = () => "ve-tint"; return m; };
+const std = (o = {}) => tintGlow(new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.25, ...o }));
 const SHAPES = {
   building: { geo: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat: winMat },
   car: { geo: new RoundedBoxGeometry(1, 1, 1, 2, 0.18).translate(0, 0.5, 0), mat: std({ emissive: 0xffffff, emissiveIntensity: 0.22, metalness: 0.6, roughness: 0.25 }) },
@@ -105,7 +107,7 @@ const SHAPES = {
   round: { geo: new THREE.CylinderGeometry(0.45, 0.5, 1, 10).translate(0, 0.5, 0), mat: std({ emissive: 0xffffff, emissiveIntensity: 0.5 }) },
   lamp: { geo: new THREE.CylinderGeometry(0.12, 0.16, 1, 6).translate(0, 0.5, 0), mat: std({ color: 0x1a1430, emissive: 0x000000, metalness: 0.7 }) },
   tree: { geo: new THREE.ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0), mat: std({ emissive: 0xffffff, emissiveIntensity: 0.4, roughness: 0.8 }) },
-  spire: { geo: new THREE.CylinderGeometry(0.12, 0.5, 1, 4).translate(0, 0.5, 0), mat: std({ emissive: 0xffffff, emissiveIntensity: 0.7, metalness: 0.8, roughness: 0.2 }) },
+  spire: { geo: new THREE.CylinderGeometry(0.12, 0.5, 1, 4).translate(0, 0.5, 0), mat: std({ emissive: 0xffffff, emissiveIntensity: 0.5, metalness: 0.8, roughness: 0.2 }) },
 };
 const SHAPE_OF = (o) => (o.shape === "building" ? "building" : SHAPES[o.shape] ? o.shape : "box");
 const lampHeadGeo = new THREE.SphereGeometry(0.5, 10, 8), lampHeadMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.1, 0.7) });
