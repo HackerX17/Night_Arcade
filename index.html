@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Night Arcade</title>
-<meta name="description" content="Seventeen free neon browser games: a street racer, a survive-the-swarm arena, a rhythm game that grows a neon garden, a merge puzzle in a jar of stars, a glowing reef to grow up in, a space shooter, a block breaker, runners, flyers and more. Tap a game to play on your phone or computer.">
+<meta name="description" content="Eighteen free neon browser games: a street racer, two-player air hockey, a survive-the-swarm arena, a rhythm game that grows a neon garden, a merge puzzle in a jar of stars, a glowing reef to grow up in, a space shooter, a block breaker, runners, flyers and more. Tap a game to play on your phone or computer.">
 <meta name="theme-color" content="#0a0420">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Night Arcade">
-<meta property="og:description" content="Seventeen free neon games for your phone or computer: a street racer, a survive-the-swarm arena, a rhythm game that grows a neon garden, a merge puzzle in a jar of stars, a glowing reef to grow up in, a space shooter, a block breaker, runners, flyers and more.">
+<meta property="og:description" content="Eighteen free neon games for your phone or computer: a street racer, two-player air hockey, a survive-the-swarm arena, a rhythm game that grows a neon garden, a merge puzzle in a jar of stars, a glowing reef to grow up in, a space shooter, a block breaker, runners, flyers and more.">
 <meta property="og:image" content="https://hackerx17.github.io/Night_Arcade/shared/covers/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -112,7 +112,7 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
 <a class="skip" href="#games">Skip to the games</a>
 <main>
   <h1 translate="no">Night Arcade</h1>
-  <p class="lede">17 free games that run right in your browser, on a phone or a computer, with touch, a keyboard or a game controller. Tap one to play. Tip: on a phone, use “Add to Home Screen” to keep your favourite like an app.</p>
+  <p class="lede">18 free games that run right in your browser, on a phone or a computer, with touch, a keyboard or a game controller. Tap one to play. Tip: on a phone, use “Add to Home Screen” to keep your favourite like an app.</p>
   <div class="bar">
     <button class="music" id="musicBtn" type="button" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v10.6A4 4 0 1 0 11 17V7h8V3z"/></svg>Music &amp; sound</button>
     <span>Play your own songs while you game. They stay on your device.</span>
@@ -148,6 +148,13 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
       <p>Free-roam a neon city at night in eight original cars. Win sprints, circuits, drift battles and speed traps, then run from the police when your heat climbs: roadblocks, spike strips and a helicopter. Beat the Redline Ten one by one to win their cars.</p>
       <span class="how">Drag or tilt your phone to steer, or use a keyboard or controller.</span>
       <a class="play" href="redline-nights/">Play</a>
+    </article>
+    <article class="card" style="--accent:#00e5ff">
+      <img class="shot" src="shared/covers/puck.webp" width="640" height="360" alt="A cyan and a magenta mallet and two pucks on a neon air hockey table in Puck Nova" loading="lazy" decoding="async">
+      <div class="top"><span class="tag">Air hockey · 2 players</span><span class="new">New</span></div><h3 translate="no">Puck Nova</h3>
+      <p>Fast neon air hockey, first to seven. Take on four AI opponents with their own personalities (and opinions), from Pip the rookie to Nova the champion, or play a friend on the same screen. Hit the power-ups for Split Puck, Magnet Mallet or Shrinking Goal.</p>
+      <span class="how">Drag your mallet on your half; with a friend, each of you drags your own.</span>
+      <a class="play" href="puck-nova/">Play</a>
     </article>
     <article class="card" style="--accent:#3dffb0">
       <img class="shot" src="shared/covers/light.webp" width="640" height="360" alt="A ring of golden blades and three violet beams burning through a swarm of neon shapes around a glowing light in Last Light Arena" loading="lazy" decoding="async">
@@ -272,7 +279,7 @@ addEventListener("arcademusic", (e) => { const b = document.getElementById("musi
 // Graphics for every game: sets the shared choice and clears each game's own, so every game opens in that look
 // (a game's own switch on its title screen still changes just that game afterwards)
 (() => {
-  const IDS = ["light", "jar", "strobe", "reef", "redline", "iron", "pulse", "void", "siege", "viper", "glow", "prism", "nova", "chopper", "skyline", "sandblade", "legion"];
+  const IDS = ["puck", "light", "jar", "strobe", "reef", "redline", "iron", "pulse", "void", "siege", "viper", "glow", "prism", "nova", "chopper", "skyline", "sandblade", "legion"];
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const btns = [...document.querySelectorAll(".gfx-hub button")], note = document.getElementById("gfxNote");
   const show = () => {

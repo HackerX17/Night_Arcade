@@ -16,7 +16,8 @@ PAGES = ["index.html", "sandblade/index.html", "skyline-leap/index.html", "sandb
          "void-eater/index.html", "nova-strike/index.html",
          "glowline/index.html", "pulse-runner/index.html", "grid-viper/index.html",
          "night-reef/index.html", "strobe-garden/index.html",
-         "nova-jar/index.html", "last-light/index.html"]
+         "nova-jar/index.html", "last-light/index.html",
+         "puck-nova/index.html"]
 BLOCK = re.compile(r"<!-- arcade-music:start.*?<!-- arcade-music:end -->\n?", re.S)
 
 for rel in PAGES:

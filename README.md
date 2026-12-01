@@ -1,6 +1,6 @@
 # Night Arcade
 
-Seventeen original neon browser games. They run on phones and computers with nothing to install.
+Eighteen original neon browser games. They run on phones and computers with nothing to install.
 
 **Play:** https://hackerx17.github.io/Night_Arcade/
 
@@ -9,6 +9,7 @@ Seventeen original neon browser games. They run on phones and computers with not
 | Game | What it is | Folder |
 | --- | --- | --- |
 | Redline Nights | Street racer in 3D: free-roam a neon city at night, win sprints, circuits, drift battles and speed traps, run from the police (heat, roadblocks, spike strips, a helicopter) and beat the Redline Ten for their cars. Tilt, touch, keyboard or gamepad. | [`redline-nights/`](redline-nights/) |
+| Puck Nova | Air hockey, first to seven: four AI opponents with their own personalities (Pip the rookie, Vex the hustler who loves bank shots, Brick the wall, Nova the champion), each unlocked by beating the one before, or two players on one screen (each drags on their own half; two controllers or two sets of keys work too). Power-ups on the centre line: Split Puck, Magnet Mallet, Shrinking Goal. In 3D it's a real table under neon, seen from your end (or straight down with a friend). | [`puck-nova/`](puck-nova/) |
 | Last Light Arena | Survive the swarm: fifteen minutes as the last light in an endless neon swarm. You only move; six weapons (Spark Bolt, Blades, Arc, Nova, Prism, Comet) fire on their own. Every level you pick one of three upgrades; a weapon at level 6 evolves when you hold its partner upgrade. Wardens every three minutes drop treasure, the Eclipse rises at 14:00, and six lights to play as unlock from your records. In 3D the swarm is modelled in neon glass over a glowing hex floor. | [`last-light/`](last-light/) |
 | Nova Jar | Merge puzzle: drop glowing bodies into a jar, and two of a kind fuse into the next size up (Spark, Comet, Moon, Planet, Giant, Sun, Nova); two Novas go supernova and blow the pile apart. Real physics, so one fusion can set off another; keep the pile under the red line or the jar overflows. An endless jar, a daily jar that's the same for everyone (with a streak), Shake to unjam the pile, and six jars to unlock. In 3D it's a glass jar with neon edges in a nebula, and every body is modelled. | [`nova-jar/`](nova-jar/) |
 | Strobe Garden | Rhythm game: tap four lanes as glowing seeds reach the line, hold the long notes, and every Perfect grows a neon flower beside the road. Your hits play the music (miss a note and you hear the gap), misses drain the bloom bar, and a full bar of misses wilts the garden on Normal and Hard. Ten songs, one in each of the arcade's music styles with its own colour scheme, three difficulties, note speed, a timing offset and a tap test. In 3D the lanes are a glowing road running to moonlit hills and the flowers grow as real 3D blooms. | [`strobe-garden/`](strobe-garden/) |
@@ -39,7 +40,7 @@ Every game comes in two looks: the **Original** and a **3D** version. The games 
 
 Every game, and the home page, has a **Music & sound** button. Pick the music you want:
 
-- **Game music**: each game's own soundtrack, synthesised live in the browser (no audio files): house in Sandblade Legion, deep house in Sandblade, electro house in Skyline Leap (Christmas house in its Christmas version), Void Eater and Grid Viper, battle techno in Sandblade Siege, techno in Chopper Cave (electro in Hyperspace) and Glowline, outrun in Redline Nights (battle techno in pursuits) and Pulse Runner, chill house in Prism Breaker, trance in Nova Strike, deep dub in Night Reef, space disco in Nova Jar, battle techno in Last Light Arena, and Iron Sector's own score. Strobe Garden's ten songs are its game: one in each of those styles, played by your hits, so your own music pauses while a song is on. It starts when you start playing, pauses with the game, and has its own volume.
+- **Game music**: each game's own soundtrack, synthesised live in the browser (no audio files): house in Sandblade Legion, deep house in Sandblade, electro house in Skyline Leap (Christmas house in its Christmas version), Void Eater and Grid Viper, battle techno in Sandblade Siege, techno in Chopper Cave (electro in Hyperspace) and Glowline, outrun in Redline Nights (battle techno in pursuits) and Pulse Runner, chill house in Prism Breaker, trance in Nova Strike, deep dub in Night Reef, space disco in Nova Jar, battle techno in Last Light Arena, electro house in Puck Nova, and Iron Sector's own score. Strobe Garden's ten songs are its game: one in each of those styles, played by your hits, so your own music pauses while a song is on. It starts when you start playing, pauses with the game, and has its own volume.
 - **My music**: your own songs or your music app (below).
 - **Off**: no music.
 
