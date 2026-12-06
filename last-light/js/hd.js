@@ -49,7 +49,7 @@ export function attach(S) {
 
   // ---------- you ----------
   const youBall = add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: 0xffffff })));
-  const youGlow = add(new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))));
+  const youGlow = add(K.liftGlow(new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))), { hole: 0.18 }));
   const youRing = add(new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })));
 
   // ---------- the swarm: one instanced mesh per kind ----------
@@ -72,7 +72,7 @@ export function attach(S) {
   // the Eclipse: a black sphere with a corona
   const eclipse = add(new THREE.Group()); eclipse.visible = false;
   eclipse.add(new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color: 0x000000 })));
-  const corona = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: new THREE.Color(1.5, 0.85, 0.32), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); corona.scale.setScalar(3.0); eclipse.add(corona);
+  const corona = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: new THREE.Color(1.5, 0.85, 0.32), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); corona.scale.setScalar(3.0); eclipse.add(K.liftGlow(corona, { hole: 0.3 }));
   const crown = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.03, 8, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.6, 2) })); eclipse.add(crown);
 
   // ---------- light on the floor, pickups ----------

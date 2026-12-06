@@ -43,7 +43,7 @@ export function attach(S) {
   walls.castShadow = true; walls.count = caps.count = 0; scene.add(walls, caps); let wallSig = "";
   // the dot
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xeaffb8).multiplyScalar(2.6) }));
-  const dotGlow = K.glowSprite(0xb6ff00, 2.2, 1.4), dotLight = new THREE.PointLight(0xb6ff00, 10, 5, 2); scene.add(dot, dotGlow, dotLight);
+  const dotGlow = K.liftGlow(K.glowSprite(0xb6ff00, 2.2, 1.4)), dotLight = new THREE.PointLight(0xb6ff00, 10, 5, 2); scene.add(dot, dotGlow, dotLight);
   // the gold star and its countdown ring
   const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.2 : 0.46, a = (i / 10) * Math.PI * 2 - Math.PI / 2; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
   const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3 }), new THREE.MeshPhysicalMaterial({ color: 0xffd23f, metalness: 1, roughness: 0.2, emissive: 0xff9a00, emissiveIntensity: 0.5 }));

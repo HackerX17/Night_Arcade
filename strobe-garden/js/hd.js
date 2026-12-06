@@ -82,7 +82,7 @@ export function attach(S) {
         gl_FragColor = vec4(pow(max(rgb, 0.0), vec3(2.2)), a * fade); }` }));
   road.rotation.x = -Math.PI / 2; road.renderOrder = 1; scene.add(road);
   const rings = laneCol.map((c) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 10, 48), fogOff(new THREE.MeshBasicMaterial({ color: c.clone() }))); m.renderOrder = 2; scene.add(m); return m; });
-  const ringGlow = laneCol.map((c) => { const s = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: c.clone(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); s.renderOrder = 2; scene.add(s); return s; });
+  const ringGlow = laneCol.map((c) => { const s = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: c.clone(), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }))); s.renderOrder = 2; scene.add(s); return s; });
 
   // ---------- seeds (crystals with a pool of light under each) and long notes ----------
   const MAXN = 160;

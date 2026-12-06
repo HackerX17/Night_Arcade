@@ -73,7 +73,7 @@ export function attach(S) {
     const capM = new THREE.MeshStandardMaterial({ color: lin(B.c, 0.35), emissive: lin(B.c), emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.2 });
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.8, 12, 40), capM); cap.position.y = 20; g.add(cap);
     const top = new THREE.Mesh(new THREE.CircleGeometry(r * 0.7, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: label(B.name), transparent: true, depthWrite: false })); top.position.y = 26.2; g.add(top);
-    const glow = new THREE.Sprite(glowMat(lin(B.c, 1.3), 0.4)); glow.scale.setScalar(r * 5); glow.position.y = 14; g.add(glow);
+    const glow = new THREE.Sprite(glowMat(lin(B.c, 1.3), 0.4)); glow.scale.setScalar(r * 5); glow.position.y = 14; g.add(K.liftGlow(glow, { hole: 0.38 }));
     return { B, skirt, cap, capM, glow }; });
 
   // ---------- the slingshots ----------
@@ -83,7 +83,7 @@ export function attach(S) {
     add(tube([a, b, c], 18.5, 1.3, neonMat([255, 110, 70], 1.1)));
     const faceM = new THREE.MeshBasicMaterial({ color: lin([255, 77, 109], 1.8) }); add(tube([a, c], 10, 4.2, faceM, 8));
     for (const p of sl.pts) { const o = add(new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 22, 14), body)); o.position.copy(V3(p[0], p[1], 11)); }
-    const glow = add(new THREE.Sprite(glowMat(lin([255, 77, 109], 1.6), 0))); glow.scale.set(150, 150, 1); glow.position.copy(V3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, 14));
+    const glow = add(new THREE.Sprite(glowMat(lin([255, 77, 109], 1.6), 0))); glow.scale.set(150, 150, 1); glow.position.copy(V3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, 14)); K.liftGlow(glow);
     return { sl, faceM, glow }; });
 
   // ---------- the flippers ----------
@@ -112,7 +112,7 @@ export function attach(S) {
   // ---------- City Hall: the scoop, a beacon when it's the shot to make ----------
   const hole = add(new THREE.Mesh(new THREE.CircleGeometry(17, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000 }))); hole.position.copy(V3(S.HALL.x, S.HALL.y, 0.5));
   const beacon = add(K.beam(0xffd23f, 520, 46, 0.35)); beacon.rotation.x = Math.PI; beacon.position.copy(V3(S.HALL.x, S.HALL.y, 0)); beacon.visible = false;
-  const subway = add(new THREE.Sprite(glowMat(lin([255, 210, 63], 2), 1))); subway.scale.setScalar(56); subway.visible = false;
+  const subway = add(new THREE.Sprite(glowMat(lin([255, 210, 63], 2), 1))); subway.scale.setScalar(56); subway.visible = false; K.liftGlow(subway);
 
   // ---------- the highway ramps, raised on posts, with traffic ----------
   const ramps = S.RAMPS.map((R) => { const P = R.path, d = S.DIST[R.d], n = P.n, hh = (i) => P.h(Math.min(P.len, i * P.step));
@@ -155,7 +155,7 @@ export function attach(S) {
   // ---------- the ball(s) ----------
   const ballGeo = new THREE.SphereGeometry(BR, 32, 22), ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.08, envMapIntensity: 1.5, emissive: 0x2a2850, emissiveIntensity: 0.6 });
   const shadowGeo = new THREE.PlaneGeometry(BR * 2.8, BR * 2.8).rotateX(-Math.PI / 2), shadowMat = K.blobMaterial(0.75);
-  const balls = Array.from({ length: 6 }, () => { const m = add(new THREE.Mesh(ballGeo, ballMat)); const glow = add(new THREE.Sprite(glowMat(new THREE.Color(0.5, 0.55, 0.9), 0.5))); glow.scale.setScalar(BR * 4.5);
+  const balls = Array.from({ length: 6 }, () => { const m = add(new THREE.Mesh(ballGeo, ballMat)); const glow = add(new THREE.Sprite(glowMat(new THREE.Color(0.5, 0.55, 0.9), 0.5))); glow.scale.setScalar(BR * 4.5); K.liftGlow(glow, { hole: 0.42 });
     const sh = add(new THREE.Mesh(shadowGeo, shadowMat)); m.visible = glow.visible = sh.visible = false; return { m, glow, sh }; });
   const TRN = 6 * 9, trP = new Float32Array(TRN * 3), trC = new Float32Array(TRN * 3), trG = new THREE.BufferGeometry();
   trG.setAttribute("position", new THREE.BufferAttribute(trP, 3).setUsage(THREE.DynamicDrawUsage)); trG.setAttribute("color", new THREE.BufferAttribute(trC, 3).setUsage(THREE.DynamicDrawUsage));

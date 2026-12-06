@@ -79,7 +79,7 @@ export function attach(S) {
   const stripeTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#3a1606"; g.fillRect(0, 0, 64, 64); g.strokeStyle = "rgba(255,210,63,.55)"; g.lineWidth = 9;
     for (let x = -64; x < 128; x += 22) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 64, 0); g.stroke(); } const t = canvasTex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
   const ballGeo = new THREE.SphereGeometry(BR, 32, 20), ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0, emissive: 0xffffff, emissiveIntensity: 0.95, transparent: true, envMapIntensity: 0.6 });
-  const ball = add(new THREE.Mesh(ballGeo, ballMat)), ballGlow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
+  const ball = add(new THREE.Mesh(ballGeo, ballMat)), ballGlow = add(K.liftGlow(new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), { hole: 0.28 }));
   const shadow = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), K.blobMaterial(0.6)));
   const pool = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
   const TRN = 18, trP = new Float32Array(TRN * 3), trC = new Float32Array(TRN * 3), trG = new THREE.BufferGeometry();
@@ -153,14 +153,14 @@ export function attach(S) {
     const body = own(new THREE.MeshStandardMaterial({ color: 0x0b0f26, roughness: 0.35, metalness: 0.6 }));
     for (const p of H.posts) { const o = add(new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, 24, 24), body), holeG); o.position.copy(V3(p.ax, p.ay, 12));
       const ring = add(new THREE.Mesh(new THREE.TorusGeometry(p.r - 1.2, 1.4, 8, 28).rotateX(Math.PI / 2), neonMat(CY, 1.9)), holeG); ring.position.copy(V3(p.ax, p.ay, 24.5));
-      const gl = add(new THREE.Sprite(glow(lin(CY, 0.9), 0.35)), holeG); gl.position.copy(V3(p.ax, p.ay, 16)); gl.scale.setScalar(p.r * 5); }
+      const gl = add(new THREE.Sprite(glow(lin(CY, 0.9), 0.35)), holeG); gl.position.copy(V3(p.ax, p.ay, 16)); gl.scale.setScalar(p.r * 5); K.liftGlow(gl); }
 
     // bumpers: they light up when struck
     const bumpers = H.bumps.map((b) => { const gg = add(new THREE.Group(), holeG); gg.position.copy(V3(b.ax, b.ay)); const r = b.r;
       const base = new THREE.Mesh(new THREE.CylinderGeometry(r + 1, r + 2.5, 12, 36), own(new THREE.MeshStandardMaterial({ color: 0x2a0630, roughness: 0.3, metalness: 0.4 }))); base.position.y = 6; gg.add(base);
       const skirtM = own(new THREE.MeshBasicMaterial({ color: lin(MAG, 2) })), skirt = new THREE.Mesh(new THREE.TorusGeometry(r - 1, 2.6, 10, 40).rotateX(Math.PI / 2), skirtM); skirt.position.y = 12; gg.add(skirt);
       const capM = own(new THREE.MeshStandardMaterial({ color: lin(MAG, 0.4), emissive: lin(MAG), emissiveIntensity: 0.8, roughness: 0.25 })), cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.62, 8, 32), capM); cap.position.y = 16; gg.add(cap);
-      const gl = new THREE.Sprite(glow(lin(MAG, 1.2), 0.45)); gl.scale.setScalar(r * 5); gl.position.y = 12; gg.add(gl);
+      const gl = new THREE.Sprite(glow(lin(MAG, 1.2), 0.45)); gl.scale.setScalar(r * 5); gl.position.y = 12; gg.add(K.liftGlow(gl));
       return { b, skirtM, capM, cap, gl }; });
 
     // spinners
@@ -207,14 +207,14 @@ export function attach(S) {
     for (const z of H.mag) { const c = z.k > 0 ? MAG : CY, big = z.k >= 1000, rings = [0, 1, 2].map(() => add(new THREE.Mesh(new THREE.RingGeometry(0.98, 1, 96).rotateX(-Math.PI / 2), ringMat(c)), holeG));
       const core = add(new THREE.Mesh(new THREE.SphereGeometry(big ? 11 : 7, 24, 16), big ? own(new THREE.MeshBasicMaterial({ color: 0x000000 })) : neonMat(c, 1.6)), holeG); core.position.copy(V3(z.x, z.y, big ? 9 : 6));
       if (big) { const disk = add(new THREE.Mesh(new THREE.TorusGeometry(17, 2.2, 10, 48).rotateX(Math.PI / 2), neonMat(c, 2.4)), holeG); disk.position.copy(V3(z.x, z.y, 9)); disk.rotation.z = 0.25; }
-      const gl = add(new THREE.Sprite(glow(lin(c, 1.2), 0.55)), holeG); gl.position.copy(V3(z.x, z.y, 10)); gl.scale.setScalar(big ? 110 : 64);
+      const gl = add(new THREE.Sprite(glow(lin(c, 1.2), 0.55)), holeG); gl.position.copy(V3(z.x, z.y, 10)); gl.scale.setScalar(big ? 110 : 64); K.liftGlow(gl);
       fields.push({ z, hill: false, rings, core }); }
 
     // portals: a spinning swirl in a ring; the twins they lead to are rings with an arrow on the floor
     const portals = H.port.map((p) => { const c = PAIRC[p.c % 4], gg = add(new THREE.Group(), holeG); gg.position.copy(V3(p.x, p.y, 1.2));
       const ring = new THREE.Mesh(new THREE.TorusGeometry(p.to >= 0 ? 15.5 : 16.5, p.to >= 0 ? 1.9 : 1.2, 10, 48).rotateX(Math.PI / 2), own(new THREE.MeshBasicMaterial({ color: lin(c, p.to >= 0 ? 1.9 : 1.2) }))); gg.add(ring);
       let swirl = null; if (p.to >= 0) { swirl = new THREE.Mesh(new THREE.CircleGeometry(14, 40).rotateX(-Math.PI / 2), own(new THREE.MeshBasicMaterial({ map: swirlTex, color: lin(c, 1.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))); swirl.position.y = 0.2; gg.add(swirl); }
-      const gl = new THREE.Sprite(glow(lin(c, 1.1), p.to >= 0 ? 0.6 : 0.35)); gl.scale.setScalar(70); gl.position.y = 6; gg.add(gl);
+      const gl = new THREE.Sprite(glow(lin(c, 1.1), p.to >= 0 ? 0.6 : 0.35)); gl.scale.setScalar(70); gl.position.y = 6; gg.add(K.liftGlow(gl));
       return { p, ring, swirl, gl }; });
 
     // the cup: a real hole with a lit rim, and its flag
@@ -225,7 +225,7 @@ export function attach(S) {
     const cupIn = add(new THREE.Mesh(cg, own(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))), holeG); cupIn.position.set(qx, cs - 9, qy);
     const cupB = add(new THREE.Mesh(new THREE.CircleGeometry(CUP_R, 36).rotateX(-Math.PI / 2), own(new THREE.MeshBasicMaterial({ color: lin(LIME, 0.08) }))), holeG); cupB.position.set(qx, cs - 17.5, qy);
     const rimM = own(new THREE.MeshBasicMaterial({ color: lin(LIME, 2) })), rim = add(new THREE.Mesh(new THREE.TorusGeometry(CUP_R + 1, 1.3, 8, 40).rotateX(Math.PI / 2), rimM), holeG); rim.position.set(qx, cs + 0.4, qy);
-    const cupGlow = add(new THREE.Sprite(glow(lin(LIME, 1), 0.5)), holeG); cupGlow.position.set(qx, cs + 6, qy); cupGlow.scale.setScalar(80);
+    const cupGlow = add(new THREE.Sprite(glow(lin(LIME, 1), 0.5)), holeG); cupGlow.position.set(qx, cs + 6, qy); cupGlow.scale.setScalar(80); K.liftGlow(cupGlow);
     const flag = add(new THREE.Group(), holeG); flag.position.set(qx, cs, qy);
     const poleM = own(new THREE.MeshBasicMaterial({ color: 0xe8f2ff, transparent: true })), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 64, 8), poleM); pole.position.y = 14; flag.add(pole);
     const fcv = document.createElement("canvas"); fcv.width = 128; fcv.height = 96;

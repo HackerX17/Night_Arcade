@@ -63,7 +63,7 @@ export function attach(S) {
     const pins = add(new THREE.InstancedMesh(new THREE.BoxGeometry(6, 4, 14), pinMat, 20), coreG); let k = 0;
     for (let i = -2; i <= 2; i++) for (const sg of [-1, 1]) { M.makeTranslation(i * 22, 4, sg * 72); pins.setMatrixAt(k++, M); M.makeTranslation(sg * 72, 4, i * 22); M.multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)); pins.setMatrixAt(k++, M); }
     coreBar = add(new THREE.Mesh(new THREE.BoxGeometry(80, 3, 8).translate(40, 0, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })), coreG); coreBar.position.set(-40, 30, 34);
-    coreGlow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(col, 1.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), coreG); coreGlow.scale.setScalar(300); coreGlow.position.y = 30;
+    coreGlow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(col, 1.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), coreG); coreGlow.scale.setScalar(300); coreGlow.position.y = 30; K.liftGlow(coreGlow, { hole: 0.55 });
     // build pads: hex outlines (redrawn each frame, since towers take them)
     padMesh = add(new THREE.InstancedMesh(new THREE.RingGeometry(19, 23, 6, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.82, 1.0), transparent: true, opacity: 0.6 }), 24), boardGrp); padMesh.frustumCulled = false;
     fitKey = "";
@@ -81,7 +81,7 @@ export function attach(S) {
     else if (type === "freeze") { const cr = add(new THREE.Mesh(new THREE.OctahedronGeometry(13, 0).scale(0.8, 1.4, 0.8), glowMat), head); cr.position.y = 24; cr.name = "spin"; }
     else if (type === "pulse") { add(new THREE.Mesh(new THREE.SphereGeometry(15, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), glowMat), head); for (const r of [20, 14]) { const rr = add(new THREE.Mesh(new THREE.TorusGeometry(r, 1.4, 6, 32).rotateX(Math.PI / 2), neon), head); rr.position.y = 2 + (20 - r) * 0.6; } }
     else { for (let i = 0; i < 4; i++) { const c2 = add(new THREE.Mesh(new THREE.TorusGeometry(10, 2.2, 6, 20).rotateX(Math.PI / 2), i % 2 ? neon : darkMat), head); c2.position.y = 4 + i * 6; } const b2 = add(new THREE.Mesh(new THREE.SphereGeometry(7, 14, 10), glowMat), head); b2.position.y = 30; }
-    const glow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(col, 1.1), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })), grp); glow.scale.setScalar(110); glow.position.y = 20;
+    const glow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(col, 1.1), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })), grp); glow.scale.setScalar(110); glow.position.y = 20; K.liftGlow(glow, { hole: 0.3 });
     const pips = [0, 1, 2].map((i) => { const p = add(new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 6), neon), grp); p.position.set(-14 + i * 14, 3, 32); return p; });
     const aura = add(new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: lin(col, 0.6), transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending })), grp); aura.position.y = 2; aura.visible = false;
     return { grp, head, rim, neon, pips, aura, type };
@@ -95,7 +95,7 @@ export function attach(S) {
   function makeBoss(v) { const grp = add(new THREE.Group()); const body = add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x14020c, emissive: lin(v.V.c), emissiveIntensity: 0.9, roughness: 0.3 })), grp);
     const spikes = add(new THREE.Group(), grp); for (let i = 0; i < 12; i++) { const phi = Math.acos(1 - 2 * (i + 0.5) / 12), th = Math.PI * (1 + Math.sqrt(5)) * i; const d = new THREE.Vector3(Math.cos(th) * Math.sin(phi), Math.cos(phi), Math.sin(th) * Math.sin(phi));
       const sp = add(new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 5).translate(0, 0.95, 0), new THREE.MeshBasicMaterial({ color: lin(v.V.c, 2) })), spikes); sp.quaternion.setFromUnitVectors(UP, d); }
-    const glow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(v.V.c, 1.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), grp); glow.scale.setScalar(4.5);
+    const glow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(v.V.c, 1.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), grp); glow.scale.setScalar(4.5); K.liftGlow(glow, { hole: 0.42 });
     const ripple = add(new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: lin(v.V.c, 1.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), scene); ripple.visible = false;
     return { grp, body, spikes, ripple }; }
   // beams, arcs, rings, sparks

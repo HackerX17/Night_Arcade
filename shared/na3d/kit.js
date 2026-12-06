@@ -256,6 +256,26 @@ export function softTexture() {
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   softTex = new THREE.CanvasTexture(c); return softTex;
 }
+// A glow on something that sits on a surface (a mallet on a table, a ball on turf, a tower on a board). A sprite always
+// faces the camera, so when the camera looks down at an angle its lower half dips into the surface and is cut off in a
+// hard straight line. liftGlow draws it in exactly the same place on screen, at the same size, but pulled toward the
+// camera by k times its radius, so the surface under it can no longer cut it. hole (a fraction of its radius) leaves the
+// middle out, so the glow rings the object instead of washing over it.
+export function liftGlow(sprite, { k = 2, hole = 0 } = {}) {
+  const m = sprite.material, prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.uLiftK = { value: k }; sh.uniforms.uHole = { value: hole };
+    sh.vertexShader = 'uniform float uLiftK;\n' + sh.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;',
+      `if (isPerspectiveMatrix(projectionMatrix)) { float zc = -mvPosition.z, nearP = projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0);
+        mvPosition.xyz *= 1.0 - clamp(uLiftK * 0.5 * max(scale.x, scale.y), 0.0, max(0.0, zc - nearP * 1.05)) / max(zc, 1e-3); }
+      gl_Position = projectionMatrix * mvPosition;`);
+    if (hole > 0) sh.fragmentShader = 'uniform float uHole;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n  diffuseColor.a *= smoothstep(uHole * 0.7, uHole, length(vMapUv - 0.5) * 2.0);');
+  };
+  m.customProgramCacheKey = () => prevKey + (hole > 0 ? '|liftH' : '|lift');
+  m.needsUpdate = true; return sprite;
+}
 export function glowSprite(color, size = 1, k = 2) { const m = new THREE.SpriteMaterial({ map: softTexture(), color: new THREE.Color(color).multiplyScalar(k), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); const s = new THREE.Sprite(m); s.scale.setScalar(size); return s; }
 export function puffs(n, { spread = [1, 2, 1], size = [1, 3], color = 0xffffff, opacity = 0.12, rise = 2.5 } = {}) {
   const grp = new THREE.Group();

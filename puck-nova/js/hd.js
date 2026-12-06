@@ -67,7 +67,7 @@ export function attach(S) {
   const goals = [0, 1].map((side) => { const c = side ? C2 : C1, grp = add(new THREE.Group()); grp.position.set(0, 0, Z(side ? L : 0));
     const mouth = new THREE.Mesh(new THREE.BoxGeometry(1, 30, 40), new THREE.MeshBasicMaterial({ color: 0x000000 })); mouth.position.set(0, 4, side ? -14 : 14); grp.add(mouth);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 8), new THREE.MeshBasicMaterial({ color: lin(c, 3) })); bar.position.set(0, 16, side ? -2 : 2); grp.add(bar);
-    const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(c, 1.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(360, 160, 1); glow.position.set(0, 30, side ? -30 : 30); grp.add(glow);
+    const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(c, 1.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(360, 160, 1); glow.position.set(0, 30, side ? -30 : 30); grp.add(K.liftGlow(glow));
     return { grp, mouth, bar, glow }; });
 
   // ---------- mallets, pucks, power-ups ----------
@@ -77,20 +77,20 @@ export function attach(S) {
     const inner = new THREE.Mesh(new THREE.TorusGeometry(MR * 0.45, 2.6, 8, 40).rotateX(Math.PI / 2), neon); inner.position.y = 16.5; g.add(inner);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(9, 12, 26, 24), dark); stem.position.y = 29; g.add(stem);
     const knob = new THREE.Mesh(new THREE.SphereGeometry(15, 24, 16), new THREE.MeshStandardMaterial({ color: lin(c, 0.5), emissive: lin(c), emissiveIntensity: 0.8, roughness: 0.25 })); knob.position.y = 46; g.add(knob);
-    const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(c, 1.2), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.setScalar(MR * 4.4); glow.position.y = 10; g.add(glow);
+    const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(c, 1.2), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.setScalar(MR * 4.4); glow.position.y = 10; g.add(K.liftGlow(glow, { hole: 0.42 }));
     return { g, neon, knob, glow }; };
   const mals = [mallet(C1), mallet(C2)];
   const puckGeo = new THREE.CylinderGeometry(PR, PR, 9, 40), puckMat = new THREE.MeshStandardMaterial({ color: 0xe9e6ff, roughness: 0.3, metalness: 0.1, emissive: 0x7068c0, emissiveIntensity: 0.35 });
   const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.25, 2.2) });
   const puckPool = Array.from({ length: 4 }, () => { const g = add(new THREE.Group()); const body = new THREE.Mesh(puckGeo, puckMat); body.position.y = 4.5; g.add(body);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(PR * 0.62, 1.6, 8, 36).rotateX(Math.PI / 2), ringMat); ring.position.y = 9.2; g.add(ring);
-    const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: new THREE.Color(0.9, 1.1, 1.5), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.setScalar(PR * 4); glow.position.y = 6; g.add(glow);
+    const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: new THREE.Color(0.9, 1.1, 1.5), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.setScalar(PR * 4); glow.position.y = 6; g.add(K.liftGlow(glow, { hole: 0.46 }));
     g.visible = false; return { g, glow }; });
   const TR = 14 * 4, trPos = new Float32Array(TR * 3), trCol = new Float32Array(TR * 3), trGeo = new THREE.BufferGeometry();
   trGeo.setAttribute("position", new THREE.BufferAttribute(trPos, 3).setUsage(THREE.DynamicDrawUsage)); trGeo.setAttribute("color", new THREE.BufferAttribute(trCol, 3).setUsage(THREE.DynamicDrawUsage));
   const trail = add(new THREE.Points(trGeo, fogOff(new THREE.PointsMaterial({ size: PR * 1.6, map: K.softTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })))); trail.frustumCulled = false;
   const powerPool = Array.from({ length: 3 }, () => { const g = add(new THREE.Group()); const hex = new THREE.Mesh(new THREE.CylinderGeometry(26, 26, 10, 6), new THREE.MeshStandardMaterial({ color: 0x2a1a00, emissive: new THREE.Color(1, 0.75, 0.15), emissiveIntensity: 1.6, roughness: 0.3 }));
-    hex.position.y = 16; g.add(hex); const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: new THREE.Color(1.6, 1.2, 0.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.setScalar(130); glow.position.y = 14; g.add(glow); g.visible = false; return { g, hex }; });
+    hex.position.y = 16; g.add(hex); const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: new THREE.Color(1.6, 1.2, 0.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.setScalar(130); glow.position.y = 14; g.add(K.liftGlow(glow, { hole: 0.38 })); g.visible = false; return { g, hex }; });
   const magnet = add(new THREE.Mesh(new THREE.RingGeometry(254, 260, 96).rotateX(-Math.PI / 2), fogOff(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))); magnet.position.y = 1.5;
   // sparks and rings
   const MAXP = 400, pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pGeo = new THREE.BufferGeometry();
