@@ -867,8 +867,9 @@ poly(LOG, 5, 0.35, "guide", ORG, 4); poly(ROG, 5, 0.35, "guide", ORG, 4);
 const LCURVE = arcPts(100, 650, 88, Math.PI, 2.129, 10), RCURVE = arcPts(464, 650, 88, 0, Math.PI - 2.129, 10);   // they send the ball across to the far flipper
 poly(LCURVE, 4, 0.3, "guide", ORG, 4); poly(RCURVE, 4, 0.3, "guide", ORG, 4);
 // the highway ramps' mouths
-poly([[150, 612], [150, 520], [70, 520]], 5, 0.3, "mouth", LIME, 4);
-poly([[414, 612], [414, 520], [494, 520]], 5, 0.3, "mouth", GOLD, 4);
+// their tops slope down toward the middle, so a ball that lands on one rolls off into the alley instead of resting there
+poly([[150, 612], [150, 520], [70, 502]], 5, 0.3, "mouth", LIME, 4);
+poly([[414, 612], [414, 520], [494, 502]], 5, 0.3, "mouth", GOLD, 4);
 // the C I T Y lanes at the top
 const LANEX = [186, 234, 282, 330, 378];
 for (const x of LANEX) poly([[x, 92], [x, 150]], 5, 0.4, "lane", VIO, 4);
@@ -892,6 +893,26 @@ for (const d of DOCK) d.seg = wall(d.x - 13, d.y, d.x + 13, d.y, 6, 0.4, "drop",
 const PL = { x0: 556, x1: 590, y: 1062, bx: 573, by: 1045 };
 wall(PL.x0 + 3, PL.y, PL.x1 - 3, PL.y, 3, 0.05, "plunger");
 const HALL = { x: 282, y: 452, r: 22, ex: 282, ey: 176 };   // the ball comes back out of the subway at (ex, ey), above the clubs
+// two kickout saucers in the alleys either side of the DOCK targets. Lucky Slots spins three reels for a prize and kicks the
+// ball up into the clubs; the Parking lot opens once C A B is lit and keeps the ball: park three for Rush Hour multiball
+const SAUCERS = [
+  { id: "slots", x: 186, y: 584, c: GOLD, kx: 300, ky: -1520 },
+  { id: "park", x: 378, y: 584, c: CY, kx: -330, ky: 520 },
+];
+SAUCERS.forEach((H) => { H.cool = 0; H.ball = null; H.kick = 0; });
+const [SLOTS, PARK] = SAUCERS;
+// C A B: a bank of three standup targets above the Parking lot, facing down the table
+const CAB_U = [0.866, -0.5], CAB_N = [0.5, 0.866];
+const CAB = [0, 1, 2].map((i) => { const s0 = 11 + i * 26, x = 348 + CAB_U[0] * s0, y = 508 + CAB_U[1] * s0, T = { i, x, y, letter: "CAB"[i], lit: false, flash: 0, wob: 0 };
+  wall(x - CAB_U[0] * 9, y - CAB_U[1] * 9, x + CAB_U[0] * 9, y + CAB_U[1] * 9, 5, 0.4, "standup", { ref: T }); return T; });
+// the reels of Lucky Slots, in a window in the playfield below the DOCK targets; six symbols, eight stops a reel
+const REELS = { x: 282, y: 706, w: 132, h: 46 };
+const SYM = [{ k: "seven", c: [255, 64, 96] }, { k: "star", c: GOLD }, { k: "gem", c: CY }, { k: "bar", c: [236, 236, 255] }, { k: "cherry", c: MAG }, { k: "moon", c: LIME }];
+const STRIP = [[0, 3, 4, 1, 3, 2, 4, 5], [4, 1, 3, 0, 2, 5, 3, 4], [3, 2, 0, 4, 5, 1, 4, 3]];
+// four flasher domes: two in the top corners of the cabinet, two on the aprons by the flippers
+const FLASHERS = [{ x: 38, y: 42, c: MAG }, { x: 562, y: 42, c: CY }, { x: 98, y: 1064, c: GOLD }, { x: 466, y: 1064, c: GOLD }].map((f) => Object.assign(f, { v: 0, cc: null }));
+// a little skyline in each top corner of the cabinet, outside the arch: [x, y, width, depth, height], the right corner mirrored
+const SKYLINE = [[-6, -8, 28, 24, 64], [26, -12, 24, 20, 46], [54, -13, 26, 18, 34], [84, -14, 22, 15, 24], [110, -14, 20, 12, 16], [-14, 22, 20, 28, 40], [-15, 56, 18, 32, 28], [-16, 94, 14, 38, 18], [-16, 138, 12, 38, 12]];
 // switches the ball rolls over (all horizontal)
 function sensor(ax, bx, y, k, o) { const s = Object.assign({ ax, bx, y, k }, o); sensors.push(s); return s; }
 for (let i = 0; i < 4; i++) sensor(LANEX[i] + 5, LANEX[i + 1] - 5, 122, "lane", { i });
@@ -963,7 +984,9 @@ let bonusT = 0, bonusAmt = 0, bonusPaid = false, overT = 0, lastShot = -9, combo
 let st = {}, bst = {};
 let fx = [], rings = [], pops = [], flash = 0, shake = 0, shX = 0, shY = 0;
 let pull = 0, keyPull = false, plungeAnim = 0, readySince = 0;
-const zeroStats = () => ({ clubs: 0, ramps: 0, loops: 0, targets: 0, banks: 0, lit: 0, fevers: 0, jackpots: 0, supers: 0, skill: 0, hall: 0 });
+let lockLit = false, parked = 0, rush = false, rushQ = 0, rushT = 0, cabT = 0, showT = 0, flashQ = [];
+const slot = { on: false, t: 0, pos: [0, 3, 5], res: [0, 0, 0], go: [null, null, null], paid: false, tick: 0, win: 0, wc: GOLD, last: "" };
+const zeroStats = () => ({ clubs: 0, ramps: 0, loops: 0, targets: 0, banks: 0, lit: 0, fevers: 0, jackpots: 0, supers: 0, skill: 0, hall: 0, spins: 0, rush: 0, locks: 0 });
 st = zeroStats(); bst = zeroStats();
 
 function newBall(x = PL.bx, y = PL.by) { const b = { id: nid++, x, y, px: x, py: y, vx: 0, vy: 0, mode: "table", h: 0, still: 0, trail: [], holdT: 0, holdFor: 1.2, ramp: null }; balls.push(b); return b; }
@@ -982,6 +1005,7 @@ function launch(p, auto = false) {
 function newGame() {
   score = 0; ballNo = 1; extra = 0; level = 0; fever = false; feverReady = false; superLit = false; JP = { r0: false, r1: false, o0: false, o1: false }; hallIdx = 0; ebGiven = false; newBest = false;
   for (const d of DIST) { d.prog = 0; d.lit = false; } for (const d of DOCK) { d.down = false; d.seg.on = true; } st = zeroStats(); shown = 0; bannerQ.length = 0;
+  lockLit = false; parked = 0; for (const T of CAB) T.lit = false; slot.win = 0; slot.last = "";
   showOnly(null); $("hud").hidden = false; $("pauseBtn").hidden = false; paused = false; layout(); audioInit();
   if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.play(); }
   startBall();
@@ -989,6 +1013,7 @@ function newGame() {
 function startBall() {
   balls = []; lanes = [false, false, false, false]; bonusX = 1; tilted = false; danger = 0; ballSaveT = 0; saveArmed = 10; addQ = 0; autoT = 0; bankT = 0; acc = 0;
   bst = zeroStats(); skillLane = Math.floor(Math.random() * 4); skillLive = false; pull = 0; keyPull = false; readySince = t;
+  rush = false; rushQ = 0; cabT = 0; slot.on = false; for (const H of SAUCERS) { H.ball = null; H.cool = 0; }
   for (const f of FL) f.on = false;
   newBall(); state = "play";
 }
@@ -996,12 +1021,13 @@ function drain(b) {
   balls.splice(balls.indexOf(b), 1); sfx.drain();
   if (state !== "play") return;
   if (ballSaveT > 0 && !tilted) { addQ++; banner("Ball saved", "#3dffb0"); return; }   // a new ball goes into the lane and is launched for you
-  const live = balls.length + addQ;
+  const live = balls.length + addQ + rushQ;
   if (fever && live <= 1) endFever();
+  if (rush && live <= 1) endRush();
   if (live === 0) endOfBall();
 }
 function endOfBall() {
-  state = "bonus"; bonusT = 0; bonusPaid = false; fever = false; superLit = false; feverReady = feverReady && !tilted; for (const f of FL) f.on = false; keyPull = false; pull = 0;
+  state = "bonus"; bonusT = 0; bonusPaid = false; fever = false; superLit = false; rush = false; rushQ = 0; feverReady = feverReady && !tilted; for (const f of FL) f.on = false; keyPull = false; pull = 0;
   const base = tilted ? 0 : bst.clubs * 1000 + bst.ramps * 25000 + bst.loops * 20000 + bst.targets * 10000 + bst.lit * 100000;
   bonusAmt = base * bonusX; bannerQ.length = 0;
   banner(tilted ? "Tilted · no bonus" : `Bonus ${fmt(base)}${bonusX > 1 ? ` ×${bonusX}` : ""}`, tilted ? "#ff2e4d" : "#ffd23f"); sfx.bonus();
@@ -1021,19 +1047,19 @@ function gameOver() {
 }
 function showResult() {
   $("resScore").textContent = fmt(score); $("resBest").hidden = false; $("resBest").textContent = newBest ? "New best score!" : `Best ${fmt(save.best)}`;
-  $("resStats").innerHTML = `<span>Districts lit</span><b>${st.lit}</b><span>City Fevers</span><b>${st.fevers}</b><span>Jackpots</span><b>${st.jackpots + st.supers}</b><span>Ramps</span><b>${st.ramps}</b><span>Orbits</span><b>${st.loops}</b><span>Club hits</span><b>${st.clubs}</b>`;
+  $("resStats").innerHTML = `<span>Districts lit</span><b>${st.lit}</b><span>City Fevers</span><b>${st.fevers}</b><span>Jackpots</span><b>${st.jackpots + st.supers}</b><span>Ramps</span><b>${st.ramps}</b><span>Orbits</span><b>${st.loops}</b><span>Club hits</span><b>${st.clubs}</b><span>Slot spins</span><b>${st.spins}</b><span>Rush Hours</span><b>${st.rush}</b>`;
   showOnly("result"); $("hud").hidden = true; $("pauseBtn").hidden = true; setTimeout(() => $("again").focus({ preventScroll: true }), 50);
 }
 
 // ---------- scoring and the rules ----------
-function award(n, x, y, txt, c) { if (tilted || state !== "play") return 0; score += n; if (x != null) popText(x, y, txt || `+${fmt(n)}`, c || [255, 226, 160]); return n; }
+function award(n, x, y, txt, c) { if (tilted || state !== "play") return 0; if (rush) n *= 2; score += n; if (x != null) popText(x, y, txt || `+${fmt(n)}`, c || [255, 226, 160]); return n; }
 function progress(d, n, x, y) {
   if (fever || tilted || state !== "play" || d.lit) return;
   d.prog = Math.min(d.need[level], d.prog + n);
   if (d.prog >= d.need[level]) lightDistrict(d); else if (x != null) popText(x, y, `${d.task} ${d.prog}/${d.need[level]}`, d.C);
 }
 function lightDistrict(d) {
-  d.lit = true; st.lit++; bst.lit++; award(1000000 * (level + 1)); banner(`${d.name} lit`, d.c); flash = Math.max(flash, 0.5); sfx.lit();
+  d.lit = true; st.lit++; bst.lit++; award(1000000 * (level + 1)); banner(`${d.name} lit`, d.c); flash = Math.max(flash, 0.5); sfx.lit(); showT = Math.max(showT, 1.2); strobe([3, 12, 3, 12], 0.13, d.C);
   if (DIST.every((q) => q.lit)) { feverReady = true; banner("City Fever ready", "#ffd23f"); toast("Shoot City Hall to start City Fever", "gold", 4200); }
 }
 function bumperHit(B) { B.flash = 1; B.cool = 0.06; st.clubs++; bst.clubs++; sfx.bumper(B.i); award(5000 + 1000 * level); progress(D.downtown, 1, B.x, B.y - 46); burst(B.x, B.y, B.c, 8); rings.push({ x: B.x, y: B.y, r0: 30, r1: 64, c: B.c, life: 0.32, max: 0.32 }); }
@@ -1055,25 +1081,25 @@ function resetBank() {   // the targets rise again, unless a ball sits where one
 }
 function combo() { const c = t - lastShot < 3.5 ? comboN + 1 : 0; comboN = c; lastShot = t; return c; }
 function rampMade(side) {
-  const R = RAMPS[side], d = DIST[R.d], c = combo(), x = side ? 470 : 94; st.ramps++; bst.ramps++; sfx.ramp();
+  const R = RAMPS[side], d = DIST[R.d], c = combo(), x = side ? 470 : 94; st.ramps++; bst.ramps++; sfx.ramp(); strobe([side ? 2 : 1, 0, side ? 2 : 1], 0.1, d.C);
   award(100000 + c * 50000, x, 800, c ? `Combo ×${c + 1}` : `${R.name} +${fmt(100000)}`, d.C);
   if (fever && JP["r" + side]) jackpot("r" + side); else progress(d, 1, x, 772);
 }
 function orbitMade(side) {
-  const c = combo(), x = side ? 470 : 94; st.loops++; bst.loops++; sfx.orbit();
+  const c = combo(), x = side ? 470 : 94; st.loops++; bst.loops++; sfx.orbit(); strobe([side ? 2 : 1], 0.1, ORG);
   award(50000 + c * 50000, x, 540, c ? `Combo ×${c + 1}` : null, ORG);
   if (fever && JP["o" + side]) jackpot("o" + side); else progress(D.neonrow, 1, x, 512);
 }
 function jackpot(k) {
-  JP[k] = false; st.jackpots++; const v = 1500000 * (level + 1) + 250000 * jpN; jpN++; award(v); banner(`Jackpot ${fmt(v)}`, "#ffd23f"); flash = Math.max(flash, 0.7); shake = Math.max(shake, 0.3); sfx.jackpot();
+  JP[k] = false; st.jackpots++; const v = 1500000 * (level + 1) + 250000 * jpN; jpN++; award(v); banner(`Jackpot ${fmt(v)}`, "#ffd23f"); flash = Math.max(flash, 0.7); shake = Math.max(shake, 0.3); sfx.jackpot(); showT = Math.max(showT, 1.5); strobe([15, 0, 15, 0, 15], 0.1, GOLD);
   if (!JP.r0 && !JP.r1 && !JP.o0 && !JP.o1) { superLit = true; toast("Super jackpot lit · shoot City Hall", "gold", 3400); }
 }
-function superJackpot() { superLit = false; st.supers++; const v = 5000000 * (level + 1); award(v); banner(`Super jackpot ${fmt(v)}`, "#ffffff"); flash = 1; shake = 0.6; sfx.superJ(); JP = { r0: true, r1: true, o0: true, o1: true }; }
+function superJackpot() { superLit = false; st.supers++; const v = 5000000 * (level + 1); award(v); banner(`Super jackpot ${fmt(v)}`, "#ffffff"); flash = 1; shake = 0.6; sfx.superJ(); showT = Math.max(showT, 2.5); strobe([15, 0, 15, 0, 15, 0, 15, 0, 15], 0.09, [255, 255, 255]); JP = { r0: true, r1: true, o0: true, o1: true }; }
 const AWARD_NAMES = { points: "Big points", bonus: "Bonus ×", save: "Ball save", advance: "Advance districts", extra: "Extra ball" };
 const HALL_SEQ = ["points", "bonus", "save", "advance", "extra"];
 function nextAward() { let k = HALL_SEQ[hallIdx % HALL_SEQ.length]; if (k === "extra" && (ebGiven || DIST.filter((d) => d.lit).length < 2)) k = "points"; return k; }
 function cityHall(b) {
-  b.mode = "hold"; b.holdT = 0; b.holdFor = 1.2; b.vx = 0; b.vy = 0; b.x = HALL.x; b.y = HALL.y; b.trail.length = 0; st.hall++; sfx.hall();
+  b.mode = "hold"; b.hole = "hall"; b.holdT = 0; b.holdFor = 1.2; b.vx = 0; b.vy = 0; b.x = HALL.x; b.y = HALL.y; b.trail.length = 0; st.hall++; sfx.hall();
   award(50000);
   if (superLit) { superJackpot(); return; }
   if (feverReady && !fever) { startFever(); b.holdFor = 2.6; return; }
@@ -1085,9 +1111,88 @@ function cityHall(b) {
   else if (k === "advance") { banner("City Hall · districts advance", "#ff2bd6"); for (const d of DIST) if (!d.lit) progress(d, d.id === "downtown" ? 5 : 1); }
   else { ebGiven = true; extra++; banner("Extra ball", "#3dffb0"); sfx.jackpot(); }
 }
-function eject(b) { b.mode = "table"; b.x = HALL.ex; b.y = HALL.ey; b.px = b.x; b.py = b.y; b.vx = (Math.random() - 0.5) * 300; b.vy = 140; b.trail.length = 0; sfx.eject(); rings.push({ x: HALL.ex, y: HALL.ey, r0: 10, r1: 46, c: GOLD, life: 0.35, max: 0.35 }); }
-function startFever() { msg = null; fever = true; feverReady = false; st.fevers++; jpN = 0; JP = { r0: true, r1: true, o0: true, o1: true }; superLit = false; addQ += 2; ballSaveT = Math.max(ballSaveT, 16); bannerQ.length = 0; banner("City Fever", "#ff2bd6"); flash = 1; shake = 0.4; sfx.fever(); }
+function eject(b) { if (b.hole && b.hole !== "hall") { kickOut(b); return; } b.hole = null; b.mode = "table"; b.x = HALL.ex; b.y = HALL.ey; b.px = b.x; b.py = b.y; b.vx = (Math.random() - 0.5) * 300; b.vy = 140; b.trail.length = 0; sfx.eject(); rings.push({ x: HALL.ex, y: HALL.ey, r0: 10, r1: 46, c: GOLD, life: 0.35, max: 0.35 }); }
+function startFever() { msg = null; fever = true; feverReady = false; st.fevers++; jpN = 0; JP = { r0: true, r1: true, o0: true, o1: true }; superLit = false; addQ += 2; ballSaveT = Math.max(ballSaveT, 16); bannerQ.length = 0; banner("City Fever", "#ff2bd6"); flash = 1; shake = 0.4; sfx.fever(); showT = Math.max(showT, 2.5); strobe([5, 10, 5, 10, 5, 10, 5, 10], 0.12, MAG); }
 function endFever() { fever = false; superLit = false; JP = { r0: false, r1: false, o0: false, o1: false }; level = Math.min(2, level + 1); for (const d of DIST) { d.lit = false; d.prog = 0; } banner("Fever over", "#b46bff"); toast("Light every district again for the next City Fever", "", 3600); }
+// ---------- the saucers: Lucky Slots and the Parking lot ----------
+function saucerCheck(b) {
+  if (tilted) return;
+  for (const H of SAUCERS) {
+    if (H.cool > 0 || H.ball || (H === PARK && !(lockLit && !rush && !fever))) continue;   // the lot only opens when the lock is lit
+    const dx = b.x - H.x, dy = b.y - H.y; if (dx * dx + dy * dy > 11 * 11) continue;
+    if (b.vx * b.vx + b.vy * b.vy > (b.vy < 0 ? 2400 * 2400 : 700 * 700)) continue;   // a shot drops in; a ball rolling fast down the alley runs over it
+    b.mode = "hold"; b.hole = H.id; b.holdT = 0; b.vx = 0; b.vy = 0; b.x = H.x; b.y = H.y; b.trail.length = 0; H.ball = b; skillLive = false; sfx.saucer();
+    rings.push({ x: H.x, y: H.y, r0: 34, r1: 12, c: H.c, life: 0.3, max: 0.3 });
+    if (H === SLOTS) startSlots(b); else lockBall(b);
+    return;
+  }
+}
+function kickOut(b) {
+  const H = b.hole === "slots" ? SLOTS : PARK; H.ball = null; b.hole = null;
+  if (b.parked) { balls.splice(balls.indexOf(b), 1); H.cool = 0.5; newBall(); readySince = t; return; }   // parked: the ball stays in the lot and a new one comes up to the plunger
+  b.mode = "table"; b.x = H.x; b.y = H.y; b.px = b.x; b.py = b.y; b.vx = H.kx * (0.9 + Math.random() * 0.2); b.vy = H.ky * (0.95 + Math.random() * 0.1); b.trail.length = 0;
+  H.cool = 1.2; H.kick = 1; sfx.eject(); rings.push({ x: H.x, y: H.y, r0: 12, r1: 44, c: H.c, life: 0.35, max: 0.35 }); burst(H.x, H.y, H.c, 6);
+}
+// Lucky Slots: the reels spin while the saucer holds the ball and stop one by one; what they show is drawn first, by weight
+const PAYS = [{ w: 4, s: 0 }, { w: 8, s: 1 }, { w: 9, s: 2 }, { w: 10, s: 3 }, { w: 9, s: 4 }, { w: 8, s: 5 }, { w: 30, s: -1 }, { w: 22, s: -2 }];
+function startSlots(b) {
+  b.holdFor = 2.15; st.spins++; slot.on = true; slot.t = 0; slot.paid = false; slot.go = [null, null, null]; slot.tick = 0; award(10000);
+  let s = -2;
+  if (rush) s = 0;   // in Rush Hour the slots always pay the jackpot
+  else { let r = Math.random() * PAYS.reduce((a, p) => a + p.w, 0); for (const p of PAYS) { r -= p.w; if (r < 0) { s = p.s; break; } } }
+  const any = () => Math.floor(Math.random() * SYM.length);
+  if (s >= 0) slot.res = [s, s, s];
+  else if (s === -1) { const p = any(), odd = Math.floor(Math.random() * 3); let o = any(); while (o === p) o = any(); slot.res = [p, p, p]; slot.res[odd] = o; }
+  else { const a = any(); let b2 = any(); while (b2 === a) b2 = any(); let c = any(); while (c === a || c === b2) c = any(); slot.res = [a, b2, c]; }
+}
+function slotsUpdate(dt) {
+  slot.win = Math.max(0, slot.win - dt * 0.45);
+  if (!slot.on) return;
+  slot.t += dt; slot.tick -= dt; const N = STRIP[0].length;
+  for (let i = 0; i < 3; i++) { const g = slot.go[i];
+    if (g) { if (g.t < 1) { g.t = Math.min(1, g.t + dt / 0.3); const u = g.t - 1, e = 1 + 2.7 * u * u * u + 1.7 * u * u; slot.pos[i] = g.p0 + (g.p1 - g.p0) * e; if (g.t >= 1) { slot.pos[i] = g.p1 % N; sfx.reel(i); } } }
+    else { slot.pos[i] += dt * 17; if (slot.t >= 0.8 + i * 0.38) { const p = slot.pos[i]; let k = Math.ceil(p) + 2; while (STRIP[i][k % N] !== slot.res[i]) k++; slot.go[i] = { p0: p, p1: k, t: 0 }; } }
+  }
+  if (slot.tick <= 0 && !(slot.go[2] && slot.go[2].t >= 1)) { slot.tick = 0.075; sfx.tick(); }
+  if (!slot.paid && slot.go[2] && slot.go[2].t >= 1) { slot.paid = true; slot.on = false; payout(); }
+}
+function payout() {
+  const [a, b, c] = slot.res, three = a === b && b === c, pair = !three && (a === b || b === c || a === c), lv = level + 1, X0 = REELS.x, Y0 = REELS.y - 40;
+  slot.win = three ? 1 : pair ? 0.5 : 0; slot.wc = three ? SYM[a].c : pair ? [255, 226, 160] : [150, 140, 200];
+  if (rush) { const v = 2000000 * lv; award(v); banner(`Rush jackpot ${fmt(v)}`, "#00e5ff"); slot.last = "RUSH JACKPOT"; st.jackpots++; flash = 1; shake = 0.4; showT = 2; strobe([15, 0, 15, 0, 15, 0, 15], 0.09, CY); sfx.jackpot(); return; }
+  if (!three) { const v = pair ? 75000 : 25000; award(v, X0, Y0, pair ? `Pair · +${fmt(v)}` : `+${fmt(v)}`); slot.last = pair ? "PAIR" : ""; if (pair) { sfx.lane(); strobe([12], 0.1, GOLD); } return; }
+  strobe([12, 3, 12, 3], 0.11, SYM[a].c); sfx.win();
+  if (a === 0) { const v = 1000000 * lv; award(v); banner(`Slots jackpot ${fmt(v)}`, "#ff4060"); slot.last = "JACKPOT"; flash = Math.max(flash, 0.8); shake = 0.35; showT = 2; strobe([15, 0, 15, 0, 15, 0, 15], 0.09, SYM[0].c); sfx.jackpot(); }
+  else if (a === 1) { if (!lockLit && !fever && !rush) { lockLit = true; banner("Slots · lock is lit", "#00e5ff"); toast("Lock is lit · shoot the Parking lot", "cyan", 3200); slot.last = "LOCK LIT"; } else { const v = 300000 * lv; award(v); banner(`Slots · ${fmt(v)}`, "#ffd23f"); slot.last = fmt(v); } }
+  else if (a === 2) { bonusX = Math.min(6, bonusX + 1); banner(`Slots · bonus ×${bonusX}`, "#b46bff"); slot.last = `BONUS ×${bonusX}`; }
+  else if (a === 3) { const v = 250000 * lv; award(v); banner(`Slots · ${fmt(v)}`, "#ffd23f"); slot.last = fmt(v); }
+  else if (a === 4) { ballSaveT = Math.max(ballSaveT, 15); banner("Slots · ball save", "#3dffb0"); slot.last = "BALL SAVE"; }
+  else { banner("Slots · districts advance", "#b6ff00"); slot.last = "ADVANCE"; for (const d of DIST) if (!d.lit) progress(d, d.id === "downtown" ? 5 : 1); }
+}
+// C A B and the Parking lot: light the three standups to light the lock; three balls parked start Rush Hour
+function cabHit(T, imp) {
+  T.flash = 1; T.wob = Math.min(1, imp / 900 + 0.35);
+  if (T.lit || cabT > 0) { award(5000); sfx.click(0.6); return; }
+  T.lit = true; award(25000, T.x + CAB_N[0] * 30, T.y + CAB_N[1] * 30, T.letter, [255, 214, 60]); sfx.standup(); burst(T.x, T.y, [255, 214, 60], 5);
+  if (CAB.every((q) => q.lit)) { cabT = 0.9; award(75000 * (level + 1)); strobe([2, 0, 2], 0.1, [255, 214, 60]);
+    if (!lockLit && !rush && !fever) { lockLit = true; banner("C A B · lock is lit", "#00e5ff"); toast("Lock is lit · shoot the Parking lot", "cyan", 3200); sfx.lit(); }
+    else banner("C A B complete", "#ffd23f"); }
+}
+function lockBall(b) {
+  lockLit = false; parked++; st.locks++; award(100000 * (level + 1));
+  if (parked >= 3) { b.holdFor = 1.9; startRush(); return; }
+  b.parked = true; b.holdFor = 1.3; banner(`Ball ${parked} parked`, "#00e5ff"); toast(parked === 2 ? "One more for Rush Hour · light C A B again" : "Light C A B again to park the next ball", "cyan", 3000); sfx.park(); strobe([2, 0, 2], 0.12, CY);
+}
+function startRush() { rush = true; rushQ = 2; rushT = 0.9; parked = 0; st.rush++; ballSaveT = Math.max(ballSaveT, 12); bannerQ.length = 0; banner("Rush Hour", "#00e5ff"); toast("Rush Hour · double scoring · Lucky Slots pays the jackpot", "cyan", 4200);
+  flash = 1; shake = 0.4; showT = 2.6; strobe([5, 10, 5, 10, 5, 10, 5, 10, 15], 0.12, CY); sfx.rush(); }
+function endRush() { rush = false; rushQ = 0; banner("Rush Hour over", "#00e5ff"); }
+// the flashers: domes that fire on the big moments, in patterns (a bit mask of the four domes per step)
+function strobe(pattern, gap = 0.12, c = null) { if (CALM()) pattern = pattern.slice(0, 1); pattern.forEach((m, i) => flashQ.push({ at: t + i * gap, m, c })); if (flashQ.length > 40) flashQ.splice(0, flashQ.length - 40); }
+function flashUpdate(dt) {
+  for (const f of FLASHERS) f.v = Math.max(0, f.v - dt * 4);
+  if (state === "menu" && !CALM()) { const k = Math.floor(t / 0.7); if (k !== flashUpdate.k) { flashUpdate.k = k; const f = FLASHERS[k % 4]; f.v = 0.85; f.cc = null; } }   // the attract show
+  if (flashQ.length) { for (const q of flashQ) if (q.at <= t) { FLASHERS.forEach((f, i) => { if (q.m >> i & 1) { f.v = 1; f.cc = q.c; } }); q.done = true; } flashQ = flashQ.filter((q) => !q.done); }
+}
 function nudge(dx, dy) {
   if (state !== "play" || tilted || paused) return;
   for (const b of balls) if (b.mode === "table" && !inLane(b)) { b.vx += dx * 230; b.vy += dy * 230; }
@@ -1113,6 +1218,7 @@ function physicsStep() {
     if (b.y > 1135) { drain(b); continue; }
     sensorCheck(b);
     if (b.mode === "table") scoopCheck(b);
+    if (b.mode === "table") saucerCheck(b);
   }
   ballBall();
 }
@@ -1131,10 +1237,11 @@ function collideStatic(b) {
   }
 }
 function hit(b, sg, imp, nx, ny) {
-  if (skillLive && (sg.k === "bumper" || sg.k === "sling" || sg.k === "drop")) skillLive = false;
+  if (skillLive && (sg.k === "bumper" || sg.k === "sling" || sg.k === "drop" || sg.k === "standup")) skillLive = false;
   if (sg.k === "bumper") { const B = sg.ref; if (!tilted && B.cool <= 0) { b.vx += nx * 760; b.vy += ny * 760; bumperHit(B); } else if (imp > 300) sfx.click(0.5); }
   else if (sg.k === "sling") { const S = sg.ref; if (!tilted && imp > 140 && S.cool <= 0) { b.vx += nx * 900; b.vy += ny * 900; S.flash = 1; S.cool = 0.1; sfx.sling(); award(1000); burst(b.x - nx * BR, b.y - ny * BR, RED, 6); } }
   else if (sg.k === "drop") { if (imp > 110) dropHit(sg.ref); }
+  else if (sg.k === "standup") { if (imp > 90 && nx * CAB_N[0] + ny * CAB_N[1] > 0.2) cabHit(sg.ref, imp); else if (imp > 300) sfx.click(0.5); }
   else if (imp > 700) sfx.click(Math.min(1, imp / 2600));
 }
 function collideFlippers(b) {
@@ -1177,7 +1284,7 @@ function onSensor(sn, b, dir) {
 }
 function scoopCheck(b) {
   const dx = b.x - HALL.x, dy = b.y - HALL.y; if (dx * dx + dy * dy > 13 * 13 || b.vx * b.vx + b.vy * b.vy > 2200 * 2200) return;
-  if (balls.some((o) => o !== b && o.mode === "hold")) return;
+  if (balls.some((o) => o !== b && o.mode === "hold" && o.hole === "hall")) return;
   cityHall(b);
 }
 function enterRamp(b, side) { const P = RAMPS[side].path; b.mode = "ramp"; b.ramp = { side, s: 0, v: clamp(Math.hypot(b.vx, b.vy), 650, 1900), ox: b.x - P.x[0], oy: b.y - P.y[0] }; sfx.rampUp(); }
@@ -1198,6 +1305,9 @@ function update(dt) {
   for (const B of BUMPERS) { B.flash = Math.max(0, B.flash - dt * 5); B.cool -= dt; }
   for (const S of SLINGS) { S.flash = Math.max(0, S.flash - dt * 6); S.cool -= dt; }
   for (const d of DOCK) { d.flash = Math.max(0, d.flash - dt * 3); d.drop = clamp(d.drop + (d.down ? dt * 8 : -dt * 6), 0, 1); }
+  for (const T of CAB) { T.flash = Math.max(0, T.flash - dt * 3); T.wob = Math.max(0, T.wob - dt * 2.2); }
+  for (const H of SAUCERS) { H.cool -= dt; H.kick = Math.max(0, H.kick - dt * 5); }
+  showT = Math.max(0, showT - dt); flashUpdate(dt); slotsUpdate(dt);
   flash = Math.max(0, flash - dt * 2.2); shake = Math.max(0, shake - dt * 2.5); plungeAnim = Math.max(0, plungeAnim - dt * 7);
   for (const p of fx) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 3; p.vy *= 1 - dt * 3; p.life -= dt; } fx = fx.filter((p) => p.life > 0);
   for (const r of rings) r.life -= dt; rings = rings.filter((r) => r.life > 0);
@@ -1216,7 +1326,9 @@ function playUpdate(dt) {
   if (state !== "play") return;
   if (ballSaveT > 0) ballSaveT = Math.max(0, ballSaveT - dt);
   danger = Math.max(0, danger - dt * 0.4);
-  for (const b of balls) if (b.mode === "hold") { b.holdT += dt; if (b.holdT >= b.holdFor) eject(b); }
+  for (const b of balls.slice()) if (b.mode === "hold") { b.holdT += dt; if (b.holdT >= b.holdFor) eject(b); }
+  if (rushQ > 0 && !PARK.ball) { rushT -= dt; if (rushT <= 0) { rushQ--; rushT = 0.75; const nb = newBall(PARK.x, PARK.y); nb.mode = "hold"; nb.hole = "park"; kickOut(nb); } }   // Rush Hour: the parked balls leave the lot one by one
+  if (cabT > 0) { cabT -= dt; if (cabT <= 0) for (const T of CAB) T.lit = false; }
   if (addQ > 0 && !balls.some(inLane)) { newBall(); addQ--; autoT = 0.55; }
   if (autoT > 0) { autoT -= dt; if (autoT <= 0 && !launch(0.8, true)) autoT = 0.25; }
   if (bankT > 0) { bankT -= dt; if (bankT <= 0) resetBank(); }
@@ -1259,7 +1371,7 @@ function setPaused(on) {
 }
 function refreshMenu() {
   $("bestLine").hidden = !save.best; $("bestLine").textContent = `Best ${fmt(save.best)}`;
-  const rules = ` Light all five districts (hit the clubs, drop the DOCK targets, ride both highway ramps, loop the orbits), then shoot <b>City Hall</b> for City Fever: three balls and jackpots.`;
+  const rules = ` Light all five districts (hit the clubs, drop the DOCK targets, ride both highway ramps, loop the orbits), then shoot <b>City Hall</b> for City Fever: three balls and jackpots. Shoot <b>Lucky Slots</b> to spin the reels for a prize. Hit <b>C A B</b> to light the lock, then park three balls in the <b>Parking</b> lot for Rush Hour.`;
   $("how").innerHTML = (TOUCH
     ? `<b>Tap left or right</b> to flip. <b>Pull down</b> anywhere to launch: let go in the gold band and the ball drops into the C I T Y lanes for a skill shot. <b>Swipe</b> to nudge, but not too often or the table tilts.`
     : `<b>← →</b> (or Z and /) flip. <b>Hold Space</b> and let go to launch: let go in the gold band and the ball drops into the C I T Y lanes for a skill shot. <b>A W D</b> nudge, but not too often or the table tilts.`) + rules;
@@ -1279,11 +1391,13 @@ function updateHud() {
   if (tilted) { sx = "Tilt"; cls = "red"; }
   else if (msg) { sx = msg.txt; cls = msg.cls; }
   else if (fever) sx = superLit ? "Super jackpot · City Hall" : "City Fever · multiball";
+  else if (rush) { sx = "Rush Hour · double scoring"; cls = "cyan"; }
   else if (feverReady) sx = "Shoot City Hall for City Fever";
   else if (ballSaveT > 0) { sx = `Ball save ${Math.ceil(ballSaveT)}`; cls = "mint"; }
   else if (danger >= 2) { sx = "Careful · tilt warning"; cls = "red"; }
   else if (state === "play" && readyBall() && t - readySince > 0.6) sx = TOUCH ? "Pull down to launch" : "Hold Space to launch";
-  const key = info + "|" + sx + "|" + cls + "|" + level + "|" + fever + "|" + DIST.map((d) => +d.lit + ":" + d.prog).join();
+  else if (lockLit) { sx = "Lock is lit · shoot the Parking lot"; cls = "cyan"; }
+  const key = info + "|" + sx + "|" + cls + "|" + level + "|" + fever + "|" + rush + "|" + DIST.map((d) => +d.lit + ":" + d.prog).join();
   if (key === hudKey) return; hudKey = key;
   $("ballInfo").textContent = info; $("status").textContent = sx; $("status").className = cls;
   fillDists($("distList"));
@@ -1345,10 +1459,8 @@ function paintField(g, floorOnly = false) {
   g.strokeStyle = css(D.riverside.C, lt(2) ? 0.3 : 0.08); g.lineWidth = 16; g.beginPath(); for (let y = 200; y <= 900; y += 10) { const x = 120 + Math.sin(y / 55) * 9; y === 200 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
   g.strokeStyle = css(D.skyport.C, lt(3) ? 0.45 : 0.1); g.lineWidth = 2; g.strokeRect(436, 250, 34, 250); g.setLineDash([10, 10]); g.beginPath(); g.moveTo(453, 258); g.lineTo(453, 494); g.stroke(); g.setLineDash([]);
   g.fillStyle = css(D.skyport.C, lt(3) ? 0.9 : 0.15); for (let y = 256; y < 500; y += 20) { g.fillRect(433, y, 3, 3); g.fillRect(470, y, 3, 3); }
-  g.strokeStyle = css(D.harbour.C, lt(1) ? 0.5 : 0.12); g.lineWidth = 3; g.beginPath(); g.moveTo(178, 700); g.lineTo(386, 700); for (let x = 196; x <= 370; x += 40) { g.moveTo(x, 700); g.lineTo(x, 760); } g.stroke();
+  g.strokeStyle = css(D.harbour.C, lt(1) ? 0.5 : 0.12); g.lineWidth = 3; g.beginPath(); g.moveTo(178, 772); g.lineTo(386, 772); for (let x = 196; x <= 370; x += 40) { g.moveTo(x, 772); g.lineTo(x, 806); } g.stroke();
   g.strokeStyle = css(D.downtown.C, lt(0) ? 0.4 : 0.1); g.lineWidth = 2; g.beginPath(); g.arc(HALL.x, HALL.y, 58, 0, TAU); g.stroke(); g.beginPath(); g.arc(HALL.x, HALL.y, 70, 0, TAU); g.stroke();
-  for (let i = 0; i < 26; i++) { const a = Math.PI + 0.32 + i * (Math.PI - 0.64) / 25, x = 303 + Math.cos(a) * 252, y = 300 + Math.sin(a) * 252, c = [MAG, CY, GOLD, LIME, ORG][i % 5];
-    g.fillStyle = css(c, lt(4) ? 0.85 : 0.13); g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); }
   // the subway from City Hall up to the clubs
   g.strokeStyle = "rgba(255,210,63,.13)"; g.lineWidth = 3; g.setLineDash([6, 9]); g.beginPath(); g.moveTo(HALL.x, HALL.y - 22); g.lineTo(HALL.ex, HALL.ey + 4); g.stroke(); g.setLineDash([]);
   g.fillStyle = "rgba(255,210,63,.18)"; g.beginPath(); g.arc(HALL.ex, HALL.ey, 9, 0, TAU); g.fill();
@@ -1357,12 +1469,22 @@ function paintField(g, floorOnly = false) {
   for (const L of LABELS) { const d = DIST[L.d]; g.save(); g.translate(L.x, L.y); g.rotate(L.a); g.font = `400 ${L.f}px Audiowide, sans-serif`;
     if (d.lit) { g.shadowColor = d.c; g.shadowBlur = 14; g.fillStyle = css(hot(d.C, 0.45)); } else g.fillStyle = css(d.C, 0.3);
     g.fillText(d.name.toUpperCase(), 0, 0); g.restore(); }
+  // the saucers' names, the reels' window and its name, a taxi stripe under C A B
+  g.font = "800 11px Jost, sans-serif"; g.fillStyle = css(GOLD, 0.75); g.fillText("SLOTS", SLOTS.x, 655); g.fillStyle = css(CY, 0.7); g.fillText("PARKING", PARK.x, 655);
+  g.fillStyle = "#06021a"; g.beginPath(); g.roundRect(REELS.x - REELS.w / 2 - 8, REELS.y - REELS.h / 2 - 8, REELS.w + 16, REELS.h + 16, 11); g.fill();
+  g.font = "400 12px Audiowide, sans-serif"; g.fillStyle = css(GOLD, 0.8); g.fillText("LUCKY SLOTS", REELS.x, REELS.y + REELS.h / 2 + 20);
+  g.save(); g.translate(CAB[1].x, CAB[1].y); g.rotate(Math.atan2(CAB_U[1], CAB_U[0])); for (let i = -9; i < 9; i++) for (let r = 0; r < 2; r++) { g.fillStyle = (i + r) % 2 ? "rgba(255,214,60,.22)" : "rgba(10,6,30,.5)"; g.fillRect(i * 4.4, 12 + r * 4.4, 4.4, 4.4); } g.restore();
   // the apron below the flippers
   g.fillStyle = "rgba(2,0,12,.55)"; for (const G of [LGUIDE, RGUIDE]) { g.beginPath(); g.moveTo(G[0][0], 1130); g.lineTo(G[1][0], G[1][1]); g.lineTo(G[2][0], G[2][1]); g.lineTo(G[2][0] < MID ? 196 : 368, 1130); g.closePath(); g.fill(); }
   g.restore();
   if (!floorOnly) {   // the walls, glowing, and the slingshots' bodies (their faces light in draw)
     for (const v of VIS) neonPath(g, v.pts, v.c, v.w, v.k === "gate" ? 0.6 : 1);
     for (const S of SLINGS) { const [a, b, c] = S.pts; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.closePath(); g.fillStyle = "rgba(24,6,40,.92)"; g.fill(); neonPath(g, [a, b, c], [255, 110, 70], 2.5, 0.5); }
+    // the skyline in the top corners: roofs, and the lit front of each tower
+    for (const [bx, by, bw, bd, bh] of SKYLINE) for (const m of [0, 1]) { const x = m ? 600 - bx - bw : bx, fh = Math.min(bd * 0.6, bh * 0.3);
+      g.fillStyle = "#1c1240"; g.fillRect(x, by, bw, bd - fh); g.fillStyle = "#0c0624"; g.fillRect(x, by + bd - fh, bw, fh);
+      for (let wy = by + bd - fh + 2; wy < by + bd - 2; wy += 4) for (let wx = x + 2; wx < x + bw - 2; wx += 4) { const h0 = hash(wx, wy); if (h0 < 0.45) continue; g.fillStyle = h0 < 0.75 ? "rgba(255,216,144,.85)" : h0 < 0.9 ? "rgba(143,240,255,.85)" : "rgba(255,155,232,.85)"; g.fillRect(wx, wy, 2, 2); }
+      g.strokeStyle = "rgba(160,150,255,.25)"; g.lineWidth = 1; g.strokeRect(x + 0.5, by + 0.5, bw - 1, bd - 1); }
   }
   // City Hall's scoop
   g.fillStyle = "#020010"; g.beginPath(); g.arc(HALL.x, HALL.y, 17, 0, TAU); g.fill(); g.strokeStyle = "rgba(255,210,63,.55)"; g.lineWidth = 2; g.stroke();
@@ -1387,6 +1509,21 @@ function lampList(still = false) {
   { const d = D.harbour; dots(L, 282, 598, d.need[lv], d.lit ? d.need[lv] : d.prog, d.C, on, false); }
   L.push({ k: "ring", x: HALL.x, y: HALL.y, r: 30, c: superLit ? [255, 255, 255] : fever ? MAG : GOLD, on: on(superLit ? blink(8) : feverReady ? blink(3) : fever ? pulse(2) : 0.3) });
   L.push({ k: "save", x: MID, y: 1004, r: 15, c: MINT, on: on(ballSaveT > 0 ? (ballSaveT < 2.5 ? blink(4) : 1) : 0.2) });
+  // Lucky Slots and the Parking lot: an arrow at each, the lot's three lock lamps, the rings round the saucers
+  L.push({ k: "arrow", x: SLOTS.x, y: 632, r: 12, a: 0, c: GOLD, on: on(slot.on ? blink(8) : rush ? blink(4) : 0.3 + pulse(0.9) * 0.6) });
+  L.push({ k: "arrow", x: PARK.x, y: 632, r: 12, a: 0, c: CY, on: on(lockLit ? blink(4) : 0.22) });
+  for (let i = 0; i < 3; i++) L.push({ k: "dot", x: PARK.x - 13 + i * 13, y: 674, r: 4.5, c: CY, on: on(parked > i ? 1 : rush ? blink(6) : 0.22) });
+  L.push({ k: "ring", x: SLOTS.x, y: SLOTS.y, r: 25, c: GOLD, on: on(slot.on ? 0.6 + 0.4 * Math.sin(t * 40) : 0.32) });
+  L.push({ k: "ring", x: PARK.x, y: PARK.y, r: 25, c: CY, on: on(lockLit ? blink(3) : 0.14) });
+  for (const T of CAB) L.push({ k: "dot", x: T.x + CAB_N[0] * 24, y: T.y + CAB_N[1] * 24, r: 4.5, c: [255, 214, 60], on: on(T.lit ? (cabT > 0 ? blink(8) : 1) : 0.24) });
+  // the bonus multiplier ladder
+  [2, 3, 4, 5, 6].forEach((n, i) => L.push({ k: "letter", txt: n + "×", x: 226 + i * 28, y: 872 - [0, 10, 15, 10, 0][i], r: 13, c: VIO, on: on(bonusX >= n ? 1 : 0.2) }));
+  // the chase lights under the arch (Neon Row's strip): a slow chase, bright once the district is lit, racing in a multiball
+  { const lit = D.neonrow.lit, fast = fever || rush, sp = fast ? 20 : lit ? 8 : 4.5;
+    for (let i = 0; i < 26; i++) { const a = Math.PI + 0.32 + i * (Math.PI - 0.64) / 25, ph = (((i - t * sp) % 9) + 9) % 9, run = ph < 1.8 ? 1 - ph / 1.8 : 0;
+      L.push({ k: "chase", x: 303 + Math.cos(a) * 252, y: 300 + Math.sin(a) * 252, r: 3.5, c: [MAG, CY, GOLD, LIME, ORG][i % 5], on: on(fast ? 0.3 + 0.7 * run : lit ? 0.7 + 0.3 * run : 0.14 + 0.6 * run) }); } }
+  // a lamp show on the big moments: a sweep through every lamp
+  if (!still && showT > 0) L.forEach((l, i) => { l.on = Math.max(l.on, 0.5 + 0.5 * Math.sin(t * 16 - i * 0.45)); });
   return L;
 }
 function dots(L, x, y, n, k, c, on, vert) { for (let i = 0; i < n; i++) L.push({ k: "dot", x: vert ? x : x + (i - (n - 1) / 2) * 13, y: vert ? y + i * 13 : y, r: 4.5, c, on: on(i < k ? 1 : 0.26) }); }
@@ -1397,7 +1534,7 @@ function drawLamps(g) {
     const c = l.c;
     if (on > 0.5) { g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = on * 0.75; const r = l.r * (l.k === "ring" ? 2 : 2.6); g.drawImage(glow(c), l.x - r, l.y - r, r * 2, r * 2); g.restore(); }
     const col = css(on > 0.5 ? hot(c, 0.3 * on) : c, 0.16 + 0.84 * on);
-    if (l.k === "dot") { g.fillStyle = col; g.beginPath(); g.arc(l.x, l.y, l.r, 0, TAU); g.fill(); if (on < 0.5) { g.strokeStyle = css(c, 0.4); g.lineWidth = 1; g.stroke(); } }
+    if (l.k === "dot" || l.k === "chase") { g.fillStyle = col; g.beginPath(); g.arc(l.x, l.y, l.r, 0, TAU); g.fill(); if (on < 0.5) { g.strokeStyle = css(c, 0.4); g.lineWidth = 1; g.stroke(); } }
     else if (l.k === "letter") { g.font = `400 ${l.r}px Audiowide, sans-serif`; g.fillStyle = col; g.fillText(l.txt, l.x, l.y + 1); }
     else if (l.k === "arrow") { arrowPath(g, l.x, l.y, l.r, l.a); g.fillStyle = col; g.fill(); }
     else if (l.k === "ring") { g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.arc(l.x, l.y, l.r, 0, TAU); g.stroke(); }
@@ -1450,11 +1587,77 @@ function meterShapes() {
 }
 function shapePath(g, pts, m) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); if (m.fill) { g.fillStyle = m.fill; g.fill(); } if (m.stroke) { g.strokeStyle = m.stroke; g.lineWidth = m.lw || 1; g.stroke(); } }
 function drawHall(g) {
-  for (const b of balls) if (b.mode === "hold") {
+  for (const b of balls) if (b.mode === "hold" && b.hole === "hall") {
     const k = b.holdT;
     if (k < 0.3) drawBall(g, b.x, b.y, BR * (1 - k * 1.6), 1 - k * 2);
     if (k > 0.25) { const u = clamp((k - 0.25) / (b.holdFor - 0.25), 0, 1), y = lerp(HALL.y, HALL.ey, u); g.save(); g.globalCompositeOperation = "lighter"; g.drawImage(glow(GOLD), HALL.x - 26, y - 26, 52, 52); g.restore(); g.fillStyle = "#fff6d0"; g.beginPath(); g.arc(HALL.x, y, 4, 0, TAU); g.fill(); }
   }
+}
+// the slot symbols, drawn once each into a small canvas (the 3D look paints its reels with the same ones)
+const symC = new Map();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => symC.clear()).catch(() => {});
+function symImg(k, px) {
+  const key = k + px; if (symC.has(key)) return symC.get(key);
+  const c = document.createElement("canvas"); c.width = c.height = px; const g = c.getContext("2d"), u = px / 100, S = SYM[k], col = S.c;
+  g.translate(px / 2, px / 2); g.lineJoin = "round"; g.textAlign = "center"; g.textBaseline = "middle";
+  const fillS = (path, top, bot, edge) => { const gr = g.createLinearGradient(0, -40 * u, 0, 40 * u); gr.addColorStop(0, top); gr.addColorStop(1, bot); path(); g.fillStyle = gr; g.fill(); g.lineWidth = 5 * u; g.strokeStyle = edge; g.stroke(); };
+  if (S.k === "seven") { g.font = `800 ${96 * u}px Jost, sans-serif`; g.lineWidth = 9 * u; g.strokeStyle = "#5a0820"; g.strokeText("7", 0, 4 * u); const gr = g.createLinearGradient(0, -40 * u, 0, 40 * u); gr.addColorStop(0, "#ff8fa6"); gr.addColorStop(1, css(col)); g.fillStyle = gr; g.fillText("7", 0, 4 * u); }
+  else if (S.k === "star") fillS(() => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = (i % 2 ? 18 : 42) * u; g.lineTo(Math.cos(a) * r, Math.sin(a) * r + 3 * u); } g.closePath(); }, "#fff3b0", css(col), "#7a5200");
+  else if (S.k === "gem") { fillS(() => { g.beginPath(); g.moveTo(-36 * u, -12 * u); g.lineTo(-20 * u, -32 * u); g.lineTo(20 * u, -32 * u); g.lineTo(36 * u, -12 * u); g.lineTo(0, 38 * u); g.closePath(); }, "#c8fbff", css(col), "#004a66");
+    g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(-36 * u, -12 * u); g.lineTo(36 * u, -12 * u); g.moveTo(-12 * u, -12 * u); g.lineTo(0, 38 * u); g.lineTo(12 * u, -12 * u); g.stroke(); }
+  else if (S.k === "bar") { fillS(() => { g.beginPath(); g.roundRect(-44 * u, -20 * u, 88 * u, 40 * u, 7 * u); }, "#ffffff", "#b8b4d8", "#2a2450"); g.font = `800 ${30 * u}px Jost, sans-serif`; g.fillStyle = "#1a1438"; g.fillText("BAR", 0, 2 * u); }
+  else if (S.k === "cherry") { g.strokeStyle = "#3d8a1a"; g.lineWidth = 6 * u; g.beginPath(); g.moveTo(-16 * u, 12 * u); g.quadraticCurveTo(-8 * u, -22 * u, 10 * u, -36 * u); g.moveTo(17 * u, 6 * u); g.quadraticCurveTo(16 * u, -18 * u, 10 * u, -36 * u); g.stroke();
+    g.fillStyle = "#6fd13a"; g.beginPath(); g.ellipse(22 * u, -34 * u, 14 * u, 7 * u, -0.4, 0, TAU); g.fill();
+    for (const [x, y] of [[-17, 22], [18, 16]]) fillS(() => { g.beginPath(); g.arc(x * u, y * u, 17 * u, 0, TAU); }, "#ffb0dd", css(col), "#5a0a40"); }
+  else { g.fillStyle = css(col); g.beginPath(); g.arc(-4 * u, 0, 38 * u, 0, TAU); g.fill(); g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(14 * u, -10 * u, 32 * u, 0, TAU); g.fill(); g.globalCompositeOperation = "source-over";
+    g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.arc(-22 * u, 8 * u, 8 * u, 0, TAU); g.fill(); }
+  symC.set(key, c); return c;
+}
+// the reels in their window: drums of ivory turning under the glass, the pay line across them
+const REEL_W = 38, REEL_GAP = 6;
+function drawReels(g) {
+  const { x, y, w, h } = REELS, N = STRIP[0].length, A = TAU / N, RD = 25, px = Math.max(32, Math.ceil(28 * s * DPR / 16) * 16);
+  g.save();
+  for (let i = 0; i < 3; i++) { const cx = x + (i - 1) * (REEL_W + REEL_GAP), x0 = cx - REEL_W / 2, y0 = y - h / 2;
+    g.save(); g.beginPath(); g.roundRect(x0, y0, REEL_W, h, 5); g.clip();
+    g.fillStyle = "#efe9dc"; g.fillRect(x0, y0, REEL_W, h);
+    const p = slot.pos[i];
+    for (let j = Math.floor(p) - 2; j <= Math.floor(p) + 2; j++) { const f = (p - j) * A; if (Math.abs(f) > 1.45) continue;
+      const sy = y + RD * Math.sin(f), k = Math.cos(f), sz = 27; g.drawImage(symImg(STRIP[i][((j % N) + N) % N], px), cx - sz / 2, sy - sz * k / 2, sz, sz * k); }
+    const sh = g.createLinearGradient(0, y0, 0, y0 + h); sh.addColorStop(0, "rgba(14,6,34,.92)"); sh.addColorStop(0.32, "rgba(14,6,34,.1)"); sh.addColorStop(0.68, "rgba(14,6,34,.1)"); sh.addColorStop(1, "rgba(14,6,34,.92)");
+    g.fillStyle = sh; g.fillRect(x0, y0, REEL_W, h); g.restore(); }
+  g.strokeStyle = css(RED, 0.8); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x - w / 2 - 2, y); g.lineTo(x + w / 2 + 2, y); g.stroke();
+  const k = slot.win > 0 ? (Math.sin(t * 20) > 0 ? 1 : 0.4) * Math.min(1, slot.win * 2) : 0;
+  neonPath(g, [[x - w / 2 - 4, y - h / 2 - 4], [x + w / 2 + 4, y - h / 2 - 4], [x + w / 2 + 4, y + h / 2 + 4], [x - w / 2 - 4, y + h / 2 + 4], [x - w / 2 - 4, y - h / 2 - 4]], k > 0 ? hot(slot.wc, 0.2 * k) : GOLD, 2.2, 0.55 + 0.45 * k);
+  g.restore();
+}
+// the saucers: Lucky Slots always open; the Parking lot under a lid until the lock is lit
+function drawSaucers(g) {
+  for (const H of SAUCERS) { const open = H === SLOTS || lockLit || !!H.ball || H.kick > 0;
+    if (open) { const gr = g.createRadialGradient(H.x, H.y, 3, H.x, H.y, 17); gr.addColorStop(0, "#000"); gr.addColorStop(0.75, "#07031a"); gr.addColorStop(1, css(H.c, 0.35)); g.fillStyle = gr; g.beginPath(); g.arc(H.x, H.y, 17, 0, TAU); g.fill();
+      g.strokeStyle = css(hot(H.c, 0.3), 0.8); g.lineWidth = 2; g.stroke(); }
+    else { const gr = g.createLinearGradient(H.x, H.y - 16, H.x, H.y + 16); gr.addColorStop(0, "#3a3466"); gr.addColorStop(1, "#141030"); g.fillStyle = gr; g.beginPath(); g.arc(H.x, H.y, 16, 0, TAU); g.fill(); g.strokeStyle = css(H.c, 0.4); g.lineWidth = 1.5; g.stroke();
+      g.font = "800 15px Jost, sans-serif"; g.fillStyle = css(H.c, 0.55); g.fillText("P", H.x, H.y + 1); }
+    const b = H.ball; if (b) { const sinkK = b.parked ? clamp((b.holdT - 0.5) / 0.6, 0, 1) : 0; drawBall(g, H.x, H.y, BR * (0.86 - 0.5 * sinkK), 1 - sinkK); }
+  }
+}
+// C A B: standups in taxi yellow with a checker band, on a bank angled down the table; they shake when hit
+function drawCab(g) {
+  const ang = Math.atan2(CAB_U[1], CAB_U[0]);
+  for (const T of CAB) { const wob = T.wob * Math.sin(t * 55) * 2.4, lit = T.lit, f = T.flash, c = lit ? hot([255, 214, 60], 0.25 * f) : mix([255, 214, 60], [40, 26, 10], 0.55 - 0.4 * f);
+    g.save(); g.translate(T.x - CAB_N[0] * wob, T.y - CAB_N[1] * wob); g.rotate(ang);
+    if (lit) { g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.55; g.drawImage(glow([255, 214, 60]), -30, -30, 60, 60); g.restore(); }
+    g.fillStyle = "#1a1438"; g.fillRect(-4, -9, 8, 5);
+    g.fillStyle = css(c); g.beginPath(); g.roundRect(-11, -5, 22, 10, 2.5); g.fill();
+    for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? "#151020" : "#f4f0ff"; g.fillRect(-10 + i * 4, -5, 4, 2.6); }
+    g.font = "800 8px Jost, sans-serif"; g.fillStyle = lit ? "#2a1800" : "rgba(30,20,6,.9)"; g.fillText(T.letter, 0, 1.8); g.restore(); }
+}
+// the flasher domes and the light they throw
+function drawFlashers(g) {
+  for (const f of FLASHERS) { const c = f.cc || f.c, v = f.v;
+    if (v > 0.02) { g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.min(1, v * 1.1); const r = 40 + 90 * v; g.drawImage(glow(c), f.x - r, f.y - r, r * 2, r * 2); g.restore(); }
+    const gr = g.createRadialGradient(f.x - 2, f.y - 3, 1, f.x, f.y, 8); gr.addColorStop(0, css(hot(f.c, 0.3 + 0.7 * v))); gr.addColorStop(1, css(mix(f.c, [20, 6, 40], 0.65 - 0.6 * v)));
+    g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, 8, 0, TAU); g.fill(); g.strokeStyle = "rgba(200,205,255,.55)"; g.lineWidth = 1.2; g.stroke(); }
 }
 function drawBall(g, x, y, r, a = 1) {
   if (r <= 1) return; g.save(); g.globalAlpha = a;
@@ -1508,10 +1711,10 @@ function draw() {
   if (!bg || bgKey !== fieldKey()) background();
   worldTransform(g, sx, sy); g.drawImage(bg, -30, -30, TW + 60, TH + 60);
   g.textAlign = "center"; g.textBaseline = "middle";
-  drawLamps(g); drawTargets(g); drawHall(g); drawBumpers(g); drawSlings(g); drawSpinner(g); drawPlunger(g);
+  drawReels(g); drawLamps(g); drawSaucers(g); drawTargets(g); drawCab(g); drawHall(g); drawBumpers(g); drawSlings(g); drawSpinner(g); drawPlunger(g);
   for (const b of balls) if (b.mode === "table") { drawTrail(g, b, 0); drawBall(g, b.x, b.y, BR); }
   for (const f of FL) drawFlipper(g, f);
-  drawRamps(g);
+  drawRamps(g); drawFlashers(g);
   for (const b of balls) if (b.mode === "ramp") { drawTrail(g, b, 1); g.fillStyle = "rgba(0,0,6,.35)"; g.beginPath(); g.arc(b.x + b.h * 0.12, b.y + b.h * 0.18, BR, 0, TAU); g.fill(); drawBall(g, b.x, b.y - b.h * 0.15, BR * (1 + b.h / 320)); }
   g.save(); g.globalCompositeOperation = "lighter";
   for (const r of rings) { const q = r.life / r.max, rr = lerp(r.r1, r.r0, q); g.strokeStyle = css(r.c, q * 0.9); g.lineWidth = 5 * q + 1; g.beginPath(); g.arc(r.x, r.y, rr, 0, TAU); g.stroke(); }
@@ -1561,6 +1764,13 @@ const sfx = {
   tilt() { if (ok("tilt", 0.5)) tone(70, 0.9, { type: "sawtooth", g: 0.12 }); },
   over() { if (ok("over", 0.5)) [523, 392, 311, 233, 175].forEach((f, i) => tone(f, 0.4, { type: "triangle", g: 0.09, at: i * 0.17 })); },
   click(k = 0.5) { if (ok("click", 0.03)) noise(0.03, { g: 0.04 + 0.08 * k, f0: 4000, f1: 1500, type: "bandpass", q: 1 }); },
+  saucer() { if (ok("saucer", 0.1)) { tone(150, 0.2, { g: 0.14, slide: 0.55 }); noise(0.09, { g: 0.09, f0: 1200, f1: 160 }); } },
+  tick() { if (ok("tick", 0.05)) tone(1900 + Math.random() * 200, 0.02, { type: "square", g: 0.012 }); },
+  reel(i) { if (ok("reel" + i, 0.1)) { noise(0.06, { g: 0.1, f0: 900, f1: 200 }); tone(220 + i * 40, 0.08, { type: "triangle", g: 0.06, slide: 0.7 }); } },
+  win() { if (ok("win", 0.2)) arp(659, [0, 4, 7, 12, 7, 12, 16], { gap: 0.06, d: 0.2, g: 0.06, type: "square" }); },
+  standup() { if (ok("standup", 0.04)) { tone(988, 0.07, { type: "square", g: 0.035 }); noise(0.05, { g: 0.08, f0: 3000, f1: 900, type: "bandpass", q: 1.2 }); } },
+  park() { if (ok("park", 0.3)) { arp(330, [12, 7, 4, 0], { gap: 0.08, d: 0.25, g: 0.06 }); tone(90, 0.5, { type: "sawtooth", g: 0.03, slide: 0.7 }); } },
+  rush() { if (ok("rush", 0.3)) { for (let i = 0; i < 4; i++) tone(620, 0.3, { type: "sawtooth", g: 0.03, slide: 1.5, at: i * 0.3 }); arp(392, [0, 4, 7, 12, 16, 19, 24], { gap: 0.07, d: 0.45, g: 0.07 }); } },
 };
 
 // ---------- input: touch halves flip, a pull down launches, a swipe nudges; keys and controllers too ----------
@@ -1620,9 +1830,11 @@ function frame(now) {
 layout(); refreshMenu();
 requestAnimationFrame(frame);
 window.TCS = { TW, TH, BR, MID, segs, VIS, BUMPERS, SLINGS, DOCK, FL, RAMPS, HALL, LANEX, PL, SPIN, DIST, BLOCKS, LABELS, LAY, ARCH, LCURVE, RCURVE, LGUIDE, RGUIDE, paintField, lampList, fieldKey, AWARD_NAMES, nextAward,
+  SAUCERS, CAB, CAB_U, CAB_N, REELS, REEL_W, REEL_GAP, SYM, STRIP, FLASHERS, SKYLINE, symImg, slot, get lockLit() { return lockLit; }, get rush() { return rush; }, get showT() { return showT; },
   get balls() { return balls; }, get t() { return t; }, get state() { return state; }, get flash() { return flash; }, get pull() { return pull; }, get plungeAnim() { return plungeAnim; },
   get fever() { return fever; }, get feverReady() { return feverReady; }, get superLit() { return superLit; }, get rings() { return rings; }, get fx() { return fx; }, get viewY() { return viewY; }, get ready() { return !!readyBall(); }, get readySince() { return readySince; } };
-if (DEBUG) window.__TC = { FL, DIST, D, DOCK, RAMPS, HALL, BUMPERS, newGame, launch, setFlip, nudge, toMenu, setPaused, newBall, readyBall, startFever, cityHall, lightDistrict, draw, layout,
+if (DEBUG) window.__TC = { FL, DIST, D, DOCK, RAMPS, HALL, BUMPERS, SAUCERS, CAB, slot, newGame, launch, setFlip, nudge, toMenu, setPaused, newBall, readyBall, startFever, cityHall, lightDistrict, draw, layout, strobe,
+  get lockLit() { return lockLit; }, set lockLit(v) { lockLit = v; }, get parked() { return parked; }, set parked(v) { parked = v; }, get rush() { return rush; }, set showT(v) { showT = v; },
   get state() { return state; }, get balls() { return balls; }, set balls(v) { balls = v; }, get score() { return score; }, get ballNo() { return ballNo; }, get st() { return st; }, get level() { return level; }, get fever() { return fever; },
   get tilted() { return tilted; }, get ballSaveT() { return ballSaveT; }, set ballSaveT(v) { ballSaveT = v; }, get lanes() { return lanes; }, get skillLane() { return skillLane; }, get bonusX() { return bonusX; }, get extra() { return extra; }, get viewY() { return viewY; },
   sim(on) { simOn = on; }, step(sec) { for (let i = 0; i < Math.round(sec * 60); i++) update(1 / 60); } };

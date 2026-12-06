@@ -73,6 +73,8 @@ export function attach(S) {
     corner(x0 + w - r, y0 + r, -Math.PI / 2); corner(x0 + w - r, y0 + h - r, 0); corner(x0 + r, y0 + h - r, Math.PI / 2); corner(x0 + r, y0 + r, Math.PI); return out; }
   const SLAB = roundRectPts(-24, -20, TW + 48, S.TH + 50, 30);   // the Original's table top
   const slabShape = new THREE.Shape(SLAB.map(([x, y]) => new THREE.Vector2(X(x), -Z(y))));
+  const RLS = S.REELS, winPath = (m, r) => new THREE.Path(roundRectPts(RLS.x - RLS.w / 2 - m, RLS.y - RLS.h / 2 - m, RLS.w + 2 * m, RLS.h + 2 * m, r, 3).map(([x, y]) => new THREE.Vector2(X(x), -Z(y))));
+  slabShape.holes.push(winPath(3, 6));   // the window the reels of Lucky Slots turn under
   const fieldGeo = new THREE.ShapeGeometry(slabShape, 1).rotateX(-Math.PI / 2);
   { const p = fieldGeo.attributes.position, uv = fieldGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + TW / 2 + PADX) / FW, 1 - (p.getZ(i) + 565 + PADY) / FH); }
   const fieldMat = new THREE.MeshBasicMaterial({ map: ftex });
@@ -93,7 +95,8 @@ export function attach(S) {
   }
   // the cabinet under the table top, its chrome trim, the side armour and the lockdown bar
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x120a30, metalness: 0.6, roughness: 0.32, envMapIntensity: 0.9 });
-  add(mesh(new THREE.ExtrudeGeometry(slabShape, { depth: 46, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelSegments: 2, curveSegments: 4 }).rotateX(-Math.PI / 2).translate(0, -49.5, 0), bodyMat));
+  const cabShape = new THREE.Shape(SLAB.map(([x, y]) => new THREE.Vector2(X(x), -Z(y)))); cabShape.holes.push(winPath(6, 8));
+  add(mesh(new THREE.ExtrudeGeometry(cabShape, { depth: 46, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelSegments: 2, curveSegments: 4 }).rotateX(-Math.PI / 2).translate(0, -49.5, 0), bodyMat));
   add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(SLAB.map(([x, y]) => V3(x, y, 1)), true), 420, 2, 6, true), chrome));
   const armour = new THREE.MeshStandardMaterial({ color: 0x1a1238, metalness: 0.8, roughness: 0.3, envMapIntensity: 0.7 });
   for (const x of [-15, TW + 15]) add(mesh(new RoundedBoxGeometry(16, 22, 1090, 3, 5), armour)).position.set(X(x), 9, Z(560));
@@ -180,10 +183,78 @@ export function attach(S) {
 
   // ---------- City Hall: the scoop with a gold rim, a beacon when it's the shot to make ----------
   const holeC = canvas(128, 128); { const g = holeC.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "#000"); gr.addColorStop(0.72, "#06021a"); gr.addColorStop(0.9, "#1e1236"); gr.addColorStop(1, "#000"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
-  add(mesh(new THREE.CircleGeometry(17, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTex(holeC) })), flat).position.copy(V3(S.HALL.x, S.HALL.y, 0.3));
+  const holeMat = new THREE.MeshBasicMaterial({ map: canvasTex(holeC) });
+  add(mesh(new THREE.CircleGeometry(17, 40).rotateX(-Math.PI / 2), holeMat), flat).position.copy(V3(S.HALL.x, S.HALL.y, 0.3));
   add(mesh(new THREE.TorusGeometry(18, 1.7, 8, 44).rotateX(Math.PI / 2), gold)).position.copy(V3(S.HALL.x, S.HALL.y, 0.9));
   const beacon = add(K.beam(0xffd23f, 520, 46, 0.35), flat); beacon.rotation.x = Math.PI; beacon.position.copy(V3(S.HALL.x, S.HALL.y, 0)); beacon.visible = false;
   const subway = add(new THREE.Sprite(glowMat(lin(GOLD, 2), 1)), flat); subway.scale.setScalar(56); subway.visible = false; K.liftGlow(subway);
+
+  // ---------- the saucers: Lucky Slots, and the Parking lot under an iris lid that opens when the lock is lit ----------
+  const pTex = (() => { const c = canvas(128, 128), draw = () => { const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "#4a4480"); gr.addColorStop(1, "#16123a"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = "rgba(0,229,255,.55)"; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 58, 0, TAU); g.stroke(); g.fillStyle = "#7ff2ff"; g.font = "800 76px Jost, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("P", 64, 68); };
+    draw(); const t = canvasTex(c); fontsIn.push(() => { draw(); t.needsUpdate = true; }); return t; })();
+  const lidMat = new THREE.MeshStandardMaterial({ color: 0x2a2458, metalness: 0.8, roughness: 0.3, envMapIntensity: 0.8 });
+  const saucers = S.SAUCERS.map((H) => {
+    add(mesh(new THREE.CircleGeometry(17, 40).rotateX(-Math.PI / 2), holeMat), flat).position.copy(V3(H.x, H.y, 0.3));
+    postG.push(new THREE.TorusGeometry(18, 1.6, 8, 44).rotateX(Math.PI / 2).translate(X(H.x), 0.9, Z(H.y)));
+    let lid = null; if (H.id === "park") { lid = add(new THREE.Group()); lid.position.copy(V3(H.x, H.y, 0));
+      lid.add(mesh(new THREE.CylinderGeometry(16, 16, 1.6, 36).translate(0, 0.8, 0), lidMat)); lid.add(mesh(new THREE.CircleGeometry(15.4, 36).rotateX(-Math.PI / 2).translate(0, 1.66, 0), new THREE.MeshBasicMaterial({ map: pTex }))); }
+    return { H, lid, k: 1 }; });
+
+  // ---------- C A B: three standups in taxi yellow with a checker band, on chrome posts; they rock back when hit ----------
+  function cabTex(letter) { const c = canvas(128, 104), draw = () => { const g = c.getContext("2d"); g.fillStyle = "#ffd63c"; g.fillRect(0, 0, 128, 104);
+      for (let i = 0; i < 8; i++) for (let r = 0; r < 2; r++) { g.fillStyle = (i + r) % 2 ? "#141020" : "#f8f4ff"; g.fillRect(i * 16, r * 13, 16, 13); }
+      g.fillStyle = "#2a1800"; g.font = "800 78px Jost, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, 64, 68); };
+    draw(); const t = canvasTex(c); fontsIn.push(() => { draw(); t.needsUpdate = true; }); return t; }
+  const cabs = S.CAB.map((T) => { const g = add(new THREE.Group()); g.position.copy(V3(T.x, T.y)); g.rotation.y = -Math.atan2(S.CAB_U[1], S.CAB_U[0]);
+    const tx = cabTex(T.letter), face = new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.35, color: 0x9a9a9a });
+    const bg2 = new THREE.BoxGeometry(21, 17, 8).translate(0, 9.5, 0), uv = bg2.attributes.uv, nz = bg2.attributes.normal; bg2.clearGroups();
+    for (let i = 0; i < uv.count; i++) if (nz.getZ(i) < 0.5) uv.setXY(i, 0.03, 0.03);   // only the front shows the letter
+    const body = add(new THREE.Group(), g); body.add(mesh(bg2, face));
+    const q = V3(T.x - S.CAB_N[0] * 7, T.y - S.CAB_N[1] * 7); postG.push(new THREE.CylinderGeometry(1.6, 1.9, 17, 10).translate(q.x, 8.5, q.z));
+    return { T, body, face }; });
+
+  // ---------- Lucky Slots' reels: three drums of ivory turning under glass in a window in the playfield ----------
+  const RN = S.STRIP[0].length, RR = 24, reelX = (i) => RLS.x + (i - 1) * (S.REEL_W + S.REEL_GAP);
+  function reelTex(i) { const W2 = 1024, H2 = 244, c = canvas(W2, H2), draw = () => { const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0);
+      const gr = g.createLinearGradient(0, 0, 0, H2); gr.addColorStop(0, "#cfc6b4"); gr.addColorStop(0.5, "#f6f1e6"); gr.addColorStop(1, "#cfc6b4"); g.fillStyle = gr; g.fillRect(0, 0, W2, H2);
+      for (let j = 0; j < RN; j++) { g.save(); g.translate((j + 0.5) * W2 / RN, H2 / 2); g.rotate(Math.PI / 2); g.drawImage(S.symImg(S.STRIP[i][j], 112), -56, -56, 112, 112); g.restore(); } };
+    draw(); const t = canvasTex(c); fontsIn.push(() => { draw(); t.needsUpdate = true; }); return t; }
+  const under = add(new THREE.Group());   // below the floor: nothing in it can show in the floor's reflection
+  const drums = [0, 1, 2].map((i) => { const tx = reelTex(i), side = new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0.32, roughness: 0.45, color: 0xd0d0d0 });
+    const dg = new THREE.CylinderGeometry(RR, RR, S.REEL_W - 2, 48, 1, false).rotateZ(Math.PI / 2); dg.clearGroups();
+    const m = add(mesh(dg, side), under); m.position.set(X(reelX(i)), -RR - 1.2, Z(RLS.y)); return m; });
+  add(mesh(new THREE.PlaneGeometry(RLS.w + 14, RLS.h + 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x030110 })), under).position.set(X(RLS.x), -50, Z(RLS.y));
+  if (mir) mir.hide.push(under);
+  add(mesh(new THREE.PlaneGeometry(RLS.w + 6, RLS.h + 6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x140a30, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.3, envMapIntensity: 1.5, depthWrite: false })), flat).position.set(X(RLS.x), 0.25, Z(RLS.y));
+  add(mesh(new THREE.BoxGeometry(RLS.w + 4, 0.4, 1.1), new THREE.MeshBasicMaterial({ color: neonC(RED, 0.9) })), flat).position.set(X(RLS.x), 0.5, Z(RLS.y));
+  const bezel = new THREE.Shape(roundRectPts(RLS.x - RLS.w / 2 - 9, RLS.y - RLS.h / 2 - 9, RLS.w + 18, RLS.h + 18, 11, 4).map(([x, y]) => new THREE.Vector2(X(x), -Z(y)))); bezel.holes.push(winPath(3, 6));
+  add(mesh(new THREE.ExtrudeGeometry(bezel, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.6, bevelSize: 0.6, bevelSegments: 2, curveSegments: 3 }).rotateX(-Math.PI / 2).translate(0, 0.2, 0), chrome));
+  const frameM = new THREE.MeshBasicMaterial({ color: neonC(GOLD, 1) });
+  add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(roundRectPts(RLS.x - RLS.w / 2 - 6, RLS.y - RLS.h / 2 - 6, RLS.w + 12, RLS.h + 12, 8, 4).map(([x, y]) => V3(x, y, 2.9)), true), 160, 1.1, 6, true), frameM));
+
+  // ---------- the flasher domes: on chrome bases in the top corners and on the aprons ----------
+  const flashers = S.FLASHERS.map((f) => { const g = add(new THREE.Group()), h = f.y > 1000 ? 10.5 : 0; g.position.copy(V3(f.x, f.y, h));
+    postG.push(new THREE.CylinderGeometry(9.5, 10.5, 3, 24).translate(X(f.x), h + 1.5, Z(f.y)));
+    const dm = new THREE.MeshStandardMaterial({ color: lin(f.c, 0.45), emissive: lin(f.c), emissiveIntensity: 0.25, roughness: 0.16, metalness: 0.1 });
+    g.add(mesh(new THREE.SphereGeometry(8, 24, 12, 0, TAU, 0, Math.PI / 2).translate(0, 3, 0), dm));
+    const glow = add(new THREE.Sprite(glowMat(new THREE.Color(1, 1, 1), 0)), flat); glow.position.copy(V3(f.x, f.y, h + 8)); K.liftGlow(glow);
+    return { f, dm, glow, h }; });
+  const flashF = add(new THREE.PointLight(0xffffff, 0, 900, 1.2));
+
+  // ---------- the skyline in the top corners: towers with lit windows, a mast with a red light on each tallest ----------
+  const winTex = (() => { const c = canvas(64, 128), g = c.getContext("2d"); let sd = 4242; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    g.fillStyle = "#0b0722"; g.fillRect(0, 0, 64, 128);
+    for (let y = 4; y < 124; y += 8) for (let x = 4; x < 60; x += 8) { const r = R(); if (r < 0.42) continue; g.fillStyle = r < 0.72 ? "#ffd890" : r < 0.9 ? "#8ff0ff" : "#ff9be8"; g.fillRect(x, y, 4, 4); }
+    g.fillStyle = "#06031a"; g.fillRect(0, 0, 4, 4); const t = canvasTex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  const towers = [], masts = [];
+  for (const [bx, by, bw, bd, bh] of S.SKYLINE) for (const m of [0, 1]) { const x = m ? 600 - bx - bw : bx;
+    const g = new THREE.BoxGeometry(bw, bh, bd), uv = g.attributes.uv, nrm = g.attributes.normal;
+    for (let i = 0; i < uv.count; i++) { const nx = Math.abs(nrm.getX(i)), ny = nrm.getY(i); if (ny > 0.5) uv.setXY(i, 0.03, 0.985); else uv.setXY(i, uv.getX(i) * (nx > 0.5 ? bd : bw) / 32, uv.getY(i) * bh / 64); }
+    towers.push(g.translate(X(x + bw / 2), bh / 2, Z(by + bd / 2)));
+    if (bh === 64) masts.push(V3(x + bw / 2, by + bd / 2, bh)); }
+  add(mesh(mergeGeometries(towers), new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: 0xffffff, emissiveIntensity: 1, color: 0x2a2850, metalness: 0.4, roughness: 0.5, envMapIntensity: 0.5 })));
+  const mastLights = masts.map((p) => { postG.push(new THREE.CylinderGeometry(0.7, 1.1, 28, 6).translate(p.x, p.y + 14, p.z)); const sp = add(new THREE.Sprite(glowMat(neonC(RED, 1.6), 1)), flat); sp.position.set(p.x, p.y + 29, p.z); sp.scale.setScalar(16); return sp; });
 
   // ---------- the aprons below the inlanes, raised ----------
   const aprons = [S.LGUIDE, S.RGUIDE].map((G) => [[G[0][0], 1130], G[1], G[2], [G[2][0] < S.MID ? 196 : 368, 1130]]);
@@ -227,7 +298,7 @@ export function attach(S) {
     const N = 128, c = canvas(N, N), g = c.getContext("2d"), u = N / 3;   // the lamp's radius is u pixels; the plane is three radii wide
     g.translate(N / 2, N / 2); g.fillStyle = g.strokeStyle = "#fff"; g.shadowColor = "#fff"; g.shadowBlur = N * 0.07; g.textAlign = "center"; g.textBaseline = "middle";
     if (l.k === "dot") { g.beginPath(); g.arc(0, 0, u, 0, TAU); g.fill(); }
-    else if (l.k === "letter") { g.font = `400 ${u * 1.9}px Audiowide, "Arial Black", sans-serif`; g.fillText(l.txt, 0, u * 0.08); }
+    else if (l.k === "letter") { g.font = `400 ${l.txt.length > 1 ? u * 1.05 : u * 1.9}px Audiowide, "Arial Black", sans-serif`; g.fillText(l.txt, 0, u * 0.08); }
     else if (l.k === "arrow") { g.beginPath(); [[0, -1], [0.85, 0.1], [0.4, 0.1], [0.4, 0.75], [-0.4, 0.75], [-0.4, 0.1], [-0.85, 0.1]].forEach(([x, y], i) => (i ? g.lineTo(x * u, y * u) : g.moveTo(x * u, y * u))); g.closePath(); g.fill(); }
     else if (l.k === "ring") { g.lineWidth = u * 0.14; g.beginPath(); g.arc(0, 0, u * 0.92, 0, TAU); g.stroke(); }
     else if (l.k === "save") { g.lineWidth = u * 0.1; g.beginPath(); g.roundRect(-1.45 * u, -0.6 * u, 2.9 * u, 1.2 * u, 0.6 * u); g.stroke(); g.font = `800 ${u * 0.7}px Jost, sans-serif`; g.fillText("SAVE", 0, u * 0.05); }
@@ -237,6 +308,12 @@ export function attach(S) {
   function lampMesh(l) { const k = l.k + ":" + l.x + ":" + l.y; let o = lamps.get(k); if (o) return o;
     const m = add(mesh(lampGeo, new THREE.MeshBasicMaterial({ map: lampTex(l), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), flat);
     m.position.copy(V3(l.x, l.y, l.k === "ring" ? 0.9 : 0.6)); m.scale.set(l.r * 3, 1, l.r * 3); m.rotation.y = -(l.a || 0); o = { m }; lamps.set(k, o); return o; }
+  // the chase lights under the arch: one cloud of points
+  const chaseL = S.lampList().filter((l) => l.k === "chase"), NCH = chaseL.length, chP = new Float32Array(NCH * 3), chC = new Float32Array(NCH * 3), chG = new THREE.BufferGeometry();
+  chaseL.forEach((l, i) => chP.set([X(l.x), 0.8, Z(l.y)], i * 3));
+  chG.setAttribute("position", new THREE.BufferAttribute(chP, 3)); chG.setAttribute("color", new THREE.BufferAttribute(chC, 3).setUsage(THREE.DynamicDrawUsage));
+  const chM = new THREE.PointsMaterial({ size: 10, map: lampTex({ k: "dot" }), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  add(new THREE.Points(chG, chM), flat).frustumCulled = false;
 
   // ---------- the ball(s) ----------
   const ballGeo = new THREE.SphereGeometry(BR, 36, 24), ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.05, envMapIntensity: 2, emissive: 0x6a68b0, emissiveIntensity: 0.45 });
@@ -273,6 +350,8 @@ export function attach(S) {
     shadow(0.5, 4, () => { for (const sl of S.SLINGS) for (const k of [0, 0.25, 0.5, 0.75, 1]) sl.pts.forEach(([x, y], i) => { const [a, b] = cast(x, y, 16 * k); i ? d.lineTo(a, b) : d.moveTo(a, b); }); d.fill(); });
     shadow(0.5, 2.5, () => { for (const [x, y, r] of posts) { d.beginPath(); d.moveTo(x, y); d.lineTo(...cast(x, y, 18)); d.lineWidth = 2 * Math.max(2.5, r * 0.75); d.stroke(); } });
     shadow(0.45, 3.5, () => { for (const A of aprons) for (const k of [0, 0.5, 1]) A.forEach(([x, y], i) => { const [a, b] = cast(x, y, 10 * k); i ? d.lineTo(a, b) : d.moveTo(a, b); }); d.fill(); });
+    shadow(0.5, 3, () => { const [a, b] = [S.CAB[0], S.CAB[2]], u = S.CAB_U; for (const k of [0, 0.5, 1]) { d.moveTo(...cast(a.x - u[0] * 10, a.y - u[1] * 10, 16 * k)); d.lineTo(...cast(b.x + u[0] * 10, b.y + u[1] * 10, 16 * k)); } d.lineWidth = 8; d.stroke(); });
+    shadow(0.45, 4, () => { for (const f of S.FLASHERS) if (f.y < 1000) { d.moveTo(f.x, f.y); d.arc(...cast(f.x, f.y, 6), 10, 0, TAU); } d.fill(); });
     const tr = d.createLinearGradient(0, 1048, 0, 1112); tr.addColorStop(0, "rgba(0,0,6,0)"); tr.addColorStop(1, "rgba(0,0,6,.9)"); d.fillStyle = tr; d.fillRect(14, 1048, 538, 90);
   }
   bake();
@@ -342,9 +421,18 @@ export function attach(S) {
     plTip.position.copy(V3(pcx, tipY + 4, 9)); plRod.position.copy(V3(pcx, (tipY + 1130) / 2, 9)); plRod.scale.z = Math.max(1, 1130 - tipY);
     spring.position.copy(V3(pcx, tipY + 12, 9)); spring.scale.z = Math.max(4, 1108 - tipY - 12) / SPL;
     spin.rotation.x = SP.a;
+    // the saucers, the standups, the reels, the flashers, the skyline
+    for (const o of saucers) if (o.lid) { const open = S.lockLit || !!o.H.ball || o.H.kick > 0; o.k += ((open ? 0 : 1) - o.k) * Math.min(1, dt * 9); o.lid.visible = o.k > 0.03; o.lid.scale.set(o.k, 1, o.k); }
+    for (const o of cabs) { const T = o.T; o.body.rotation.x = -T.wob * Math.sin(t * 55) * 0.24; o.face.emissiveIntensity = (T.lit ? 1.2 : 0.4) + T.flash * 1.2; }
+    for (let i = 0; i < 3; i++) drums[i].rotation.x = TAU * (S.slot.pos[i] + 0.5) / RN - Math.PI / 2;
+    { const w = S.slot.win, k = w > 0 ? (Math.sin(t * 20) > 0 ? 1 : 0.4) * Math.min(1, w * 2) : 0; frameM.color.copy(neonC(k > 0 ? S.slot.wc : GOLD, 0.9 + 1.4 * k)); }
+    let fmax = 0, fbest = null;
+    for (const o of flashers) { const f = o.f, v = f.v, c = f.cc || f.c; o.dm.emissiveIntensity = 0.25 + v * 3.2; o.glow.material.color.copy(neonC(c, 1.2)); o.glow.material.opacity = Math.min(1, v * 0.95); o.glow.scale.setScalar(30 + 110 * v); o.glow.visible = v > 0.02; if (v > fmax) { fmax = v; fbest = o; } }
+    flashF.intensity = fmax * 5; if (fbest) { flashF.color.copy(lin(fbest.f.cc || fbest.f.c)); flashF.position.copy(V3(fbest.f.x, fbest.f.y, fbest.h + 40)); }
+    mastLights.forEach((sp, i) => { sp.material.opacity = Math.sin(t * TAU * 0.8 + i * 1.7) > 0.2 ? 1 : 0.12; });
     // City Hall: the beacon when it starts City Fever or pays the super jackpot; the light running up the subway while it holds a ball
     beacon.visible = !menu && (S.feverReady || S.superLit); if (beacon.visible) { beacon.material.uniforms.s.value = 0.3 + 0.18 * Math.sin(t * 6); beacon.material.uniforms.col.value.set(S.superLit ? 0xffffff : 0xffd23f); }
-    let holding = null; for (const b of S.balls) if (b.mode === "hold") holding = b;
+    let holding = null; for (const b of S.balls) if (b.mode === "hold" && b.hole === "hall") holding = b;
     subway.visible = !!holding && holding.holdT > 0.25;
     if (subway.visible) { const u = Math.min(1, (holding.holdT - 0.25) / (holding.holdFor - 0.25)); subway.position.copy(V3(S.HALL.x, S.HALL.y + (S.HALL.ey - S.HALL.y) * u, 6)); }
     // ramps: lit districts light their rails and lane marks; traffic runs both ways
@@ -354,11 +442,16 @@ export function attach(S) {
       o.tg.attributes.position.needsUpdate = true; }
     // lamps
     const list = S.lampList(), seen = new Set();
-    list.forEach((l, idx) => { const o = lampMesh(l); seen.add(o); const on = menu ? 0.5 + 0.5 * Math.sin(t * 5 - idx * 0.55) : l.on; o.m.visible = true; o.m.material.color.copy(neonC(l.c, 0.14 + 1.35 * on)); });
+    let ci = 0; const cc = new THREE.Color();
+    list.forEach((l, idx) => { const on = menu ? 0.5 + 0.5 * Math.sin(t * 5 - idx * 0.55) : l.on;
+      if (l.k === "chase") { if (ci < NCH) { cc.copy(neonC(l.c, 0.14 + 1.35 * on)); chC.set([cc.r, cc.g, cc.b], ci * 3); ci++; } return; }
+      const o = lampMesh(l); seen.add(o); o.m.visible = true; o.m.material.color.copy(neonC(l.c, 0.14 + 1.35 * on)); });
+    chG.attributes.color.needsUpdate = true; chM.size = 11 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));   // in table units, whatever the lens
     for (const o of lamps.values()) if (!seen.has(o)) o.m.visible = false;
     // balls, their shadows and trails
     let nt = 0, bi = 0;
     for (const b of S.balls) { if (bi >= balls.length) break; const o = balls[bi];
+      if (b.mode === "hold" && b.hole !== "hall") { const k = b.parked ? Math.min(1, Math.max(0, (b.holdT - 0.5) / 0.6)) : 0; o.m.visible = true; o.glow.visible = o.sh.visible = false; o.m.scale.setScalar(1); o.m.position.copy(V3(b.x, b.y, BR - 7 - 24 * k)); bi++; continue; }
       if (b.mode === "hold") { if (b.holdT < 0.3) { const k = 1 - b.holdT / 0.3; o.m.visible = o.glow.visible = true; o.sh.visible = false; o.m.position.copy(V3(b.x, b.y, BR * k - BR * (1 - k))); o.m.scale.setScalar(Math.max(0.05, k)); o.glow.position.copy(o.m.position); bi++; } continue; }
       const h = b.h || 0, dn = sink(b); o.m.visible = true; o.m.scale.setScalar(1); o.glow.visible = o.sh.visible = dn < 4;
       o.m.position.copy(V3(b.x, b.y, h + BR - dn)); o.glow.position.copy(o.m.position); o.sh.position.copy(V3(b.x + (h + 8) * SHX, b.y + (h + 8) * SHY, 0.4));
