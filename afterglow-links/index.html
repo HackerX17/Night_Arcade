@@ -602,7 +602,9 @@ window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: 
     lounge:  { label: "Night lounge", bpm: 94, swing: 0.62, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
       prog: [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 66]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
     progressive: { label: "Progressive house", bpm: 122, swing: 0.5, drums: "house", bass: "rolling", stab: "deep", lead: "arp",
-      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] }
+      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] },
+    bigroom: { label: "Big room electro", bpm: 128, swing: 0.5, drums: "electro", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[42, [57, 61, 66, 69]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 64, 68]]] }
   };
   let mctx = null, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle = null, mnextStyle = null;
   let mwant = false, mpaused = false, mmuted = false, mrunning = false, mtimer = 0, mnext = 0, mstep = 0, mbar = 0, mbeats = [];

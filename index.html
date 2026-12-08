@@ -112,7 +112,7 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
 <a class="skip" href="#games">Skip to the games</a>
 <main>
   <h1 translate="no">Night Arcade</h1>
-  <p class="lede">22 free games that run right in your browser, on a phone or a computer, with touch, a keyboard or a game controller. Tap one to play. Tip: on a phone, use “Add to Home Screen” to keep your favourite like an app.</p>
+  <p class="lede">23 free games that run right in your browser, on a phone or a computer, with touch, a keyboard or a game controller. Tap one to play. Tip: on a phone, use “Add to Home Screen” to keep your favourite like an app.</p>
   <div class="bar">
     <button class="music" id="musicBtn" type="button" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v10.6A4 4 0 1 0 11 17V7h8V3z"/></svg>Music &amp; sound</button>
     <span>Play your own songs while you game. They stay on your device.</span>
@@ -148,6 +148,13 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
       <p>Free-roam a neon city at night in eight original cars. Win sprints, circuits, drift battles and speed traps, then run from the police when your heat climbs: roadblocks, spike strips and a helicopter. Beat the Redline Ten one by one to win their cars.</p>
       <span class="how">Drag or tilt your phone to steer, or use a keyboard or controller.</span>
       <a class="play" href="redline-nights/">Play</a>
+    </article>
+    <article class="card" style="--accent:#ff2bd6">
+      <img class="shot" src="shared/covers/polarity.webp" width="640" height="360" alt="A runner hanging upside down from the cyan ceiling of a neon corridor over a city at night, red spikes on the magenta floor below and colour gates ahead in Polarity Run" loading="lazy" decoding="async">
+      <div class="top"><span class="tag">Runner · 3D</span><span class="new">New</span></div><h3 translate="no">Polarity Run</h3>
+      <p>Flip gravity and run along the floor or the ceiling of a neon corridor. Spikes, gaps and pylons decide which side you want to be on, and colour gates only let their own side through. Flip again as soon as you land to build a chain, and a multiplier up to ×8.</p>
+      <span class="how">Tap, click or press Space to flip gravity.</span>
+      <a class="play" href="polarity-run/">Play</a>
     </article>
     <article class="card" style="--accent:#b6ff00">
       <img class="shot" src="shared/covers/spire.webp" width="640" height="360" alt="A tower of glowing glass floors rising past purple clouds under a green and pink aurora, a lime floor swinging from a gold lattice crane in Lumen Spire" loading="lazy" decoding="async">
@@ -307,7 +314,7 @@ addEventListener("arcademusic", (e) => { const b = document.getElementById("musi
 // Graphics for every game: sets the shared choice and clears each game's own, so every game opens in that look
 // (a game's own switch on its title screen still changes just that game afterwards)
 (() => {
-  const IDS = ["spire", "links", "tilt", "firewall", "puck", "light", "jar", "strobe", "reef", "redline", "iron", "pulse", "void", "siege", "viper", "glow", "prism", "nova", "chopper", "skyline", "sandblade", "legion"];
+  const IDS = ["polarity", "spire", "links", "tilt", "firewall", "puck", "light", "jar", "strobe", "reef", "redline", "iron", "pulse", "void", "siege", "viper", "glow", "prism", "nova", "chopper", "skyline", "sandblade", "legion"];
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const btns = [...document.querySelectorAll(".gfx-hub button")], note = document.getElementById("gfxNote");
   const show = () => {
@@ -746,7 +753,9 @@ window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: 
     lounge:  { label: "Night lounge", bpm: 94, swing: 0.62, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
       prog: [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 66]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
     progressive: { label: "Progressive house", bpm: 122, swing: 0.5, drums: "house", bass: "rolling", stab: "deep", lead: "arp",
-      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] }
+      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] },
+    bigroom: { label: "Big room electro", bpm: 128, swing: 0.5, drums: "electro", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[42, [57, 61, 66, 69]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 64, 68]]] }
   };
   let mctx = null, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle = null, mnextStyle = null;
   let mwant = false, mpaused = false, mmuted = false, mrunning = false, mtimer = 0, mnext = 0, mstep = 0, mbar = 0, mbeats = [];

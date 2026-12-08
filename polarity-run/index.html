@@ -1,0 +1,1574 @@
+<meta charset="utf-8">
+<script src="../shared/gfx.js" data-game="polarity"></script>
+<script type="importmap">{ "imports": { "three": "../shared/na3d/three.module.min.js" } }</script>
+<title>Polarity Run</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07021c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Jost:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one canvas draws the corridor and the runner; it runs along the long side of the screen. HTML holds the score,
+   the multiplier, the power-ups, the banners and the screens. */
+:root {
+  --bg: #07021c; --cream: #f3f0ff; --accent: #00e5ff; --glow: #ff2bd6; --gold: #ffd23f; --lime: #b6ff00; --mint: #3dffb0; --violet: #b46bff; --ember: #ff542e;
+  --display: "Audiowide", "Arial Black", system-ui, sans-serif;
+  --body: "Jost", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--bg); color: var(--cream); font-family: var(--body); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+#safe { position: fixed; left: 0; top: 0; width: 1px; height: env(safe-area-inset-top, 0px); padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); visibility: hidden; pointer-events: none; }
+.hbtns { position: fixed; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+body:has(.overlay:not([hidden])) .hbtns { display: none; }
+.iconbtn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(243,240,255,.5); background: rgba(6,3,30,.7); color: var(--cream); cursor: pointer; display: inline-grid; place-items: center; padding: 0; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.iconbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.iconbtn:focus-visible, .cta:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* HUD: the score in the middle at the top, the multiplier and its chain timer on the left with the power-ups under it */
+#hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.pill { border-radius: 16px; background: rgba(6,3,30,.64); border: 1px solid rgba(255,255,255,.13); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#scoreBox { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); min-width: 104px; box-sizing: border-box; padding: 5px 16px 6px; text-align: center; }
+#sVal { display: block; font: 400 25px/1.05 var(--display); color: #fff; letter-spacing: .03em; text-shadow: 0 0 10px rgba(255,43,214,.75), 0 0 26px rgba(0,229,255,.35); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#sDist { display: block; margin-top: 3px; font: 800 10.5px var(--body); letter-spacing: .2em; text-transform: uppercase; color: rgba(243,240,255,.74); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#multBox { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 8px); width: 76px; box-sizing: border-box; padding: 5px 11px 7px; }
+#mVal { display: block; font: 400 22px/1.05 var(--display); color: #fff2c0; text-shadow: 0 0 10px rgba(255,210,63,.7); font-variant-numeric: tabular-nums; }
+#mChain { display: block; margin-top: 2px; font: 800 9.5px var(--body); letter-spacing: .16em; text-transform: uppercase; color: rgba(243,240,255,.66); white-space: nowrap; }
+#mBar { display: block; margin-top: 5px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #ff2bd6, #00e5ff); transform-origin: left center; transform: scaleX(0); box-shadow: 0 0 8px rgba(255,43,214,.6); }
+#multBox.hot #mVal { color: #fff; text-shadow: 0 0 10px #ffd23f, 0 0 24px #ff8a1a; }
+#pwBox { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 72px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pw { --c: #3dffb0; padding: 4px 10px; border-radius: 999px; font: 800 10px/1.3 var(--body); letter-spacing: .14em; text-transform: uppercase; color: #fff; background: rgba(6,3,30,.7); box-shadow: inset 0 0 0 1px var(--c), 0 0 10px var(--c); text-shadow: 0 0 6px var(--c); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 400px) { #scoreBox { min-width: 92px; padding: 5px 12px 6px; } #sVal { font-size: 22px; } #multBox { width: 68px; padding: 5px 9px 6px; } #mVal { font-size: 19px; } }
+#hint { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: rgba(6,3,30,.74); border: 1px solid rgba(0,229,255,.45); font: 800 12px var(--body); letter-spacing: .2em; text-transform: uppercase; color: #d8fbff; text-shadow: 0 0 8px rgba(0,229,255,.6); pointer-events: none; white-space: nowrap; animation: hintP 1.6s ease-in-out infinite; }
+@keyframes hintP { 50% { opacity: .55; } }
+#banner { --bc: #00e5ff; position: fixed; z-index: 6; left: 50%; top: var(--by, 32%); transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px; max-width: 94vw; text-align: center; pointer-events: none; }
+#banner b { font: 400 clamp(22px, 6vw, 42px)/1.05 var(--display); letter-spacing: .04em; color: #fff; text-shadow: 0 0 12px var(--bc), 0 0 34px var(--bc); white-space: nowrap; }
+#banner span { font: 800 clamp(11px, 3vw, 15px)/1.2 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--cream); text-shadow: 0 0 6px rgba(0,0,0,.95), 0 0 14px var(--bc); white-space: nowrap; }
+#banner span:empty { display: none; }
+#banner.go { animation: bannerIn 1.8s ease-out forwards; }
+@keyframes bannerIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 76% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.97); } }
+/* overlays */
+.overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 22px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 22px) max(16px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(ellipse at 50% 40%, rgba(30,8,70,.42), rgba(4,1,20,.86) 72%); overflow-y: auto; }
+.overlay::before, .overlay::after { content: ""; flex: 1 0 0; }
+.overlay.result { background: radial-gradient(ellipse at 50% 40%, rgba(26,8,64,.86), rgba(4,1,20,.94) 70%); }
+.logo { margin: 0; font: 400 clamp(34px, min(10vw, 9vh), 78px)/1 var(--display); letter-spacing: .05em; color: #ffe2f8; text-shadow: 0 0 6px var(--glow), 0 0 22px var(--glow), 0 0 48px rgba(255,43,214,.5); text-wrap: balance; }
+.logo em { font-style: normal; color: #dcfbff; text-shadow: 0 0 6px var(--accent), 0 0 22px var(--accent), 0 0 46px rgba(0,229,255,.45); }
+.tag { margin: 0; max-width: 40ch; font-size: 16px; line-height: 1.45; opacity: .95; text-wrap: balance; }
+.cta { min-height: 44px; font: 800 16px var(--body); letter-spacing: .12em; text-transform: uppercase; color: #fff; border: 0; border-radius: 999px; padding: 14px 40px; min-width: 210px; cursor: pointer;
+  background: linear-gradient(90deg, #ff2bd6, #8a2bff 55%, #00b8e6); box-shadow: 0 0 18px rgba(255,43,214,.45), 0 0 34px rgba(0,229,255,.25), inset 0 1px 0 rgba(255,255,255,.3); }
+.cta.ghost { background: rgba(10,4,40,.62); box-shadow: inset 0 0 0 2px rgba(255,255,255,.32); font-size: 14px; padding: 11px 30px; }
+.cta.music { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .cta.music svg { width: 16px; height: 16px; fill: currentColor; }
+.cta:active { transform: translateY(1px) scale(.98); }
+.ctarow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.sub { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.how { max-width: 52ch; font-size: 14px; line-height: 1.5; text-align: left; background: rgba(6,2,30,.6); border: 1px solid rgba(255,255,255,.12); padding: 10px 16px; border-radius: 16px; }
+.how b { color: #d6ff7a; } .how b.m { color: #ff8ae6; } .how b.c { color: #8af4ff; }
+.marks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 400px; margin: 0; padding: 0; list-style: none; }
+.marks li { --c: rgba(255,255,255,.4); padding: 4px 10px; border-radius: 999px; font: 800 10.5px/1.4 var(--body); letter-spacing: .13em; text-transform: uppercase; background: rgba(6,2,30,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: rgba(243,240,255,.42); white-space: nowrap; }
+.marks li.on { color: #fff; box-shadow: inset 0 0 0 1px var(--c), 0 0 10px var(--c); text-shadow: 0 0 8px var(--c); }
+.result h2, #pauseMenu h2 { margin: 0; font: 400 clamp(26px, 7vw, 46px) var(--display); color: #fff; text-shadow: 0 0 12px var(--accent), 0 0 30px var(--glow); text-wrap: balance; }
+.big { font: 400 clamp(38px, 10vw, 72px)/1 var(--display); color: #ffe8fa; text-shadow: 0 0 16px rgba(255,43,214,.8), 0 0 40px rgba(0,229,255,.35); font-variant-numeric: tabular-nums; }
+.note { max-width: 46ch; font-size: 13px; opacity: .85; margin: 0; line-height: 1.45; } .note.gold { color: var(--gold); opacity: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: min(340px, 100%); }
+.stats li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 7px 14px; border-radius: 12px; background: rgba(6,2,30,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); text-align: left; }
+.stats span { font: 700 14px var(--body); color: rgba(243,240,255,.82); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats b { font: 400 17px var(--display); color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats li.gold b { color: var(--gold); }
+.mlist { width: min(360px, 100%); box-sizing: border-box; padding: 12px 14px; border-radius: 16px; background: rgba(6,2,30,.6); border: 1px solid rgba(255,255,255,.12); }
+.mlist h3 { margin: 0 0 8px; font: 800 11px var(--body); letter-spacing: .24em; text-transform: uppercase; color: rgba(243,240,255,.72); }
+.mlist .stats { width: 100%; } .mlist .stats li { padding: 5px 10px; background: rgba(255,255,255,.03); }
+@media (max-height: 560px) {
+  .overlay { gap: 8px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  .logo { font-size: clamp(26px, 9vh, 42px); } .tag, .how { font-size: 13px; } .cta { padding: 10px 30px; font-size: 14px; } .big { font-size: clamp(30px, 11vh, 48px); }
+  .stats li { padding: 5px 12px; } .stats b { font-size: 15px; }
+  .result h2, #pauseMenu h2 { font-size: clamp(24px, 7vh, 34px); } #banner b { font-size: clamp(20px, 7vh, 32px); }
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 760px) {
+  #menu { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 470px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
+  #menu::before, #menu::after { display: none; }
+  #menu > * { justify-self: center; }
+  #menu .logo { grid-area: 1 / 1; } #menu .tag { grid-area: 2 / 1; } #menu #playBtn { grid-area: 3 / 1; } #menu #bestLine { grid-area: 4 / 1; }
+  #menu .how { grid-area: 1 / 2 / 3 / 3; align-self: end; } #menu .marks { grid-area: 3 / 2; align-self: center; } #menu .gfx-row { grid-area: 4 / 2; align-self: start; }
+  #menu .music { grid-area: 5 / 1 / 6 / 3; }
+  #pauseMenu, #result { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 400px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
+  #pauseMenu::before, #pauseMenu::after, #result::before, #result::after { display: none; }
+  #pauseMenu > *, #result > * { justify-self: center; }
+  #pauseMenu h2 { grid-area: 1 / 1; } #resume { grid-area: 2 / 1; } #restart { grid-area: 3 / 1; } #toMenu { grid-area: 4 / 1; } #pauseMenu .mlist { grid-area: 1 / 2 / 5 / 3; align-self: center; } #pauseMenu .gfx-row { grid-area: 5 / 1 / 6 / 3; } #pauseMenu .music { grid-area: 6 / 1 / 7 / 3; }
+  #result h2 { grid-area: 1 / 1; } #resScore { grid-area: 2 / 1; } #resSub { grid-area: 3 / 1; } #resBest { grid-area: 4 / 1; } #result .ctarow { grid-area: 5 / 1; } #resStats { grid-area: 1 / 2 / 6 / 3; align-self: center; }
+}
+@media (min-aspect-ratio: 5/4) and (min-height: 561px) and (max-height: 760px) { #menu .logo { font-size: clamp(30px, 6.6vh, 48px); } }
+@media (max-height: 420px) { #menu .tag { display: none; } #menu .how { font-size: 12px; line-height: 1.38; padding: 8px 12px; } }
+@media (prefers-reduced-motion: reduce) { .cta:active { transform: none; } #banner.go { animation-duration: .01s; opacity: 0; } #hint { animation: none; } }
+</style>
+
+<div id="safe"></div>
+<canvas id="c" aria-label="Polarity Run: a runner flips between the floor and the ceiling of a neon corridor, past spikes, gaps and colour gates."></canvas>
+<div id="hud" hidden>
+  <div id="scoreBox" class="pill"><b id="sVal">0</b><span id="sDist">0 m</span></div>
+  <div id="multBox" class="pill"><b id="mVal">×1</b><span id="mChain">Flip chain</span><i id="mBar"></i></div>
+  <div id="pwBox"><span class="pw" id="pwShield" style="--c:#3dffb0" hidden>Shield</span><span class="pw" id="pwMagnet" style="--c:#ffd23f" hidden>Magnet</span><span class="pw" id="pwPrism" style="--c:#b46bff" hidden>Prism</span></div>
+</div>
+<div id="hint" hidden></div>
+<div id="banner" hidden><b></b><span></span></div>
+<div class="hbtns">
+  <button class="iconbtn" data-am-open aria-label="Music and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg></button>
+  <button class="iconbtn" id="pauseBtn" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg></button>
+</div>
+
+<div class="overlay" id="menu">
+  <h1 class="logo">POLARITY <em>RUN</em></h1>
+  <p class="tag">Flip gravity. Match the gates. Keep running.</p>
+  <button class="cta" id="playBtn">Run</button>
+  <p class="sub" id="bestLine" hidden></p>
+  <div class="how" id="how"></div>
+  <ul class="marks" id="marks" aria-label="Zones"></ul>
+  <button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button>
+</div>
+<div class="overlay result" id="pauseMenu" hidden>
+  <h2>Paused</h2>
+  <button class="cta" id="resume">Resume</button>
+  <button class="cta ghost" id="restart">Start over</button>
+  <button class="cta ghost" id="toMenu">Main menu</button>
+  <div class="mlist"><h3>This run</h3><ul class="stats" id="pauseStats"></ul></div>
+  <button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button>
+</div>
+<div class="overlay result" id="result" hidden>
+  <h2 id="resTitle">Run over</h2>
+  <div class="big" id="resScore">0</div>
+  <p class="note gold" id="resSub"></p>
+  <p class="note" id="resBest"></p>
+  <ul class="stats" id="resStats"></ul>
+  <div class="ctarow"><button class="cta" id="again">Run again</button><button class="cta ghost" id="resMenu">Main menu</button></div>
+</div>
+
+<!-- arcade-music:start · generated from shared/arcade-music.html by tools/sync-music.py; edit that file, then run the script -->
+<style>
+#am-root[hidden], #am-root .am-hide { display: none !important; }
+#am-root { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(4, 5, 10, .58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3f5fb; text-align: left;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); touch-action: none; }
+#am-root #am-sheet { width: min(520px, 100%); max-height: min(90vh, 700px); display: flex; flex-direction: column; gap: 12px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  background: #15171f; border: 1px solid rgba(255, 255, 255, .12); border-bottom: 0; border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .55); padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 600px) and (min-height: 520px) { #am-root { align-items: center; } #am-root #am-sheet { border-radius: 20px; border-bottom: 1px solid rgba(255, 255, 255, .12); } }
+/* phones on their side: two columns (player on the left, songs on the right) so everything fits the short screen */
+@media (min-width: 600px) and (max-height: 519px) {
+  #am-root { align-items: center; }
+  #am-root #am-sheet { width: min(780px, 100%); max-height: calc(100vh - 16px); border-radius: 18px; border-bottom: 1px solid rgba(255, 255, 255, .12);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; gap: 8px 18px; padding: 12px 16px; }
+  #am-root .am-head { grid-column: 1 / -1; }
+  #am-root .am-sound { grid-column: 1; grid-row: 2; }
+  #am-root .am-apps { grid-column: 1; grid-row: 3 / 5; align-self: start; }
+  #am-root .am-note { grid-column: 1; grid-row: 5; align-self: end; }
+  #am-root .am-files-h { grid-column: 2; grid-row: 2; }
+  #am-root .am-now { grid-column: 2; grid-row: 3; align-self: start; padding: 10px; gap: 8px; }
+  #am-root #am-list { grid-column: 2; grid-row: 4; min-height: 64px; max-height: none; }
+  #am-root .am-foot { grid-column: 2; grid-row: 5; }
+}
+#am-root * { box-sizing: border-box; }
+#am-root button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#am-root button:focus-visible, #am-root input:focus-visible + span, #am-root label:focus-within { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#am-root .am-head h2 { margin: 0; font: 700 20px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .01em; }
+#am-root .am-icon { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
+  display: inline-grid; place-items: center; padding: 0; flex: none; }
+#am-root .am-icon svg { width: 18px; height: 18px; fill: currentColor; }
+#am-root .am-icon[aria-pressed="true"] { background: #8fb8ff; color: #0b1020; border-color: #8fb8ff; }
+#am-root .am-note { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .66); }
+#am-root .am-now { flex: none; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+#am-root #am-np { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 21px; }
+#am-root #am-np small { display: block; font-weight: 500; font-size: 12px; color: rgba(243, 245, 251, .6); }
+#am-root .am-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+#am-root .am-bar i { display: block; height: 100%; width: 0; background: #8fb8ff; }
+#am-root .am-ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+#am-root .am-ctrls .am-big { width: 52px; height: 52px; background: #f3f5fb; color: #0b1020; border: 0; }
+#am-root .am-ctrls .am-big svg { width: 22px; height: 22px; }
+#am-root .am-vol { margin-left: auto; flex: 1 1 72px; max-width: 200px; display: flex; align-items: center; gap: 6px; color: rgba(243, 245, 251, .7); }
+#am-root .am-vol svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+#am-root .am-vol input { flex: 1; width: 100%; min-width: 0; margin: 0; accent-color: #8fb8ff; }
+#am-root #am-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  min-height: 104px; flex: 1 0 auto; max-height: 40vh; border-top: 1px solid rgba(255, 255, 255, .08); }
+#am-root #am-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+#am-root .am-track { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 11px 4px; display: flex; align-items: center; gap: 10px; }
+#am-root .am-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#am-root .am-track i { flex: none; width: 18px; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; color: rgba(243, 245, 251, .45); font-style: normal; font-size: 12px; }
+#am-root .am-track i b { width: 3px; background: #8fb8ff; border-radius: 1px; height: 30%; }
+#am-root .am-on .am-track { color: #b8d0ff; font-weight: 700; }
+#am-root .am-playing .am-track i b { animation: am-eq .9s ease-in-out infinite alternate; }
+#am-root .am-playing .am-track i b:nth-child(2) { animation-delay: -.3s; } #am-root .am-playing .am-track i b:nth-child(3) { animation-delay: -.6s; }
+@keyframes am-eq { from { height: 25%; } to { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { #am-root .am-playing .am-track i b { animation: none; height: 70%; } }
+#am-root .am-del { background: none; border: 0; width: 40px; height: 40px; border-radius: 50%; color: rgba(243, 245, 251, .5); }
+#am-root .am-del:hover { color: #ff9b8f; background: rgba(255, 255, 255, .06); }
+#am-root #am-list li.am-empty { display: block; padding: 14px 4px; color: rgba(243, 245, 251, .7); font-size: 14px; line-height: 1.45; }
+#am-root .am-empty b { color: #f3f5fb; }
+#am-root .am-ctrls .am-big.am-pulse { animation: am-pulse 1.1s ease-in-out infinite; }
+@keyframes am-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(143, 184, 255, .75); } 50% { box-shadow: 0 0 0 12px rgba(143, 184, 255, 0); } }
+#am-root .am-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#am-root .am-add { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 999px; background: #8fb8ff; color: #0b1020; font-weight: 700; cursor: pointer; }
+#am-root .am-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }   /* the tap lands on the real file input */
+#am-root #am-msg { font-size: 13px; color: rgba(243, 245, 251, .7); flex: 1; min-width: 140px; }
+#am-root .am-apps { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; flex: none; border-radius: 14px; background: linear-gradient(135deg, rgba(143, 184, 255, .18), rgba(255, 255, 255, .04)); border: 1px solid rgba(143, 184, 255, .32); }
+#am-root .am-apps h3, #am-root .am-files-h { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-appbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+#am-root .am-app { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 999px;
+  background: #f3f5fb; color: #0b1020; font-weight: 700; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+#am-root .am-app:first-child { background: #8fb8ff; }
+#am-root .am-app svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+#am-root .am-app:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-tip { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-sound { display: flex; flex-direction: column; gap: 10px; flex: none; }
+#am-root .am-sound h3 { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+#am-root .am-seg button { flex: 1 1 0; min-width: 0; border: 0; border-radius: 999px; padding: 9px 6px; background: none; font-weight: 700; color: rgba(243, 245, 251, .78); white-space: nowrap; }
+#am-root .am-seg button[aria-checked="true"] { background: #8fb8ff; color: #0b1020; }
+#am-root .am-gm { display: flex; align-items: center; gap: 12px; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-gm .am-vol { margin-left: auto; }
+#am-root .am-fx { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
+#am-root .am-switch { position: relative; width: 52px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .2); }
+#am-root .am-switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #f3f5fb; transition: transform .15s; }
+#am-root .am-switch[aria-checked="true"] { background: #8fb8ff; }
+#am-root .am-switch[aria-checked="true"] i { transform: translateX(22px); }
+/* your own music only shows when it's the music you picked */
+#am-root .am-notmine .am-apps, #am-root .am-notmine .am-files-h, #am-root .am-notmine .am-note, #am-root .am-notmine .am-now, #am-root .am-notmine #am-list, #am-root .am-notmine .am-foot { display: none; }
+.pad-focus { outline: 3px solid #00f0ff !important; outline-offset: 3px !important; box-shadow: 0 0 0 6px rgba(0, 240, 255, .25), 0 0 22px rgba(0, 240, 255, .55) !important; }
+</style>
+<div id="am-root" hidden role="dialog" aria-modal="true" aria-labelledby="am-title">
+  <div id="am-sheet">
+    <div class="am-head"><h2 id="am-title">Music &amp; sound</h2><button class="am-icon" id="am-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></div>
+    <section class="am-sound" aria-labelledby="am-sound-h">
+      <h3 id="am-sound-h">Music</h3>
+      <div class="am-seg" role="radiogroup" aria-labelledby="am-sound-h">
+        <button type="button" role="radio" data-src="game" aria-checked="true">Game music</button>
+        <button type="button" role="radio" data-src="my" aria-checked="false">My music</button>
+        <button type="button" role="radio" data-src="off" aria-checked="false">Off</button>
+      </div>
+      <div class="am-gm" id="am-gm"><span id="am-style"></span><label class="am-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-gvol" min="0" max="100" step="1" aria-label="Game music volume"></label></div>
+      <div class="am-fx"><span id="am-sfx-l">Sound effects</span><button type="button" class="am-switch" id="am-sfx" role="switch" aria-checked="true" aria-labelledby="am-sfx-l"><i></i></button></div>
+    </section>
+    <section class="am-apps" aria-labelledby="am-apps-h">
+      <h3 id="am-apps-h">Play from your music app</h3>
+      <div class="am-appbtns" id="am-apps"></div>
+      <p class="am-tip" id="am-tip">Start a song there, then come back: it keeps playing under the game.</p>
+    </section>
+    <h3 class="am-files-h">Or play music files</h3>
+    <p class="am-note">Songs saved as files on this device. They stay in this browser, never uploaded.</p>
+    <div class="am-now">
+      <div id="am-np">Nothing playing</div>
+      <div class="am-bar"><i id="am-prog"></i></div>
+      <div class="am-ctrls">
+        <button class="am-icon" id="am-prev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z"/></svg></button>
+        <button class="am-icon am-big" id="am-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path id="am-play-ico" d="M8 5v14l11-7z"/></svg></button>
+        <button class="am-icon" id="am-next" type="button" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+        <button class="am-icon" id="am-shuf" type="button" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M14.8 4H20v5.2l-1.9-1.9-3.4 3.4-1.4-1.4 3.4-3.4zM4 5.4 5.4 4 20 18.6V14h0l-1.9 1.9-3.3-3.3 1.4-1.4 3.3 3.3L20 14v6h-5.2l1.9-1.9L4 5.4zM9.9 13.5l1.4 1.4L5.4 20.8 4 19.4z"/></svg></button>
+        <label class="am-vol" id="am-volwrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-volume" min="0" max="100" step="1" aria-label="Music volume"></label>
+      </div>
+    </div>
+    <ul id="am-list" aria-label="Your songs"></ul>
+    <div class="am-foot"><label class="am-add" tabindex="0">+ Add music files<input type="file" id="am-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm" multiple></label><span id="am-msg" role="status" aria-live="polite"></span></div>
+  </div>
+</div>
+<script>
+// players who ask their system for reduced motion get gentle screen shake and flashes in every game
+window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+// My music: play your own songs while any arcade game runs. Songs live in IndexedDB (shared by every page on the same site),
+// settings in localStorage; when you move to another game, the music picks up again on your first tap there.
+(() => {
+  "use strict";
+  const KEY = "arcade-music", $ = (id) => document.getElementById(id);
+  const root = $("am-root"), list = $("am-list"), msgEl = $("am-msg"), playBtn = $("am-play"), playIco = $("am-play-ico");
+  const PLAY = "M8 5v14l11-7z", PAUSE = "M6 5h4v14H6zm8 0h4v14h-4z";
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const st = Object.assign({ volume: 0.8, shuffle: false, id: null, playing: false, time: 0 }, read());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage blocked */ } };
+  // Music & sound: which music plays (the game's own, yours, or none) and whether the games play their sound effects; shared by every game
+  const SKEY = "arcade-sound";
+  const scfg = Object.assign({ source: st.playing ? "my" : "game", sfx: true, vol: 0.7 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+  const ssave = () => { try { localStorage.setItem(SKEY, JSON.stringify(scfg)); } catch (e) { /* storage blocked */ } };
+  if (!["game", "my", "off"].includes(scfg.source)) { scfg.source = st.id ? "my" : "game"; ssave(); }   // repair a setting an older version could save wrongly
+  let db = null, tracks = [], cur = -1, opener = null, msgT = 0;
+  // ---------- storage ----------
+  const idb = (mode, fn) => dbReady.then(() => new Promise((res) => {
+    if (!db) return res(null);
+    try { const tx = db.transaction("tracks", mode), out = fn(tx.objectStore("tracks")); tx.oncomplete = () => res(out && "result" in out ? out.result : true); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); }
+  }));
+  const openDB = () => new Promise((res) => {
+    try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore("tracks", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null); }
+    catch (e) { res(null); }
+  });
+  const dbReady = openDB().then((d) => { db = d; });
+  // ---------- players ----------
+  // Songs play through an <audio> element. If a page won't stream a local file that way (some embedded views block it),
+  // the song is decoded and played with Web Audio instead.
+  class WebAudioPlayer extends EventTarget {
+    constructor() {
+      super(); const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+      this.buf = null; this.node = null; this.t0 = 0; this.off = 0; this.paused = true; this.ended = false; this.ready = Promise.resolve(); this.timer = 0;
+    }
+    get duration() { return this.buf ? this.buf.duration : NaN; }
+    get currentTime() { return this.paused || !this.buf ? this.off : Math.min(this.buf.duration, this.off + this.ctx.currentTime - this.t0); }
+    set currentTime(x) { const was = !this.paused; this.halt(); this.off = Math.max(0, +x || 0); if (was) this.run(); }
+    get volume() { return this.gain.gain.value; }
+    set volume(v) { this.gain.gain.value = v; }
+    load(blob) {
+      this.pause(); this.buf = null; this.off = 0; this.ended = false;
+      const my = this.ready = blob.arrayBuffer()
+        .then((data) => new Promise((res, rej) => this.ctx.decodeAudioData(data, res, rej)))
+        .then((buf) => { if (this.ready === my) { this.buf = buf; this.dispatchEvent(new Event("loadedmetadata")); } });
+      my.catch(() => { if (this.ready === my) this.dispatchEvent(new Event("error")); });
+      return my;
+    }
+    async play() {
+      await this.ready;
+      if (!this.buf) throw new DOMException("No song loaded", "NotSupportedError");
+      if (this.ctx.state !== "running") {
+        await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+        if (this.ctx.state !== "running") throw new DOMException("Sound needs a tap", "NotAllowedError");
+      }
+      if (!this.paused) return;
+      this.paused = false; this.ended = false; this.run(); this.dispatchEvent(new Event("play"));
+    }
+    pause() { if (this.paused) return; this.off = this.currentTime; this.halt(); this.paused = true; this.dispatchEvent(new Event("pause")); }
+    run() {
+      const n = this.ctx.createBufferSource(); n.buffer = this.buf; n.connect(this.gain);
+      n.onended = () => { if (n !== this.node) return; this.halt(); this.paused = true; this.off = 0; this.ended = true; this.dispatchEvent(new Event("pause")); this.dispatchEvent(new Event("ended")); };
+      this.t0 = this.ctx.currentTime; n.start(0, Math.min(this.off, Math.max(0, this.buf.duration - 0.05))); this.node = n;
+      clearInterval(this.timer); this.timer = setInterval(() => this.dispatchEvent(new Event("timeupdate")), 500);
+    }
+    halt() { clearInterval(this.timer); const n = this.node; this.node = null; if (n) { n.onended = null; try { n.stop(); } catch (e) { /* already stopped */ } } }
+  }
+  const el = new Audio(); el.preload = "auto";
+  let out = el, wa = null, quiet = false, leaving = false, unlocked = false, wantPlay = false;
+  const urls = new Map(), urlOf = (t) => { if (!urls.has(t.id)) urls.set(t.id, URL.createObjectURL(t.blob)); return urls.get(t.id); };
+  // ---------- music apps: a web page can't reach the phone's music library, but it can open the music app itself ----------
+  const UA = navigator.userAgent || "", IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), ANDROID = /Android/i.test(UA);
+  const intent = (path, scheme, pkg, fallback) => `intent://${path}#Intent;scheme=${scheme};package=${pkg};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+  const APPS = IOS ? [["Apple Music", "music://"], ["Spotify", "spotify://"], ["YouTube Music", "https://music.youtube.com/", 1]]
+    : ANDROID ? [["YouTube Music", intent("music.youtube.com/", "https", "com.google.android.apps.youtube.music", "https://music.youtube.com/")],
+      ["Spotify", intent("open", "spotify", "com.spotify.music", "https://open.spotify.com/")],
+      ["Apple Music", intent("music.apple.com/", "https", "com.apple.android.music", "https://music.apple.com/")]]
+    : [["Spotify", "https://open.spotify.com/", 1], ["Apple Music", "https://music.apple.com/", 1], ["YouTube Music", "https://music.youtube.com/", 1]];
+  const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>';
+  $("am-apps").innerHTML = APPS.map(([name, href, tab]) => `<a class="am-app" href="${href}"${tab ? ' target="_blank" rel="noopener"' : ""}>${NOTE}${name}</a>`).join("");
+  if (!IOS && !ANDROID) $("am-tip").textContent = "Opens the web player in a new tab. Start a song there, then come back here to play.";
+  // iPhone: until you play your own songs, the games' sounds mix with music from other apps instead of stopping it
+  const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* not supported */ } };
+  session("ambient");
+  // ---------- ui ----------
+  const say = (t, ms = 7000) => { msgEl.textContent = t; clearTimeout(msgT); if (t) msgT = setTimeout(() => { msgEl.textContent = ""; }, ms); };
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const isPlaying = () => !out.paused && !quiet && cur >= 0;
+  function render() {
+    const playing = isPlaying();
+    playIco.setAttribute("d", playing ? PAUSE : PLAY); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+    $("am-shuf").setAttribute("aria-pressed", String(st.shuffle));
+    const t = tracks[cur];
+    $("am-np").innerHTML = t ? `${esc(t.name)}<small>${playing ? "Playing" : "Paused"} · song ${cur + 1} of ${tracks.length}</small>` : tracks.length ? `Ready<small>${tracks.length} song${tracks.length === 1 ? "" : "s"} · press play</small>` : "Nothing playing<small>Add music files to play them here</small>";
+    if (!tracks.length) {
+      list.innerHTML = `<li class="am-empty"><b>No music files yet.</b> ${IOS ? "On iPhone, “Add music files” opens the Files app, so it only finds songs saved there as files (MP3 or M4A). Songs in Apple Music or Spotify are copy-protected and can’t be added to a game: play them with the buttons above instead." : ANDROID ? "“Add music files” lets you pick songs saved on your phone (MP3, M4A and more). Songs in Spotify or YouTube Music can’t be added to a game: play them with the buttons above instead." : "“Add music files” lets you pick songs from this computer, such as MP3 or M4A files."}</li>`;
+      return;
+    }
+    list.innerHTML = tracks.map((tr, i) => `<li class="${i === cur ? "am-on" : ""} ${i === cur && playing ? "am-playing" : ""}"><button class="am-track" type="button" data-i="${i}"><i aria-hidden="true">${i === cur ? "<b></b><b></b><b></b>" : i + 1}</i><span>${esc(tr.name)}</span></button><button class="am-del" type="button" data-del="${i}" aria-label="Remove ${esc(tr.name)}">✕</button></li>`).join("");
+  }
+  function emit() { window.dispatchEvent(new CustomEvent("arcademusic", { detail: { playing: isPlaying() } })); }
+  function media(t) {
+    if (!("mediaSession" in navigator)) return;
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: "My music", album: document.title }); } catch (e) { /* not supported */ }
+  }
+  // ---------- playback ----------
+  function loadTrack(t) { if (out === el) el.src = urlOf(t); else wa.load(t.blob); }
+  function start() {
+    quiet = false; wantPlay = true; session("playback");
+    if (cur >= 0 && out === el && (!el.getAttribute("src") || el.src === SILENCE)) loadTrack(tracks[cur]);   // never "play" an empty player
+    const p = out.play();
+    if (p && p.catch) p.catch((err) => {
+      if (err && err.name === "NotAllowedError") { playBtn.classList.add("am-pulse"); say("Tap ▶ to start the music.", 15000); }
+      render();
+    });
+  }
+  function playIndex(i, at = 0) {
+    if (!tracks.length) return;
+    cur = ((i % tracks.length) + tracks.length) % tracks.length; const t = tracks[cur];
+    quiet = false; loadTrack(t); out.volume = st.volume; st.id = t.id; st.time = at; save();
+    if (at > 0) out.addEventListener("loadedmetadata", () => { try { out.currentTime = Math.min(at, (out.duration || at) - 1); } catch (e) { /* not seekable */ } }, { once: true });
+    start(); media(t); render();
+  }
+  const pickNext = () => (st.shuffle && tracks.length > 1 ? (cur + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : cur + 1);
+  function toggle() {
+    if (!tracks.length) { say("Add some songs first."); return; }
+    if (cur < 0) return playIndex(0);
+    if (quiet) return playIndex(cur, st.time);
+    if (!out.paused) { wantPlay = false; return out.pause(); }
+    const loaded = out === el ? !!el.getAttribute("src") : !!wa.buf;
+    if (!loaded || (!out.currentTime && st.time > 1)) return playIndex(cur, st.time);   // pick up where you left off
+    start();
+  }
+  const next = () => tracks.length && playIndex(pickNext());
+  const prev = () => { if (!tracks.length) return; if (out.currentTime > 3) out.currentTime = 0; else playIndex(cur - 1); };
+  // the <audio> element couldn't play this song: decode it with Web Audio instead, and keep doing that if it works
+  function tryWebAudio() {
+    const t = tracks[cur]; if (!t || !(window.AudioContext || window.webkitAudioContext)) return false;
+    if (!wa) { try { wa = new WebAudioPlayer(); } catch (e) { return false; } hook(wa); }
+    wa.volume = st.volume;
+    wa.load(t.blob).then(() => { if (tracks[cur] !== t) return; el.removeAttribute("src"); out = wa; st.wa = true; save(); if (wantPlay) start(); render(); },
+      () => { if (tracks[cur] !== t) return; say(`Couldn't play “${t.name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900); });
+    return true;
+  }
+  let lastSave = 0;
+  function hook(p) {
+    p.addEventListener("play", (e) => { if (e.target !== out || quiet) return; if (scfg.source !== "my") setSource("my"); playBtn.classList.remove("am-pulse"); if (msgEl.textContent.startsWith("Tap ▶")) say(""); st.playing = true; save(); render(); emit(); });
+    p.addEventListener("pause", (e) => { if (e.target !== out || quiet || leaving) return; if (!out.ended) { st.playing = false; st.time = out.currentTime; save(); session(mrunning ? "playback" : "ambient"); } render(); emit(); });
+    p.addEventListener("ended", (e) => { if (e.target === out && !quiet) next(); });
+    p.addEventListener("timeupdate", (e) => {
+      if (e.target !== out || quiet) return;
+      if (out.duration) $("am-prog").style.width = `${(out.currentTime / out.duration) * 100}%`;
+      const now = Date.now(); if (now - lastSave > 3000) { lastSave = now; st.time = out.currentTime; save(); }
+    });
+    p.addEventListener("error", (e) => {
+      if (e.target !== out || quiet || cur < 0) return;
+      if (out === el && tryWebAudio()) return;
+      say(`Couldn't play “${tracks[cur].name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900);
+    });
+  }
+  hook(el);
+  if (st.wa && (window.AudioContext || window.webkitAudioContext)) try { wa = new WebAudioPlayer(); hook(wa); out = wa; } catch (e) { /* stay on <audio> */ }   // this site needed Web Audio last time
+  if ("mediaSession" in navigator) for (const [a, f] of [["play", toggle], ["pause", () => { wantPlay = false; out.pause(); }], ["nexttrack", next], ["previoustrack", prev]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* unsupported action */ } }
+  // Phones only let a page start sound during a tap. Tapping "Add music files" plays a moment of silence, which unlocks the player
+  // so the first song you pick can start by itself once the file picker closes.
+  const SILENCE = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+  function unlock() {
+    if (wa) try { wa.ctx.resume(); } catch (e) { /* fine */ }
+    if (unlocked || out !== el || !el.paused) return;
+    unlocked = true; quiet = true;
+    const restore = () => { if (!quiet) return; el.pause(); if (cur >= 0) el.src = urlOf(tracks[cur]); else el.removeAttribute("src"); };
+    try { el.src = SILENCE; const p = el.play(); if (p && p.then) p.then(restore, restore); else restore(); } catch (e) { restore(); }
+  }
+  // ---------- adding and removing songs ----------
+  const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4|aif|aiff|caf)$/i;
+  $("am-file").addEventListener("change", async (e) => {
+    const files = [...e.target.files].filter((f) => (f.type || "").startsWith("audio") || AUDIO_EXT.test(f.name)); e.target.value = "";
+    if (!files.length) { say("Those files don't look like music. Pick MP3, M4A or WAV files."); return; }
+    const first = tracks.length, n = files.length, plural = n === 1 ? "" : "s", now = Date.now();
+    const added = files.map((f, i) => ({ id: now.toString(36) + i + Math.random().toString(36).slice(2, 7), name: f.name.replace(/\.[^.]+$/, "") || "Untitled", blob: f, added: now + i }));
+    tracks.push(...added); say(`Added ${n} song${plural}.`);
+    if (cur < 0 || out.paused || quiet) playIndex(first); else render();   // start straight away; saving can take a moment
+    let kept = true;
+    for (const t of added) if (!(await idb("readwrite", (s) => s.put(t)))) kept = false;
+    if (!kept) say(`Added ${n} song${plural} for this visit; ${n === 1 ? "it" : "they"} couldn't be saved for next time.`);
+  });
+  list.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.i != null) { const i = +b.dataset.i; if (i === cur && !quiet) toggle(); else playIndex(i); return; }
+    if (b.dataset.del != null) {
+      const i = +b.dataset.del, t = tracks[i]; await idb("readwrite", (s) => s.delete(t.id));
+      if (urls.has(t.id)) { URL.revokeObjectURL(urls.get(t.id)); urls.delete(t.id); }
+      tracks.splice(i, 1);
+      if (i === cur) { const was = isPlaying(); wantPlay = false; out.pause(); if (out === el) el.removeAttribute("src"); cur = -1; st.id = null; save(); if (tracks.length && was) playIndex(i); }
+      else if (i < cur) cur--;
+      render(); emit();
+    }
+  });
+  $("am-apps").addEventListener("click", (e) => {
+    if (!e.target.closest("a")) return;
+    wantPlay = false; if (!out.paused) out.pause(); st.playing = false; save(); setSource("my");
+  });
+  // ---------- controls ----------
+  playBtn.addEventListener("click", toggle); $("am-next").addEventListener("click", next); $("am-prev").addEventListener("click", prev);
+  $("am-shuf").addEventListener("click", () => { st.shuffle = !st.shuffle; save(); render(); });
+  const vol = $("am-volume"); vol.value = Math.round(st.volume * 100);
+  vol.addEventListener("input", () => { st.volume = vol.value / 100; el.volume = st.volume; if (wa) wa.volume = st.volume; save(); });
+  el.volume = 0.5; if (el.volume !== 0.5) $("am-volwrap").classList.add("am-hide");   // iPhones fix media volume to the hardware buttons
+  el.volume = st.volume;
+  // ---------- the panel ----------
+  const panelEvent = (open) => window.dispatchEvent(new CustomEvent("arcademusicpanel", { detail: { open } }));   // games can pause while it is open
+  function open() { opener = document.activeElement; root.hidden = false; render(); panelEvent(true); setTimeout(() => $("am-close").focus(), 30); }
+  function close() { root.hidden = true; panelEvent(false); if (opener && opener.focus) try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  $("am-close").addEventListener("click", close);
+  root.addEventListener("click", (e) => { if (e.target === root) close(); });
+  // keep taps and keys inside the panel away from the game underneath
+  for (const t of ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "touchstart", "touchmove", "touchend", "click", "contextmenu", "wheel"]) root.addEventListener(t, (e) => e.stopPropagation());
+  addEventListener("keydown", (e) => {
+    if (root.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+    if (e.key === "Tab") {                                       // keep keyboard focus inside the panel
+      const f = [...root.querySelectorAll("button, input, [tabindex='0']")].filter((x) => x.offsetParent !== null);
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    }
+    if (!root.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+  addEventListener("keyup", (e) => { if (!root.hidden && !root.contains(e.target)) e.stopImmediatePropagation(); }, true);
+  root.addEventListener("keydown", (e) => e.stopPropagation()); root.addEventListener("keyup", (e) => e.stopPropagation());
+  const add = root.querySelector(".am-add");
+  add.addEventListener("click", unlock);
+  add.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unlock(); $("am-file").click(); } });
+  // any button or link with data-am-open opens the panel
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-am-open]"); if (b) { e.preventDefault(); e.stopPropagation(); open(); } }, true);
+  // ---------- moving between games: remember the spot, and carry on at the first tap on the next page ----------
+  function armResume() {
+    const evs = ["touchend", "click", "keydown"];   // a tap counts once the finger lifts; phones ignore sound started on touch-down
+    const go = (e) => {
+      if (e.type === "keydown" && (e.repeat || e.key === "Escape" || e.key === "Tab")) return;
+      evs.forEach((t) => removeEventListener(t, go, true));
+      if (wa) try { wa.ctx.resume(); } catch (err) { /* resumed on play */ }   // inside the tap, so phones allow it
+      if (st.playing && cur >= 0 && (out.paused || quiet)) playIndex(cur, st.time);
+    };
+    evs.forEach((t) => addEventListener(t, go, true));
+  }
+  addEventListener("pagehide", () => { if (isPlaying()) { st.time = out.currentTime; st.playing = true; save(); } leaving = true; });
+  addEventListener("pageshow", (e) => { leaving = false; if (e.persisted && st.playing && cur >= 0 && out.paused) armResume(); });
+  dbReady.then(async () => {
+    const saved = (await idb("readonly", (s) => s.getAll())) || [];
+    const playingId = cur >= 0 ? tracks[cur].id : null;          // songs added while the library was still loading
+    tracks = saved.sort((a, b) => a.added - b.added).concat(tracks.filter((t) => !saved.some((s) => s.id === t.id)));
+    if (playingId) { cur = tracks.findIndex((t) => t.id === playingId); render(); return; }
+    const i = tracks.findIndex((t) => t.id === st.id);
+    if (i >= 0) { cur = i; media(tracks[i]); }               // nothing loads until you press play
+    render();
+    if (i >= 0 && st.playing && scfg.source === "my") armResume();
+  });
+  // ======================= game music =======================
+  // Every game asks for a style and gets a soundtrack synthesised live: kick, hats, claps, bass, chord stabs, pads and leads,
+  // all made from oscillators and noise, arranged in sections (intro, groove, chords, breakdown with a riser, drop) that loop.
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  // tempo, swing, the drum kit, the bass line, chord rhythm and lead, and a four-bar loop of [bass root, chord voicing] (MIDI notes)
+  const STYLES = {
+    house:   { label: "House", bpm: 124, swing: 0.55, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67, 71]], [41, [53, 57, 60, 64, 67]], [38, [53, 57, 60, 64]], [40, [55, 59, 62, 64]]] },
+    deep:    { label: "Deep house", bpm: 118, swing: 0.57, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[38, [53, 57, 60, 64]], [46, [50, 53, 57, 60]], [43, [55, 58, 62, 65, 69]], [45, [55, 62, 64, 69]]] },
+    electro: { label: "Electro house", bpm: 126, swing: 0.5, drums: "electro", bass: "pump", stab: "pump", lead: "arp",
+      prog: [[40, [56, 59, 64, 68]], [47, [54, 59, 63, 66]], [37, [56, 61, 64, 68]], [45, [57, 61, 64, 69]]] },
+    techno:  { label: "Techno", bpm: 130, swing: 0.5, drums: "techno", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[41, [56, 60, 63, 65]], [41, [56, 60, 63, 65]], [37, [56, 60, 61, 65]], [39, [55, 58, 63, 67]]] },
+    battle:  { label: "Battle techno", bpm: 128, swing: 0.5, drums: "battle", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[40, [55, 59, 64, 67]], [36, [55, 60, 64, 67]], [45, [57, 60, 64, 69]], [47, [54, 59, 63, 66]]] },
+    xmas:    { label: "Christmas house", bpm: 124, swing: 0.54, drums: "xmas", bass: "offbeat", stab: "chicago", lead: "jingle",
+      prog: [[36, [60, 64, 67, 72]], [45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [43, [55, 59, 62, 67]]] },
+    outrun:  { label: "Outrun", bpm: 108, swing: 0.5, drums: "electro", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]], [43, [55, 59, 62, 67]]] },
+    trance:  { label: "Trance", bpm: 138, swing: 0.5, drums: "techno", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[38, [57, 62, 65, 69]], [46, [58, 62, 65, 70]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]]] },
+    chill:   { label: "Chill house", bpm: 102, swing: 0.58, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [53, 57, 60, 64]], [40, [52, 55, 59, 62]], [38, [53, 57, 60, 62]], [36, [52, 55, 59, 60]]] },
+    reef:    { label: "Deep dub", bpm: 112, swing: 0.56, drums: "deep", bass: "deep", stab: "dub", lead: "pluck",
+      prog: [[40, [52, 55, 59, 62, 66]], [36, [52, 55, 59, 64]], [43, [55, 59, 62, 66]], [38, [54, 57, 62, 64]]] },
+    disco:   { label: "Space disco", bpm: 116, swing: 0.52, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 65]], [36, [52, 55, 59, 62]]] },
+    funk:    { label: "City funk", bpm: 112, swing: 0.58, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[41, [52, 57, 60, 64, 67]], [40, [55, 59, 62, 64]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    lounge:  { label: "Night lounge", bpm: 94, swing: 0.62, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 66]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    progressive: { label: "Progressive house", bpm: 122, swing: 0.5, drums: "house", bass: "rolling", stab: "deep", lead: "arp",
+      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] },
+    bigroom: { label: "Big room electro", bpm: 128, swing: 0.5, drums: "electro", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[42, [57, 61, 66, 69]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 64, 68]]] }
+  };
+  let mctx = null, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle = null, mnextStyle = null;
+  let mwant = false, mpaused = false, mmuted = false, mrunning = false, mtimer = 0, mnext = 0, mstep = 0, mbar = 0, mbeats = [];
+  function mbuild(c) {                                           // the mixer: drums and a ducking bus for the rest, an echo, a room, a compressor
+    mctx = c;
+    mout = c.createGain(); mout.gain.value = 0; mout.connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2; comp.connect(mout);
+    mbus = c.createGain(); mbus.gain.value = 0.9; mbus.connect(comp);
+    mduck = c.createGain(); mduck.connect(mbus);                 // bass, chords and leads dip under every kick
+    mdelay = c.createDelay(1.5); mdelay.delayTime.value = 0.36;
+    const fb = c.createGain(), lp = c.createBiquadFilter(), wet = c.createGain();
+    fb.gain.value = 0.36; lp.type = "lowpass"; lp.frequency.value = 2600; wet.gain.value = 0.55;
+    mdelay.connect(lp); lp.connect(fb); fb.connect(mdelay); lp.connect(wet); wet.connect(mduck);
+    mverb = c.createConvolver(); const len = Math.floor(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    mverb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.32; mverb.connect(vg); vg.connect(mbus);
+    mnoise = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = mnoise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  }
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  function osc(type, f, t, end, dest, detune = 0) { const o = mctx.createOscillator(); o.type = type; o.frequency.value = f; if (detune) o.detune.value = detune; o.connect(dest); o.start(t); o.stop(end); return o; }
+  function noise(t, end, dest) { const s = mctx.createBufferSource(); s.buffer = mnoise; s.loop = true; s.connect(dest); s.start(t, Math.random() * 0.5); s.stop(end); }
+  function filt(type, f, q = 1) { const b = mctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+  function kick(t, v) {
+    const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.95 * v, 0.38);
+    const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.09); o.connect(g); o.start(t); o.stop(t + 0.42);
+    const cg = mctx.createGain(), hp = filt("highpass", 2500); hp.connect(cg); cg.connect(mbus); env(cg, t, 0.001, 0.3 * v, 0.012); noise(t, t + 0.02, hp);
+    mduck.gain.cancelScheduledValues(t); mduck.gain.setValueAtTime(0.3, t); mduck.gain.linearRampToValueAtTime(1, t + 0.24);
+  }
+  function hat(t, open, v, tone) { const g = mctx.createGain(), hp = filt("highpass", tone); hp.connect(g); g.connect(mbus); env(g, t, 0.002, (open ? 0.2 : 0.15) * v, open ? 0.22 : 0.045); noise(t, t + (open ? 0.3 : 0.08), hp); }
+  function clap(t, v, rim) {
+    const g = mctx.createGain(); g.connect(mbus);
+    if (rim) { const bp = filt("bandpass", 1800, 3); bp.connect(g); env(g, t, 0.001, 0.38 * v, 0.05); osc("triangle", 1700, t, t + 0.06, bp); noise(t, t + 0.05, bp); return; }
+    const bp = filt("bandpass", 1300, 0.9); bp.connect(g); const s = mctx.createGain(); s.gain.value = 0.25; g.connect(s); s.connect(mverb);
+    g.gain.setValueAtTime(0.0001, t);
+    for (const k of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.45 * v, t + k); g.gain.exponentialRampToValueAtTime(0.05, t + k + 0.009); }
+    g.gain.setValueAtTime(0.42 * v, t + 0.032); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); noise(t, t + 0.25, bp);
+  }
+  function bass(t, m, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, kind === "rolling" ? 8 : 5);
+    lp.frequency.setValueAtTime(kind === "deep" ? 520 : 1150, t); lp.frequency.exponentialRampToValueAtTime(kind === "deep" ? 180 : 240, t + len * 0.9);
+    lp.connect(g); g.connect(mduck);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3 * v, t + 0.006); g.gain.setTargetAtTime(0.0001, t + len * 0.7, len * 0.15);
+    const f = mtof(m); osc("sawtooth", f, t, t + len + 0.12, lp); osc(kind === "deep" ? "sine" : "square", f / 2, t, t + len + 0.12, lp);
+  }
+  function chord(t, notes, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 1.5), top = kind === "pad" ? 1800 : kind === "pump" ? 3200 : 2400;
+    if (kind === "pad") { lp.frequency.setValueAtTime(450, t); lp.frequency.linearRampToValueAtTime(top, t + len * 0.6); }
+    else { lp.frequency.setValueAtTime(top, t); lp.frequency.exponentialRampToValueAtTime(500, t + len); }
+    lp.connect(g); g.connect(mduck);
+    const send = mctx.createGain(); send.gain.value = kind === "pad" ? 0.45 : 0.22; g.connect(send); send.connect(kind === "pad" ? mverb : mdelay);
+    const peak = (kind === "pad" ? 0.06 : 0.11) * v / Math.sqrt(notes.length);
+    if (kind === "pad") { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + len * 0.4); g.gain.setTargetAtTime(0.0001, t + len * 0.85, len * 0.1); }
+    else env(g, t, 0.004, peak, len);
+    for (const m of notes) { const f = mtof(m); osc("sawtooth", f, t, t + len + 0.3, lp, -8); osc("sawtooth", f, t, t + len + 0.3, lp, 8); if (kind !== "pad") osc("square", f, t, t + len + 0.3, lp); }
+  }
+  function pluck(t, m, v, bell) {
+    const g = mctx.createGain(); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.35; g.connect(send); send.connect(mdelay);
+    if (bell) { env(g, t, 0.002, 0.13 * v, 0.6); osc("sine", mtof(m), t, t + 0.7, g); const g2 = mctx.createGain(); g2.gain.value = 0.22; g2.connect(g); osc("sine", mtof(m) * 2.76, t, t + 0.3, g2); return; }   // glockenspiel
+    const lp = filt("lowpass", 1); lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.18); lp.connect(g);
+    env(g, t, 0.003, 0.085 * v, 0.22); osc("square", mtof(m), t, t + 0.3, lp); osc("triangle", mtof(m) * 2, t, t + 0.3, lp);
+  }
+  function acid(t, m, len, accent, cutoff) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 14); lp.frequency.setValueAtTime(cutoff * (accent ? 2.2 : 1.3), t); lp.frequency.exponentialRampToValueAtTime(cutoff * 0.5, t + len);
+    lp.connect(g); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.2; g.connect(send); send.connect(mdelay);
+    env(g, t, 0.003, accent ? 0.1 : 0.065, len * 0.95); osc("sawtooth", mtof(m), t, t + len + 0.05, lp);
+  }
+  function bells(t, v) { const g = mctx.createGain(), hp = filt("highpass", 6000), pk = filt("peaking", 9500); pk.gain.value = 10; hp.connect(pk); pk.connect(g); g.connect(mbus); env(g, t, 0.001, 0.15 * v, 0.09); noise(t, t + 0.12, hp); }   // sleigh bells
+  function riser(t, dur) { const g = mctx.createGain(), bp = filt("bandpass", 400, 2); bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(7000, t + dur); bp.connect(g); g.connect(mbus); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05); noise(t, t + dur + 0.1, bp); }
+  function tom(t, m) { const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.42, 0.3); const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(mtof(m) * 1.6, t); o.frequency.exponentialRampToValueAtTime(mtof(m), t + 0.1); o.connect(g); o.start(t); o.stop(t + 0.35); }
+  // the song: 4 bars of intro, then a 28-bar loop: groove (8), chords (8), breakdown with a riser (4), drop (8)
+  const section = (bar) => { if (bar < 4) return "intro"; const b = (bar - 4) % 28; return b < 8 ? "A" : b < 16 ? "B" : b < 20 ? "break" : "drop"; };
+  const JINGLE = [[[76, 0], [76, 4], [76, 8]], [[76, 0], [76, 4], [76, 8]], [[76, 0], [79, 4], [72, 8], [74, 12]], [[76, 0]]];   // an old public-domain sleigh-ride tune
+  function schedStep(t, s, bar) {
+    const S = STYLES[mstyle], sec = section(bar), [root, ch] = S.prog[bar % 4], sd = 60 / S.bpm / 4, d = S.drums;
+    const inLoop = bar < 4 ? bar : (bar - 4) % 28, fill = sec !== "break" && sec !== "intro" && inLoop % 8 === 7;
+    if (sec !== "break" && !(fill && s >= 14) && s % 4 === 0) kick(t, d === "deep" ? 0.85 : 1);
+    if (d === "techno" || d === "battle") {
+      if (sec !== "intro" || bar >= 2) hat(t, false, s % 4 === 2 ? 1 : 0.45, 9000);
+      if ((sec === "drop" || sec === "B") && s % 4 === 2) hat(t, true, 0.6, 7000);
+      if (sec === "drop" && s % 4 === 0) hat(t, true, 0.22, 11000);
+      if ((d === "battle" ? sec !== "intro" && sec !== "break" : sec === "drop") && (s === 4 || s === 12)) clap(t, 0.9, false);
+      if (d === "battle" && fill && s >= 12) tom(t, [45, 43, 40, 36][s - 12]);
+    } else {
+      if (s % 4 === 2 && sec !== "intro") hat(t, true, d === "deep" ? 0.5 : 0.8, 7500);
+      if (s % 2 === 1) { if (d === "xmas") bells(t, s % 4 === 3 ? 0.9 : 0.6); else hat(t, false, d === "deep" ? 0.35 : 0.5, 9000); }
+      if (d === "xmas" && s % 2 === 0 && sec !== "intro") bells(t, 0.4);
+      if (sec !== "intro" && sec !== "break" && (s === 4 || s === 12)) clap(t, d === "deep" ? 0.8 : 1, d === "deep");
+      if (d === "electro" && fill && s >= 8) clap(t, 0.35 + (s - 8) * 0.08, false);
+    }
+    if (sec === "break" && inLoop === 19 && s === 0) riser(t, sd * 16);
+    if (sec !== "break" && (sec !== "intro" || bar >= 2)) {
+      if (S.bass === "offbeat" && s % 4 === 2) bass(t, root + (s === 10 && bar % 2 ? 12 : 0), sd * 1.6, 1, "offbeat");
+      if (S.bass === "deep" && [0, 3, 6, 10, 11, 14].includes(s)) bass(t, root + (s === 11 ? 12 : s === 14 ? 7 : 0), sd * (s === 0 ? 2.5 : 1.5), s === 0 ? 1 : 0.75, "deep");
+      if (S.bass === "pump" && s % 4 === 2) bass(t, root, sd * 1.4, 1, "pump");
+      if (S.bass === "pump" && s % 4 === 3) bass(t, root + 12, sd * 0.9, 0.6, "pump");
+      if (S.bass === "rolling" && s % 4 !== 0) bass(t, root + (s % 4 === 3 && s > 8 ? 12 : 0), sd * 0.9, s % 4 === 2 ? 1 : 0.7, "rolling");
+    }
+    if (sec === "break") { if (s === 0) chord(t, ch, sd * 16, 1, "pad"); }
+    else if (sec === "B" || sec === "drop") {
+      if (S.stab === "chicago" && [0, 3, 6, 10, 13].includes(s)) chord(t, ch, sd * 1.2, s === 0 ? 1 : 0.8, "stab");
+      if (S.stab === "deep" && [2, 7, 10].includes(s)) chord(t, ch, sd * 2.5, 0.9, "stab");
+      if (S.stab === "pump" && s % 4 === 2) chord(t, ch, sd * 1.6, 1, "pump");
+      if (S.stab === "dub" && (s === 3 || s === 11 || (sec === "drop" && s === 14))) chord(t, ch.slice(0, 3), sd * 1.5, 0.9, "stab");
+    }
+    if (sec === "drop" || (sec === "B" && S.lead === "acid")) {
+      if (S.lead === "arp") pluck(t, ch[[0, 1, 2, 3, 2, 1, 3, 1][s % 8] % ch.length] + 12, s % 4 === 0 ? 1 : 0.7, false);
+      if (S.lead === "pluck" && [0, 3, 6, 8, 11, 14].includes(s)) pluck(t, ch[(s * 3 + bar) % ch.length] + 12, 0.8, false);
+      if (S.lead === "acid") { const seq = [0, 0, 12, 0, 3, 0, 15, 0, 7, 0, 12, 10, 0, 3, 0, 5], acc = [1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]; if (seq[s] || s % 2 === 0) acid(t, root + 12 + seq[s], sd * 0.9, acc[s], 350 + 900 * (0.5 + 0.5 * Math.sin((bar * 16 + s) / 40))); }
+      if (S.lead === "jingle") { for (const [m, at] of JINGLE[bar % 4]) if (at === s) pluck(t, m, 1, true); if (s % 4 === 2) pluck(t, ch[(s / 2 + bar) % ch.length] + 24, 0.4, true); }
+    } else if (S.lead === "jingle" && (sec === "A" || sec === "B") && s % 4 === 0) pluck(t, ch[(s / 4 + bar) % ch.length] + 24, 0.5, true);   // a glockenspiel twinkle
+  }
+  function mtick() {
+    if (!mctx || !mstyle) return;
+    while (mnext < mctx.currentTime + 0.14) {
+      const S = STYLES[mstyle], sd = 60 / S.bpm / 4, sw = mstep % 2 ? (S.swing - 0.5) * 2 * sd : 0;
+      try { schedStep(mnext + sw, mstep, mbar); } catch (e) { /* one bad note never stops the beat */ }
+      if (mstep % 4 === 0) { mbeats.push(mnext); if (mbeats.length > 8) mbeats.shift(); }   // when each beat sounds, for visuals that pulse in time
+      mnext += sd;
+      if (++mstep >= 16) { mstep = 0; mbar++; if (mnextStyle) { mstyle = mnextStyle; mnextStyle = null; } }
+    }
+  }
+  const musicPlaying = () => mrunning;
+  function mapply() {                                            // play exactly when this game wants music, it's on, and nothing stops it
+    const run = mwant && !!mstyle && !mpaused && !mmuted && scfg.source === "game" && !document.hidden && !!mctx && mctx.state === "running";
+    if (run && !mrunning) {
+      mrunning = true; mnext = mctx.currentTime + 0.06; mstep = 0; mbeats = [];
+      clearInterval(mtimer); mtimer = setInterval(mtick, 25); mtick();
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.08);
+    } else if (!run && mrunning) {
+      mrunning = false; clearInterval(mtimer);
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0, mctx.currentTime, 0.05);
+    }
+    session(isPlaying() || mrunning ? "playback" : "ambient");
+  }
+  function mensure() {
+    if (!mctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { mbuild(new AC()); } catch (e) { mctx = null; return; } }
+    if (mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* needs a tap */ }
+    mapply();
+  }
+  // phones only start sound on a finished tap: if the music is waiting, the next one starts it
+  for (const ev of ["pointerup", "touchend", "click", "keydown"]) addEventListener(ev, () => { if (mwant && scfg.source === "game" && mctx && mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* later */ } }, true);
+  document.addEventListener("visibilitychange", mapply);
+  // ---------- the Music & sound settings in the panel ----------
+  const fireSound = () => window.dispatchEvent(new CustomEvent("arcadesound", { detail: { sfx: scfg.sfx, source: scfg.source } }));
+  function setSource(v) {
+    if (scfg.source === v) return;
+    scfg.source = v; ssave();
+    if (v !== "my" && isPlaying()) { wantPlay = false; out.pause(); }
+    mapply(); renderSound(); fireSound();
+  }
+  function renderSound() {
+    for (const b of root.querySelectorAll("[data-src]")) b.setAttribute("aria-checked", String(b.dataset.src === scfg.source));
+    $("am-sheet").classList.toggle("am-notmine", scfg.source !== "my");
+    $("am-gm").classList.toggle("am-hide", scfg.source !== "game");
+    $("am-style").textContent = mstyle ? `This game: ${STYLES[mstyle].label} · ${STYLES[mstyle].bpm} BPM` : "Every game has its own soundtrack";
+    const fx = $("am-sfx"); fx.setAttribute("aria-checked", String(scfg.sfx));
+  }
+  for (const b of root.querySelectorAll("[data-src]")) b.addEventListener("click", () => { setSource(b.dataset.src); if (b.dataset.src === "game") mensure(); });
+  $("am-sfx").addEventListener("click", () => { scfg.sfx = !scfg.sfx; ssave(); renderSound(); fireSound(); });
+  const gvol = $("am-gvol"); gvol.value = Math.round(scfg.vol * 100);
+  gvol.addEventListener("input", () => { scfg.vol = gvol.value / 100; ssave(); if (mctx && mrunning) mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.05); });
+  renderSound();
+  window.ArcadeSound = {
+    get sfx() { return scfg.sfx; }, get music() { return scfg.source === "game"; }, get source() { return scfg.source; }, get playing() { return musicPlaying(); },
+    // where the soundtrack is in its beat (0 on the kick, rising to 1 just before the next), or -1 when it isn't playing
+    get beat() { if (!mrunning || !mctx || !mstyle) return -1; const now = mctx.currentTime - (mctx.outputLatency || mctx.baseLatency || 0); let k = -1;
+      for (const b of mbeats) if (b <= now) k = b; return k < 0 ? -1 : ((now - k) * STYLES[mstyle].bpm / 60) % 1; },
+    style(name) { if (!STYLES[name]) return; if (mrunning && mstyle && name !== mstyle) mnextStyle = name; else mstyle = name; renderSound(); },
+    play() { mwant = true; mensure(); },                      // call from the tap that starts a game
+    pause(on) { mpaused = !!on; mapply(); },
+    mute(on) { mmuted = !!on; mapply(); },
+    stop() { mwant = false; mapply(); },
+    // test hook: render a few bars of a style without a speaker, to check levels
+    render(name, bars = 8, from = 4) {
+      const S = STYLES[name], OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!S || !OAC) return Promise.resolve(null);
+      const sd = 60 / S.bpm / 4, dur = bars * 16 * sd + 2, off = new OAC(2, Math.ceil(dur * 44100), 44100);
+      const keep = { mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle };
+      mbuild(off); mout.gain.value = 0.7 * scfg.vol; mstyle = name;
+      for (let b = 0; b < bars; b++) for (let s = 0; s < 16; s++) schedStep(0.05 + (b * 16 + s) * sd + (s % 2 ? (S.swing - 0.5) * 2 * sd : 0), s, b + from);
+      ({ mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle } = keep);
+      return off.startRendering();
+    }
+  };
+  window.ArcadeMusic = { open, close, toggle, next, get playing() { return isPlaying(); }, get count() { return tracks.length; }, get engine() { return out === el ? "element" : "webaudio"; } };
+})();
+</script>
+<script>
+/* Arcade Pad: play any Night Arcade page with a game controller. The pad becomes the keys each game already understands
+   (stick or D-pad = arrow keys, A = Space, B = B, X = Shift, Start = Escape, Y = Music & sound), and wherever buttons are on
+   screen (menus, pause, results, the hub) the D-pad moves between them and A presses the highlighted one. Phone-style
+   vibration from a game also rumbles the pad. A page tunes it with window.ArcadePad = { a, b, x, lt, rt, repeat: [codes held
+   keys repeat], pads: [null, { ArrowLeft: "KeyA", ... }] for a second player, menuOnly (games with their own controls), off }. */
+(() => {
+  const KEY = { ArrowLeft: ["ArrowLeft", 37], ArrowRight: ["ArrowRight", 39], ArrowUp: ["ArrowUp", 38], ArrowDown: ["ArrowDown", 40], Space: [" ", 32], Enter: ["Enter", 13],
+    Escape: ["Escape", 27], ShiftLeft: ["Shift", 16], KeyA: ["a", 65], KeyB: ["b", 66], KeyD: ["d", 68], KeyP: ["p", 80], KeyS: ["s", 83], KeyW: ["w", 87], KeyX: ["x", 88] };
+  const cfg = () => window.ArcadePad || {};
+  const send = (type, code, repeat = false) => { const k = KEY[code] || [code, 0];
+    (document.body || document).dispatchEvent(new KeyboardEvent(type, { code, key: k[0], keyCode: k[1], which: k[1], repeat, shiftKey: code === "ShiftLeft" && type === "keydown", bubbles: true, cancelable: true })); };
+  const tap = (code) => { send("keydown", code); send("keyup", code); };
+  const panel = () => { const r = document.getElementById("am-root"); return r && !r.hidden ? r : null; };
+  const shown = (el) => { if (!el || el.disabled || el.closest("[hidden]")) return false; const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
+    const cs = getComputedStyle(el); return cs.visibility !== "hidden" && +cs.opacity > 0.05; };
+  // the buttons a player can choose between right now (the in-game icon row never counts: it is there during play)
+  const choices = () => { const p = panel(); if (p) return [...p.querySelectorAll("button, input[type=range]")].filter(shown);
+    return [...document.querySelectorAll(cfg().menu || ".cta, .seg, .mode, .shopbtn, a.play, button.music, [data-pad]")].filter((b) => !b.closest("#am-root") && shown(b)); };
+  const primary = (list) => list.find((b) => b.matches(".cta:not(.ghost), a.play")) || list[0];
+  const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  let ring = null;
+  const focusOn = (b) => { if (!b) return; if (ring && ring !== b) ring.classList.remove("pad-focus"); ring = b; b.classList.add("pad-focus"); try { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* fine */ } };
+  const move = (list, dx, dy) => { const cur = list.includes(document.activeElement) ? document.activeElement : null; if (!cur) return focusOn(primary(list));
+    const c = mid(cur); let best = null, score = Infinity;
+    for (const b of list) { if (b === cur) continue; const p = mid(b), vx = p.x - c.x, vy = p.y - c.y, along = vx * dx + vy * dy; if (along <= 4) continue;
+      const s = along + Math.abs(vx * dy - vy * dx) * 2.5; if (s < score) { score = s; best = b; } }
+    if (best) focusOn(best); };
+  // pad rumble wherever a game asks the phone to vibrate
+  const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };   // an embedding frame may refuse the Gamepad API
+  const rumble = (pattern) => { const ms = Array.isArray(pattern) ? pattern.reduce((a, v, i) => a + (i % 2 ? 0 : v), 0) : +pattern || 0; if (!ms) return;
+    for (const p of pads()) try { p.vibrationActuator && p.vibrationActuator.playEffect("dual-rumble", { duration: Math.min(ms, 700), strongMagnitude: 0.8, weakMagnitude: 0.5 }); } catch (e) { /* no rumble */ } };
+  try { const nv = navigator.vibrate ? navigator.vibrate.bind(navigator) : null; navigator.vibrate = (pattern) => { rumble(pattern); return nv ? nv(pattern) : false; }; } catch (e) { /* read-only: no rumble */ }
+  const musicPanel = () => { const M = window.ArcadeMusic; if (M) { if (panel()) M.close(); else M.open(); } };   // Y opens and closes Music & sound
+  const prev = [], held = new Set(), rep = {};
+  let menu = null, navDir = "", navT = 0, used = false, raf = 0;
+  const loop = (t) => {
+    raf = 0; const list0 = pads(); if (!list0.length) { for (const c of held) send("keyup", c); held.clear(); return; }
+    raf = requestAnimationFrame(loop);
+    const c = cfg(); if (c.off) return;
+    const list = choices(), isMenu = list.length > 0;
+    if (isMenu !== menu) { for (const k of held) send("keyup", k); held.clear(); menu = isMenu; navDir = ""; }   // moving between play and a menu lets go of every key
+    const want = new Set();
+    list0.forEach((p) => {
+      const i = p.index, was = prev[i] || {}, b = (k) => !!(p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > 0.5));
+      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+      const now = { A: b(0), B: b(1), X: b(2), Y: b(3), LT: b(6), RT: b(7), Start: b(9), L: b(14) || ax < (was.L ? -0.3 : -0.5), R: b(15) || ax > (was.R ? 0.3 : 0.5), U: b(12) || ay < (was.U ? -0.3 : -0.5), D: b(13) || ay > (was.D ? 0.3 : 0.5) };
+      prev[i] = now; const edge = (k) => now[k] && !was[k];
+      if (Object.values(now).some(Boolean)) used = true;
+      if (isMenu) {
+        const dir = now.L ? "L" : now.R ? "R" : now.U ? "U" : now.D ? "D" : "";
+        if (dir && (dir !== navDir || t >= navT)) { navT = t + (dir !== navDir ? 380 : 150); navDir = dir; const [dx, dy] = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] }[dir]; move(list, dx, dy); }
+        else if (!dir && i === 0) navDir = "";
+        if (edge("A")) { const f = list.includes(document.activeElement) ? document.activeElement : primary(list); if (f) f.click(); }
+        if (edge("B") || edge("Start")) { if (panel()) { if (window.ArcadeMusic) window.ArcadeMusic.close(); } else if (!c.menuOnly) tap("Escape"); }
+        if (edge("Y") && !c.menuOnly) musicPanel();
+        return;
+      }
+      if (c.menuOnly) return;
+      const map = c.pads && c.pads[i]; if (i > 0 && !map) return;   // a second pad plays only where the game has a second player
+      const k = (code) => (map && code in map ? map[code] : code), add = (code, on) => { if (on && code) want.add(code); };
+      add(k("ArrowLeft"), now.L); add(k("ArrowRight"), now.R); add(k("ArrowUp"), now.U); add(k("ArrowDown"), now.D);
+      if (i === 0 || (map && map.buttons)) {
+        add("a" in c ? c.a : "Space", now.A); add("b" in c ? c.b : "KeyB", now.B); add("x" in c ? c.x : "ShiftLeft", now.X); add(c.rt, now.RT); add(c.lt, now.LT);
+        if (edge("Start")) tap("Escape");
+        if (edge("Y")) musicPanel();
+      }
+    });
+    for (const code of want) if (!held.has(code)) { held.add(code); send("keydown", code); rep[code] = t + 260; }
+    for (const code of [...held]) if (!want.has(code)) { held.delete(code); send("keyup", code); }
+    for (const code of c.repeat || []) if (held.has(code) && t >= rep[code]) { send("keydown", code, true); rep[code] = t + 33; }
+    if (isMenu && used && !list.includes(document.activeElement)) focusOn(primary(list));
+  };
+  addEventListener("gamepadconnected", () => { if (!raf) raf = requestAnimationFrame(loop); });
+  if (pads().length && !raf) raf = requestAnimationFrame(loop);
+  window.ArcadePadState = () => ({ pads: pads().length, menu, held: [...held], used });
+})();
+</script>
+<!-- arcade-music:end -->
+<script>
+"use strict";
+// =====================================================================================================================
+// Polarity Run. A runner in a neon corridor who can't jump, only flip gravity. Magenta gravity holds them to the floor,
+// cyan to the ceiling, and one tap swaps it: they fall to the other side and run on upside down. Spikes, gaps and pylons
+// decide which side you want to be on; colour gates only let their own colour through; lime pads flip you whether you
+// like it or not. Flips in quick succession build a chain, and every five links add one to the score multiplier. The
+// corridor never ends and keeps getting faster, through seven zones. It runs along the long side of the screen: sideways
+// on a wide screen, up the screen on an upright phone. World units: the corridor is 200 tall and 20 units make a metre;
+// x runs forward, y up from the floor. The run steps 240 times a second. Every stretch of corridor is checked before it
+// is built: a solver flies the runner through it, with each hazard widened by a timing margin, from the floor and from
+// the ceiling, so there is always a way through that doesn't need a perfect tap.
+// =====================================================================================================================
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3), smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const DEBUG = /debug/.test(location.hash);
+const TOUCH = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+const CALM = () => !!window.ARCADE_CALM;
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked: the game still runs */ } } };
+const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const hot = (c, k = 0.5) => mix(c, [255, 255, 255], k);
+const fmt = (n) => Math.floor(n).toLocaleString("en-US");
+const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+// ---------- the rules ----------
+const CH = 200, RW = 18, RH = 30, SLAB = 44, UPM = 20;                     // the corridor's height, the runner's box, the slabs' depth, units per metre
+const G = 3000, KICK = 240, DT = 1 / 240, COYOTE = 0.09, BUFFER = 0.12;   // a flip is a kick toward the other side, then gravity does the rest
+const SPK = 20, SPK_H = 24, LENX = 3, LENI = 3, GAP_IN = 4, STEP = 8, PAD_W = 40;   // spike size, and how forgiving a touch or an edge is
+const CHAIN_T = 2.1, INVULN = 1.1, LOOK_T = 0.95, CELL = 6;
+const V0 = 330, VADD = 380, VK = 1600;
+const speedAt = (m) => V0 + VADD * (1 - Math.exp(-Math.max(0, m) / VK));   // 16 m/s at the start, 35 m/s flat out
+const multOf = (c) => Math.min(8, 1 + Math.floor(c / 5));                  // every five links in the chain add one, up to ×8
+const CY = [0, 229, 255], MAG = [255, 43, 214], LIME = [182, 255, 0], GOLD = [255, 210, 63], VIO = [180, 107, 255], BLU = [90, 130, 255], TEAL = [40, 214, 200], MINT = [61, 255, 176], ICE = [160, 210, 255], ROSE = [255, 110, 150], WHT = [236, 236, 255];
+const POL = [MAG, CY], HAZ = [255, 84, 46], AMB = [255, 186, 40];         // magenta is floor gravity, cyan is ceiling gravity
+const PWC = { shield: MINT, magnet: GOLD, prism: VIO };
+const ALL = { spikes: 1.1, zig: 1.6, gates: 1.5, gateSpikes: 1.4, gap: 1.7, gapSwap: 1.5, pad: 1.5, pylon: 1.8, through: 0.8, rest: 0.3 };
+const ZONES = [   // each zone brings its own colours, and from Gate Row on, something new to deal with
+  { m: 0, name: "Ignition", sub: "Flip to dodge the spikes", c: "#b46bff", acc: VIO, bg: [[12, 4, 36], [44, 12, 92]], out: [5, 2, 18], kinds: { spikes: 3, zig: 2.4, rest: 0.8 }, tol: 0.13, dens: 1 },
+  { m: 300, name: "Gate Row", sub: "Gates only let their own colour through", c: "#5a82ff", acc: BLU, bg: [[6, 8, 40], [18, 32, 104]], out: [3, 4, 20], kinds: { spikes: 2, zig: 2, gates: 3.4, rest: 0.6 }, intro: "gates", tol: 0.12, dens: 1.05 },
+  { m: 750, name: "Breakline", sub: "Mind the gaps", c: "#28d6c8", acc: TEAL, bg: [[4, 16, 30], [10, 50, 70]], out: [2, 6, 14], kinds: { spikes: 1.6, zig: 2, gates: 1.8, gateSpikes: 1.4, gap: 2.6, through: 0.7, rest: 0.5 }, intro: "gap", tol: 0.11, dens: 1.08 },
+  { m: 1250, name: "Switchyard", sub: "Lime pads flip you", c: "#3dffb0", acc: MINT, bg: [[4, 20, 18], [12, 56, 48]], out: [2, 8, 8], kinds: { spikes: 1.4, zig: 1.8, gates: 1.6, gateSpikes: 1.4, gap: 2, gapSwap: 1.6, pad: 2.2, through: 0.7, rest: 0.4 }, intro: "pad", tol: 0.1, dens: 1.1 },
+  { m: 1850, name: "Pylon Run", sub: "Tall pylons: flip early", c: "#a0d2ff", acc: ICE, bg: [[8, 10, 34], [30, 40, 90]], out: [3, 4, 16], kinds: { spikes: 1.2, zig: 1.6, gates: 1.5, gateSpikes: 1.3, gap: 1.8, gapSwap: 1.5, pad: 1.6, pylon: 2.6, through: 0.7, rest: 0.4 }, intro: "pylon", tol: 0.095, dens: 1.12 },
+  { m: 2600, name: "Overload", sub: "Everything, closer together", c: "#ff6e96", acc: ROSE, bg: [[30, 6, 22], [78, 14, 56]], out: [12, 2, 8], kinds: ALL, tol: 0.09, dens: 1.25 },
+  { m: 3500, name: "Event Horizon", sub: "Top speed", c: "#ffd23f", acc: GOLD, bg: [[4, 2, 12], [30, 14, 54]], out: [1, 0, 6], kinds: ALL, tol: 0.08, dens: 1.4 },
+];
+const zoneAt = (m) => { let z = 0; for (let i = 1; i < ZONES.length; i++) if (m >= ZONES[i].m) z = i; return z; };
+function palAt(m) {   // the zone's colours, blending into the next zone's over the last 50 m
+  const i = zoneAt(m), j = Math.min(ZONES.length - 1, i + 1), k = j > i ? smooth((m - (ZONES[j].m - 50)) / 50) : 0, A = ZONES[i], B = ZONES[j];
+  return { acc: mix(A.acc, B.acc, k), bg0: mix(A.bg[0], B.bg[0], k), bg1: mix(A.bg[1], B.bg[1], k), out: mix(A.out, B.out, k) };
+}
+let seed = 1;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const reseed = (s) => { seed = (Math.abs(Math.floor(s)) % 2147483646) + 1; };
+const ri = (n) => Math.floor(rnd() * n), rside = () => (rnd() < 0.5 ? 0 : 1);
+
+// ---------- save ----------
+let save = { best: 0, bestM: 0, chain: 0, zone: -1, runs: 0, sparks: 0 };
+try { const s0 = JSON.parse(store.get("polarity-save") || "{}"); if (s0 && typeof s0 === "object") save = Object.assign(save, s0); } catch (e) { /* a fresh start */ }
+const persist = () => store.set("polarity-save", JSON.stringify(save));
+
+// ---------- the state ----------
+let state = "menu", paused = false, t = 0, T = 0, acc = 0, frameDt = 1 / 60, bot = false;
+const R = { x: 0, y: RH / 2, vy: 0, pol: 0, grounded: true, flying: false, coyote: 0, buf: 0, v: V0, run: 0, fromY: RH / 2, dead: false, inv: 0, landK: 0, trail: [], trailT: 0 };
+let obs = [], items = [], genX = 0, genZone = -1, lastPow = 0, plan = null;
+let score = 0, dist = 0, chain = 0, chainT = 0, bestChain = 0, flips = 0, gatesOK = 0, sparksGot = 0, closes = 0, zone = 0, lastMile = 0, sparkRun = 0, sparkT = 0;
+let recordHit = false, newBest = false, started = false, deathCause = "";
+let shield = false, magnetT = 0, prismT = 0;
+let parts = [], shards = [], rings = [], pops = [];
+let endT = 0, shake = 0, flash = 0, polFlash = 0, pulse = 0, pal = palAt(0);
+
+// ---------- the corridor: built a stretch at a time, each one checked by the solver before it's kept ----------
+const spikeRun = (L, s, a, n, tol) => { const o = { k: "spike", s, a, b: a + n * SPK, h: SPK_H }; if (tol != null) o.tol = tol; L.push(o); return o.b; };
+const EV = {   // the things a stretch is made of; p is where each starts, v the speed, and each returns where it ends
+  rest: (L, p, v) => p + v * (0.4 + rnd() * 0.35),
+  spikes: (L, p, v) => spikeRun(L, rside(), p, 2 + ri(4)),
+  zig: (L, p, v) => { let s = rside(); const n = 2 + ri(2); for (let i = 0; i < n; i++) { p = spikeRun(L, s, p, 2 + ri(3)); if (i < n - 1) p += v * (0.3 + rnd() * 0.25); s = 1 - s; } return p; },
+  gates: (L, p, v) => { let pol = rside(); const n = 1 + ri(3); for (let i = 0; i < n; i++) { L.push({ k: "gate", s: -1, a: p, b: p, pol }); if (rnd() < 0.7) pol = 1 - pol; if (i < n - 1) p += v * (0.42 + rnd() * 0.3); } return p; },
+  gateSpikes: (L, p, v) => { const pol = rside(); L.push({ k: "gate", s: -1, a: p, b: p, pol }); return spikeRun(L, pol, p + v * (0.3 + rnd() * 0.14), 2 + ri(3)); },
+  through: (L, p, v) => { const n = 1 + ri(2); spikeRun(L, 0, p, n, 0.045); return spikeRun(L, 1, p, n, 0.045); },   // spikes on both sides: cross them mid-flip
+  gap: (L, p, v) => { const s = rside(), len = v * (0.28 + rnd() * 0.42); L.push({ k: "gap", s, a: p, b: p + len }); return p + len; },
+  gapSwap: (L, p, v) => { const s = rside(), l1 = v * (0.32 + rnd() * 0.25); L.push({ k: "gap", s, a: p, b: p + l1 }); const q = p + l1 - v * (0.04 + rnd() * 0.12), l2 = v * (0.3 + rnd() * 0.3); L.push({ k: "gap", s: 1 - s, a: q, b: q + l2 }); return q + l2; },
+  pylon: (L, p, v) => { const s = rside(), w = 24 + ri(4) * 6, h = 66 + ri(5) * 10; L.push({ k: "pylon", s, a: p, b: p + w, h }); return p + w; },
+  pad: (L, p, v) => { const s = rside(); L.push({ k: "pad", s, a: p, b: p + PAD_W }); p += PAD_W; return rnd() < 0.6 ? spikeRun(L, 1 - s, p + v * (0.42 + rnd() * 0.25), 2 + ri(2)) : p; },
+};
+function pickKind(K) { let sum = 0; for (const k in K) sum += K[k]; let r = rnd() * sum; for (const k in K) { r -= K[k]; if (r <= 0) return k; } return "rest"; }
+function profile(v) {   // a flip from the floor to the ceiling at speed v: [dx, y] every step, the last pair the landing
+  const out = []; let y = RH / 2, vy = KICK, dx = 0;
+  for (let k = 0; k < 400; k++) { vy += G * DT; y += vy * DT; dx += v * DT; if (y >= CH - RH / 2) { out.push(dx, CH - RH / 2); break; } out.push(dx, y); }
+  return out;
+}
+// The solver's map: the corridor from x0 cut into 6-unit cells, with how high the hazards reach on each side (spikes and
+// pylons widened by the timing margin), where the floor and ceiling are missing (gaps, widened too), which colour a gate
+// wants (around it) and where the pads are.
+function raster(list, x0, x1, tolS, v) {
+  const n = Math.ceil((x1 - x0) / CELL) + 1, Z = { x0, n, hz: [new Float32Array(n), new Float32Array(n)], hole: [new Uint8Array(n), new Uint8Array(n)], gp: new Int8Array(n).fill(-1), pad: [new Uint8Array(n), new Uint8Array(n)] };
+  const cells = (lo, hi, f) => { const i0 = Math.max(0, Math.ceil((lo - x0) / CELL)), i1 = Math.min(n - 1, Math.floor((hi - x0) / CELL)); for (let i = i0; i <= i1; i++) f(i); };
+  for (const o of list) {
+    if (o.b < x0 - 300) continue; if (o.a > x1 + 300) break;
+    const m = (o.tol != null ? o.tol : tolS) * v;
+    if (o.k === "spike" || o.k === "pylon") { const h = o.h - LENI; cells(o.a + LENX - RW / 2 - m, o.b - LENX + RW / 2 + m, (i) => { if (Z.hz[o.s][i] < h) Z.hz[o.s][i] = h; }); }
+    else if (o.k === "gap") cells(o.a + GAP_IN - m, o.b - GAP_IN + m, (i) => { Z.hole[o.s][i] = 1; });
+    else if (o.k === "gate") cells(o.a - m, o.a + m, (i) => { Z.gp[i] = o.pol; });
+    else if (o.k === "pad") cells(o.a - RW / 2, o.b + RW / 2, (i) => { Z.pad[o.s][i] = 1; });
+  }
+  return Z;
+}
+const stand = (Z, s, i) => i < Z.n && Z.hz[s][i] <= 0 && !Z.hole[s][i] && (Z.gp[i] < 0 || Z.gp[i] === s) && Z.hz[1 - s][i] < CH - RH;
+function flight(Z, P, s, i) {   // a flip from side s at cell i: the landing cell, or -1 if it hits something on the way
+  for (let k = 0; k < P.length; k += 2) {
+    const j = i + Math.round(P[k] / CELL); if (j >= Z.n) return Z.n - 1;
+    const y = s === 0 ? P[k + 1] : CH - P[k + 1], lo = y - RH / 2, hi = y + RH / 2;
+    if (Z.hz[0][j] > 0 && lo < Z.hz[0][j]) return -1;
+    if (Z.hz[1][j] > 0 && hi > CH - Z.hz[1][j]) return -1;
+    if (Z.gp[j] >= 0 && Z.gp[j] !== 1 - s) return -1;
+  }
+  const j = Math.min(Z.n - 1, i + Math.round(P[P.length - 2] / CELL));
+  return stand(Z, 1 - s, j) ? j : -1;
+}
+function reachable(Z, P, seed0) {   // every cell a runner starting on side seed0 can get to; null if it can't reach the end
+  const n = Z.n, A = [new Uint8Array(n), new Uint8Array(n)], from = [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)], fromS = [new Int8Array(n), new Int8Array(n)];
+  if (!stand(Z, seed0, 0)) return null;
+  A[seed0][0] = 1;
+  for (let i = 0; i < n - 1; i++) for (let s = 0; s < 2; s++) {
+    if (!A[s][i]) continue;
+    if (!Z.pad[s][i] && stand(Z, s, i + 1) && !A[s][i + 1]) { A[s][i + 1] = 1; from[s][i + 1] = i; fromS[s][i + 1] = s; }
+    const j = flight(Z, P, s, i); if (j > i && !A[1 - s][j]) { A[1 - s][j] = 1; from[1 - s][j] = i; fromS[1 - s][j] = s; }
+  }
+  return A[0][n - 1] || A[1][n - 1] ? { A, from, fromS } : null;
+}
+function goodMap(Z, P) {   // the other way round: from which cells can a runner still get to the end?
+  const n = Z.n, Gd = [new Uint8Array(n), new Uint8Array(n)];
+  for (let s = 0; s < 2; s++) Gd[s][n - 1] = stand(Z, s, n - 1) ? 1 : 0;
+  for (let i = n - 2; i >= 0; i--) for (let s = 0; s < 2; s++) {
+    if (!stand(Z, s, i)) continue;
+    if (!Z.pad[s][i] && stand(Z, s, i + 1) && Gd[s][i + 1]) { Gd[s][i] = 1; continue; }
+    const j = flight(Z, P, s, i); if (j >= 0 && (j >= n - 1 || Gd[1 - s][j])) Gd[s][i] = 1;
+  }
+  return Gd;
+}
+function genChunk() {
+  const x0 = genX, m0 = x0 / UPM, zi = zoneAt(m0 + 30), Z0 = ZONES[zi], v = speedAt(m0 + 140), P = profile(v), tol = Z0.tol, flyL = P[P.length - 2];
+  const intro = zi > genZone && Z0.intro, first = x0 === 0, breath = v * (first ? 1.4 : 0.3 + 0.27 + 2 * tol);
+  let pick = null;
+  for (let tr = 0; tr < 18 && !pick; tr++) {
+    const L = []; let p = x0 + breath; const end = p + v * (first ? 3 : 3.4 + rnd() * 2.4);
+    for (let e = 0; p < end; e++) {
+      if (first) p = spikeRun(L, e % 3 === 2 ? 1 : 0, p, 2 + ri(2));   // the first stretch is gentle: a few spikes, mostly on the floor
+      else p = EV[intro && (e === 0 || rnd() < 0.55) ? intro : pickKind(Z0.kinds)](L, p, v);
+      p += v * (first ? 0.85 + rnd() * 0.3 : (0.4 + rnd() * 0.42) / Z0.dens);
+    }
+    L.sort((a, b) => a.a - b.a);
+    const RZ = raster(L, x0, p + flyL + 40, tol, v), A0 = reachable(RZ, P, 0), A1 = A0 && reachable(RZ, P, 1);
+    if (A0 && A1) pick = { L, x1: p, RZ, path: rnd() < 0.5 ? A0 : A1 };
+  }
+  if (!pick) { const x1 = x0 + v * 1.4, RZ = raster([], x0, x1 + flyL + 40, tol, v); pick = { L: [], x1, RZ, path: reachable(RZ, P, 0) }; }
+  for (const o of pick.L) obs.push(o);
+  placeSparks(pick, P, zi);
+  genX = pick.x1; genZone = Math.max(genZone, zi);
+}
+function placeSparks(c, P, zi) {   // sparks follow one way through the stretch, so they also show a line that works
+  if (!c.path) return;
+  const { A, from, fromS } = c.path, Z = c.RZ, n = Z.n, nodes = [];
+  let s = A[1][n - 1] && (!A[0][n - 1] || rnd() < 0.5) ? 1 : 0, j = n - 1;
+  for (let guard = 0; j >= 0 && guard < 100000; guard++) { nodes.push([s, j]); const pi = from[s][j]; if (pi < 0) break; const ps = fromS[s][j]; s = ps; j = pi; }
+  nodes.reverse();
+  const segs = [];
+  for (let q = 0; q < nodes.length; q++) {
+    const [ns, ni] = nodes[q];
+    if (q === 0 || nodes[q - 1][0] !== ns) { if (q > 0) segs.push({ k: "fly", s: nodes[q - 1][0], i: nodes[q - 1][1] }); segs.push({ k: "run", s: ns, i0: ni, i1: ni }); }
+    else segs[segs.length - 1].i1 = ni;
+  }
+  const out = []; let budget = 24;
+  for (const g of segs) {
+    if (budget <= 0) break;
+    if (g.k === "run" && g.i1 - g.i0 >= 7 && rnd() < 0.55) { for (let i = g.i0 + 2; i <= g.i1 - 2 && budget > 0; i += 4) { out.push({ k: "spark", x: Z.x0 + i * CELL, y: g.s ? CH - RH / 2 : RH / 2 }); budget--; } }
+    else if (g.k === "fly" && rnd() < 0.45) for (const f of [0.28, 0.5, 0.72]) { const k = 2 * Math.floor(P.length / 2 * f); out.push({ k: "spark", x: Z.x0 + g.i * CELL + P[k], y: g.s === 0 ? P[k + 1] : CH - P[k + 1] }); budget--; }
+  }
+  if (zi >= 1 && rnd() < 0.24 && Z.x0 - lastPow > 9000) {   // now and then a power-up, on a long enough run along the way
+    const runs = segs.filter((g) => g.k === "run" && g.i1 - g.i0 >= 12);
+    if (runs.length) { const g = runs[ri(runs.length)], x = Z.x0 + ((g.i0 + g.i1) >> 1) * CELL, k = ["shield", "magnet", "prism"][ri(3)]; for (let q = out.length - 1; q >= 0; q--) if (Math.abs(out[q].x - x) < 30) out.splice(q, 1); out.push({ k, x, y: g.s ? CH - RH / 2 : RH / 2 }); lastPow = x; }
+  }
+  out.sort((a, b) => a.x - b.x); for (const it of out) items.push(it);
+}
+
+// ---------- the run ----------
+function resetRun(sd) {
+  reseed(sd); obs = []; items = []; genX = 0; genZone = -1; lastPow = -9000; plan = null;
+  Object.assign(R, { x: 0, y: RH / 2, vy: 0, pol: 0, grounded: true, flying: false, coyote: 0, buf: 0, v: V0, run: 0, fromY: RH / 2, dead: false, inv: 0, landK: 0, trail: [], trailT: 0 });
+  score = 0; dist = 0; chain = 0; chainT = 0; bestChain = 0; flips = 0; gatesOK = 0; sparksGot = 0; closes = 0; zone = 0; lastMile = 0; sparkRun = 0; sparkT = 0;
+  recordHit = false; newBest = false; started = false; deathCause = ""; shield = false; magnetT = 0; prismT = 0;
+  parts = []; shards = []; rings = []; pops = []; endT = 0; shake = 0; flash = 0; polFlash = 0; T = 0; acc = 0; pal = palAt(0);
+  while (genX < 3200) genChunk();
+  V.snap = true; camX = 0;
+}
+function newGame() {
+  audioInit(); resetRun(DEBUG && window.__seed ? window.__seed : Date.now()); bot = DEBUG && !!window.__bot;
+  state = "play"; paused = false; showOnly(null); $("hud").hidden = false; $("pauseBtn").hidden = false;
+  $("hint").textContent = TOUCH ? "Tap to flip gravity" : "Click or press Space to flip gravity"; $("hint").hidden = false; hudKey = "";
+  if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.play(); }
+}
+function attract() { resetRun(4000 + Math.floor(Math.random() * 1e6)); bot = true; }   // the run behind the menu plays itself
+function surfaceAt(s, x) { for (const o of obs) { if (o.a > x) break; if (o.k === "gap" && o.s === s && x > o.a + GAP_IN && x < o.b - GAP_IN) return false; } return true; }
+function bump() {   // a flip or a matched gate adds a link to the chain and winds its timer back up
+  const m0 = multOf(chain); chain++; chainT = CHAIN_T; if (chain > bestChain) bestChain = chain;
+  const m1 = multOf(chain); if (m1 > m0 && state === "play") { pop(`×${m1}`, 0, 0, m1 >= 6 ? GOLD : m1 >= 4 ? [255, 160, 60] : CY, 1.2, true); sfx.mult(m1); }
+}
+function doFlip(forced) {
+  if ((state !== "play" && state !== "menu") || R.dead || paused) return false;
+  if (!forced && !R.grounded && R.coyote <= 0) { R.buf = BUFFER; return false; }   // mid-flip: remembered for a moment, done on landing
+  R.pol = 1 - R.pol; R.grounded = false; R.flying = true; R.coyote = 0; R.buf = 0; R.fromY = R.y; R.vy = R.pol === 1 ? KICK : -KICK;
+  flips++; bump(); polFlash = 1;
+  rings.push({ x: R.x, y: R.y, c: POL[R.pol], r0: 6, r1: 34, life: 0.32, max: 0.32 });
+  for (let k = 0; k < (CALM() ? 3 : 9); k++) { const a = Math.random() * TAU; parts.push({ x: R.x, y: R.y, vx: Math.cos(a) * 140 - R.v * 0.2, vy: Math.sin(a) * 140, c: hot(POL[R.pol], 0.3), r: 1.6, life: 0.3, max: 0.3 }); }
+  if (state === "play") { sfx.flip(R.pol === 1); buzz(6); if (!started) { started = true; $("hint").hidden = true; } }
+  return true;
+}
+function land() {
+  R.y = R.pol === 0 ? RH / 2 : CH - RH / 2; R.vy = 0; R.grounded = true; R.flying = false; R.landK = 1;
+  const ys = R.pol === 0 ? 0 : CH;
+  for (let k = 0; k < (CALM() ? 2 : 7); k++) parts.push({ x: R.x + (Math.random() - 0.7) * 16, y: ys, vx: -R.v * (0.1 + Math.random() * 0.3), vy: (R.pol === 0 ? 1 : -1) * (40 + Math.random() * 90), c: hot(POL[R.pol], 0.4), r: 1.4, life: 0.28, max: 0.28 });
+  if (state === "play") sfx.land();
+  if (R.buf > 0) { R.buf = 0; doFlip(false); }
+}
+function rescue() {   // the shield's job: bounce the runner back to the other side instead of losing them
+  if (!shield) return false;
+  shield = false; R.inv = INVULN; R.pol = 1 - R.pol; R.grounded = false; R.flying = true; R.fromY = R.y; R.vy = (R.pol === 1 ? 1 : -1) * KICK * 1.7; shieldFx(); return true;
+}
+function shieldFx() {
+  rings.push({ x: R.x, y: R.y, c: MINT, r0: 14, r1: 60, life: 0.45, max: 0.45 });
+  for (let k = 0; k < (CALM() ? 4 : 14); k++) { const a = Math.random() * TAU; parts.push({ x: R.x + Math.cos(a) * 20, y: R.y + Math.sin(a) * 24, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, c: hot(MINT, 0.3), r: 1.8, life: 0.45, max: 0.45 }); }
+  if (state === "play") { pop("Shield", 0, 0, MINT, 1, true); sfx.shield(); buzz(20); }
+}
+function die(cause) {
+  if (R.dead) return;
+  R.dead = true; deathCause = cause; endT = 0; shake = 0.8; flash = CALM() ? 0.08 : 0.4;
+  const c = POL[R.pol];
+  for (let k = 0; k < (CALM() ? 10 : 26); k++) { const a = Math.random() * TAU, sp = 90 + Math.random() * 320; shards.push({ x: R.x, y: R.y, vx: Math.cos(a) * sp + R.v * 0.25, vy: Math.sin(a) * sp, r: Math.random() * TAU, vr: (Math.random() - 0.5) * 18, len: 3 + Math.random() * 7, c: Math.random() < 0.3 ? [255, 255, 255] : hot(c, 0.3), life: 0.9 + Math.random() * 0.5, max: 1.4 }); }
+  rings.push({ x: R.x, y: R.y, c: hot(c, 0.4), r0: 10, r1: 90, life: 0.5, max: 0.5 });
+  if (state === "play") { state = "end"; $("hint").hidden = true; sfx.die(); buzz([30, 40, 90]); hudKey = ""; }
+}
+function gateHit(o) {
+  if (R.pol === o.pol || prismT > 0) {
+    o.ok = true; gatesOK++; bump();
+    const c = POL[o.pol];
+    for (let k = 0; k < (CALM() ? 6 : 18); k++) { const y = Math.random() * CH; parts.push({ x: o.a, y, vx: R.v * (0.2 + Math.random() * 0.5), vy: (Math.random() - 0.5) * 120, c: hot(c, 0.3), r: 1.6, life: 0.4 + Math.random() * 0.3, max: 0.7 }); }
+    if (state === "play") { const pts = 50 * multOf(chain) * (prismT > 0 ? 2 : 1); score += pts; pop(`+${pts}`, o.a + 30, CH / 2, c, 1); sfx.gate(); buzz(8); }
+  } else if (R.inv > 0) o.ok = false;
+  else if (shield) { o.ok = false; shield = false; R.inv = INVULN; shieldFx(); }
+  else { o.ok = false; die("gate"); }
+}
+function collect(it) {
+  it.got = true;
+  if (it.k === "spark") {
+    sparksGot++; sparkRun = sparkT > 0 ? sparkRun + 1 : 0; sparkT = 0.5;
+    for (let k = 0; k < (CALM() ? 2 : 5); k++) { const a = Math.random() * TAU; parts.push({ x: it.x, y: it.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, c: hot(GOLD, 0.4), r: 1.3, life: 0.3, max: 0.3 }); }
+    if (state === "play") { score += 10 * multOf(chain); sfx.spark(sparkRun); }
+    return;
+  }
+  if (it.k === "shield") shield = true; else if (it.k === "magnet") magnetT = 9; else prismT = 7;
+  rings.push({ x: it.x, y: it.y, c: PWC[it.k], r0: 10, r1: 70, life: 0.5, max: 0.5 });
+  if (state === "play") { banner(it.k === "shield" ? "Shield" : it.k === "magnet" ? "Magnet" : "Prism", css(hot(PWC[it.k], 0.2)), it.k === "shield" ? "Saves you once" : it.k === "magnet" ? "Pulls in the sparks" : "Every gate lets you through, for double"); sfx.power(); buzz(14); }
+}
+function closeCall(o) {
+  closes++; const pts = 25 * multOf(chain); score += pts;
+  pop("Close", o.b, o.s === 0 ? o.h + 26 : CH - o.h - 26, [255, 200, 160], 0.85); sfx.close();
+}
+function milestones() {
+  const z = zoneAt(R.x / UPM); let shown = false;
+  if (z > zone) { zone = z; banner(ZONES[z].name, ZONES[z].c, ZONES[z].sub); sfx.zone(); shown = true; }
+  const k = Math.floor(R.x / UPM / 500); if (k > lastMile) { lastMile = k; if (!shown) { banner(`${k * 500} m`, "#00e5ff", k === 1 ? "Keep going" : `${ZONES[zone].name}`); sfx.mile(); } }
+  if (!recordHit && save.best > 0 && score > save.best) { recordHit = true; banner("New record", "#3dffb0", `Past ${fmt(save.best)}`); sfx.record(); }
+}
+function step(h) {
+  T += h;
+  const v = (R.v = speedAt(R.x / UPM)), x0 = R.x;
+  R.x += v * h; R.run += v * h;
+  if (R.inv > 0) R.inv -= h; if (R.buf > 0) R.buf -= h; if (R.coyote > 0) R.coyote -= h;
+  if (magnetT > 0) magnetT = Math.max(0, magnetT - h); if (prismT > 0) prismT = Math.max(0, prismT - h); if (sparkT > 0) sparkT -= h;
+  if (chainT > 0) { chainT -= h; if (chainT <= 0) { if (multOf(chain) >= 2 && state === "play") { pop("Chain lost", 0, 0, [190, 190, 225], 0.8, true); sfx.lost(); } chain = 0; } }
+  // gravity pulls toward the side of the runner's colour; the floor and the ceiling hold them, except over a gap
+  const dir = R.pol === 0 ? -1 : 1, yl = R.pol === 0 ? RH / 2 : CH - RH / 2;
+  if (R.grounded && !surfaceAt(R.pol, R.x)) { R.grounded = false; R.vy = 0; R.coyote = COYOTE; }
+  if (!R.grounded) {
+    R.vy += dir * G * h; R.y += R.vy * h;
+    const past = (R.y - yl) * dir;   // how far beyond the floor (or ceiling) line, toward the outside
+    if (past >= 0) {
+      if (surfaceAt(R.pol, R.x)) { if (past <= STEP) land(); else if (!rescue()) die("edge"); }   // landed, or slammed into the far side of a gap
+      else if (past > 34 && !rescue()) die("fall");
+    }
+    if (R.dead) return;
+  }
+  R.trailT -= h; if (R.trailT <= 0) { R.trailT = 1 / 90; R.trail.push({ x: R.x, y: R.y, pol: R.pol }); if (R.trail.length > 16) R.trail.shift(); }
+  if (state === "play") { const dm = (R.x - x0) / UPM; dist += dm; score += dm * multOf(chain); }
+  // the hazards
+  const xa = R.x - RW / 2, xb = R.x + RW / 2, lo = R.y - RH / 2, hi = R.y + RH / 2;
+  for (const o of obs) {
+    if (o.a > xb + 4) break;
+    if (o.k === "gate") { if (!o.done && x0 < o.a && R.x >= o.a) { o.done = true; gateHit(o); if (R.dead) return; } continue; }
+    if (o.b < xa - 4) continue;
+    if (o.k === "spike" || o.k === "pylon") {
+      if (xb > o.a + LENX && xa < o.b - LENX) {
+        const clr = o.s === 0 ? lo - (o.h - LENI) : CH - (o.h - LENI) - hi;
+        if (clr < 0) { if (R.inv <= 0) { if (shield) { shield = false; R.inv = INVULN; shieldFx(); } else { die(o.k); return; } } }
+        else if (o.minC == null || clr < o.minC) o.minC = clr;
+      } else if (xa >= o.b - LENX && o.minC != null && !o.closed) { o.closed = true; if (o.minC < 12 && state === "play") closeCall(o); }
+    } else if (o.k === "pad" && !o.used && R.grounded && R.pol === o.s && xb > o.a && xa < o.b) { o.used = true; doFlip(true); if (state === "play") { sfx.pad(); pop("Flip pad", o.b + 20, o.s ? CH - 50 : 50, LIME, 0.85); } }
+  }
+  // sparks and power-ups; the magnet pulls the sparks in
+  for (const it of items) {
+    if (it.x > R.x + 300) break; if (it.got) continue;
+    if (magnetT > 0 && it.k === "spark" && it.x < R.x + 260 && it.x > R.x - 20) it.fly = true;
+    if (it.fly) { const k = 1 - Math.exp(-h * 16); it.x += (R.x + 4 - it.x) * k; it.y += (R.y - it.y) * k; }
+    const sp = it.k === "spark";
+    if (Math.abs(it.x - R.x) < (sp ? 14 : 18) && Math.abs(it.y - R.y) < (sp ? 20 : 24)) collect(it);
+  }
+  if (state === "play") milestones();
+  while (genX < R.x + 2800) genChunk();
+  while (obs.length && obs[0].b < R.x - 1400) obs.shift();
+  while (items.length && items[0].x < R.x - 1400) items.shift();
+}
+
+// ---------- the solver plays the run behind the menu (and the tests) ----------
+function botTick() {
+  if (R.dead || (!R.grounded && R.coyote <= 0)) return;
+  if (!plan || R.x - plan.x0 > 30 || T - plan.T > 0.08) { const v = R.v * 1.01, P = profile(v), Z = raster(obs, R.x, R.x + 1000, 0.03, v); plan = { x0: R.x, Z, P, Gd: goodMap(Z, P), T }; }
+  const Z = plan.Z, Gd = plan.Gd, s = R.pol, i = Math.round((R.x - plan.x0) / CELL);
+  if (i < 0 || i >= Z.n - 1) return;
+  const runOK = !Z.pad[s][i] && stand(Z, s, i + 1) && Gd[s][i + 1];
+  let j = -2; const flipOK = () => { if (j === -2) j = flight(Z, plan.P, s, i); return j >= 0 && (j >= Z.n - 1 || Gd[1 - s][j]); };
+  if (!runOK) { if (flipOK() && doFlip(false)) plan = null; }
+  else if (((chain > 0 && chainT < CHAIN_T * 0.4) || Math.random() < 0.004) && flipOK() && doFlip(false)) plan = null;
+}
+
+// ---------- the loop's pieces ----------
+function update(dt) {
+  t += dt;
+  if (!paused) {
+    if (state !== "over") { acc += dt; let k = 0; while (acc >= DT && k++ < 40) { acc -= DT; if (!R.dead) { if (bot) botTick(); step(DT); } } if (acc > DT) acc = 0; }
+    fxTick(dt);
+    if (state === "end") { endT += dt; if (endT > 1.7) finish(); }
+    if (state === "menu" && R.dead) { endT += dt; if (endT > 1.3) attract(); }
+    if (state === "play" || state === "end") bannerTick(dt);
+  }
+  pal = palAt(R.x / UPM);
+  const b = window.ArcadeSound ? window.ArcadeSound.beat : -1; pulse = Math.exp(-(b >= 0 ? b : (t * 128 / 60) % 1) * 5);
+  view(dt);
+  if (state === "play") updateHud();
+}
+function fxTick(dt) {
+  const gy = R.pol === 0 ? -1 : 1;
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 2; p.vy *= 1 - dt * 2; p.life -= dt; }
+  for (const p of shards) { p.vy += gy * 500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.life -= dt; }
+  for (const a of [rings, pops]) for (const p of a) p.life -= dt;
+  parts = parts.filter((p) => p.life > 0); shards = shards.filter((p) => p.life > 0); rings = rings.filter((p) => p.life > 0); pops = pops.filter((p) => p.life > 0);
+  if (parts.length > 260) parts.splice(0, parts.length - 260);
+  shake = Math.max(0, shake - dt * 2.2); flash = Math.max(0, flash - dt * 2); polFlash = Math.max(0, polFlash - dt * 3.2); R.landK = Math.max(0, R.landK - dt * 6);
+}
+function pop(txt, x, y, c, size = 1, follow = false) { if (pops.length > 6) pops.shift(); pops.push({ txt, x, y, c, size, follow, life: 0.9, max: 0.9 }); }
+const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* no vibration */ } };
+function runnerPose() {   // how the runner is turned: sy runs from 1 (feet on the floor) to -1 (feet on the ceiling) through a flip
+  if (R.grounded || !R.flying) return { sy: R.pol === 0 ? 1 : -1, air: R.grounded ? 0 : 0.35, k: 1 };
+  const y1 = R.pol === 1 ? CH - RH / 2 : RH / 2, k = clamp((R.y - R.fromY) / ((y1 - R.fromY) || 1), 0, 1), c = Math.cos(Math.PI * k) * (R.pol === 1 ? 1 : -1);
+  return { sy: c >= 0 ? Math.max(0.3, c) : Math.min(-0.3, c), air: Math.sin(Math.PI * k), k };
+}
+
+// ---------- banners, the HUD, the screens ----------
+const bannerQ = []; let bannerT = 0;
+function banner(txt, color = "#00e5ff", subtxt = "") { bannerQ.push({ txt, color, subtxt }); if (bannerQ.length > 3) bannerQ.splice(1, 1); }
+function bannerTick(dt) { bannerT -= dt; if (bannerT <= 0 && bannerQ.length) { const b = bannerQ.shift(); showBanner(b.txt, b.color, b.subtxt); bannerT = bannerQ.length ? 1.2 : 1.6; } }
+function showBanner(txt, color, subtxt) { const el = $("banner"); el.querySelector("b").textContent = txt; el.querySelector("span").textContent = subtxt || ""; el.style.setProperty("--bc", color); el.hidden = false; el.className = ""; void el.offsetWidth; el.className = "go"; clearTimeout(showBanner.h); showBanner.h = setTimeout(() => { el.hidden = true; }, 1850); }
+let hudKey = "";
+function updateHud() {
+  const m = multOf(chain);
+  $("mBar").style.transform = `scaleX(${(chain > 0 ? clamp(chainT / CHAIN_T, 0, 1) : 0).toFixed(3)})`;
+  const key = [Math.floor(score), Math.floor(dist), m, chain, shield, Math.ceil(magnetT), Math.ceil(prismT)].join();
+  if (key === hudKey) return; hudKey = key;
+  $("sVal").textContent = fmt(score); $("sDist").textContent = `${fmt(dist)} m`;
+  $("mVal").textContent = `×${m}`; $("mChain").textContent = chain ? `Chain ${chain}` : "Flip chain"; $("multBox").classList.toggle("hot", m >= 4);
+  $("pwShield").hidden = !shield; $("pwMagnet").hidden = magnetT <= 0; $("pwPrism").hidden = prismT <= 0;
+  if (magnetT > 0) $("pwMagnet").textContent = `Magnet ${Math.ceil(magnetT)}`; if (prismT > 0) $("pwPrism").textContent = `Prism ${Math.ceil(prismT)}`;
+}
+function showOnly(id) { for (const o of ["menu", "pauseMenu", "result"]) $(o).hidden = o !== id; if (id) { $("banner").hidden = true; bannerQ.length = 0; } }
+function toMenu() { state = "menu"; paused = false; showOnly("menu"); $("hud").hidden = true; $("pauseBtn").hidden = true; $("hint").hidden = true; attract(); refreshMenu(); if (window.ArcadeSound) window.ArcadeSound.pause(false); }
+function setPaused(on) {
+  if (state !== "play" && state !== "end") return; paused = on; $("pauseMenu").hidden = !on;
+  if (window.ArcadeSound) window.ArcadeSound.pause(on);
+  if (on) { $("pauseStats").innerHTML = `<li><span>Score</span><b>${fmt(score)}</b></li>` + statRows(false); setTimeout(() => $("resume").focus({ preventScroll: true }), 30); }
+}
+function statRows(done) {
+  return [["Distance", `${fmt(dist)} m`, false], ["Flips", fmt(flips), false], ["Longest chain", bestChain, bestChain >= 25], ["Gates matched", gatesOK, gatesOK >= 10], ["Sparks", sparksGot, false], ["Close calls", closes, closes >= 5],
+    done ? ["Zone", ZONES[zone].name, false] : ["Multiplier", `×${multOf(chain)}`, false]]
+    .map(([k, v, g]) => `<li${g ? ' class="gold"' : ""}><span>${k}</span><b>${v}</b></li>`).join("");
+}
+const CAUSE = { spike: "Spiked", pylon: "Hit a pylon", gate: "Wrong colour", fall: "Fell through", edge: "Hit the edge" };
+function finish() {
+  if (state !== "end") return;
+  state = "over"; const prev = save.best, sc = Math.floor(score); newBest = sc > save.best;
+  if (newBest) save.best = sc;
+  save.bestM = Math.max(save.bestM, Math.floor(dist)); save.chain = Math.max(save.chain, bestChain); save.zone = Math.max(save.zone, zone); save.runs++; save.sparks += sparksGot; persist();
+  $("resTitle").textContent = newBest && sc > 0 ? "New best run" : CAUSE[deathCause] || "Run over";
+  $("resScore").textContent = fmt(sc);
+  $("resSub").textContent = `${fmt(dist)} m · ${ZONES[zone].name}`;
+  $("resBest").textContent = newBest ? (prev > 0 ? `Up from ${fmt(prev)}!` : "Your first run!") : `Best: ${fmt(save.best)}`;
+  $("resStats").innerHTML = statRows(true);
+  showOnly("result"); $("hud").hidden = true; $("pauseBtn").hidden = true; sfx.over(newBest);
+  setTimeout(() => $("again").focus({ preventScroll: true }), 40);
+}
+function refreshMenu() {
+  $("bestLine").hidden = !save.best; if (save.best) $("bestLine").textContent = `Best: ${fmt(save.best)} · ${fmt(save.bestM)} m`;
+  $("how").innerHTML = (TOUCH ? `<b>Tap</b> anywhere to flip gravity` : `<b>Click</b> or press <b>Space</b> to flip gravity`)
+    + `: you fall to the ceiling and run on upside down, and the next flip drops you back to the floor. Flip again as soon as you land.`
+    + ` Your colour is your gravity, <b class="m">magenta</b> to the floor and <b class="c">cyan</b> to the ceiling, and a <b>gate</b> only lets its own colour through.`
+    + ` Dodge the spikes, gaps and pylons; <b>lime pads</b> flip you. Flips one after another build a <b>chain</b>: every five links add one to your multiplier, up to ×8.`;
+  $("marks").innerHTML = ZONES.map((z, i) => `<li class="${i <= save.zone ? "on" : ""}" style="--c:${z.c}">${z.name}</li>`).join("");
+}
+
+// ---------- the view: the corridor runs along the long side of the screen ----------
+const cvs = $("c"), ctx = cvs.getContext("2d");
+let W = 0, H = 0, DPR = 1, camX = 0;
+const V = { port: false, s: 1, sFit: 1, ox: 0, oy: 0, back: 0, fwd: 0, mid: 0, across: 0, xa: 0, xb: 0, hudTop: 0, snap: true };
+function insets() { const cs = getComputedStyle($("safe")); return { top: parseFloat(cs.height) || 0, bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0, right: parseFloat(cs.paddingRight) || 0 }; }
+function layout() {
+  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2); cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
+  const ins = insets(); V.port = H > W * 1.05; V.hudTop = ins.top + 62;
+  if (!V.port) {   // sideways: the runner a fifth of the way in from the left, the corridor filling the height under the HUD
+    const bot = Math.max(10, ins.bottom + 6); V.across = H - V.hudTop - bot; V.mid = V.hudTop + V.across / 2;
+    V.back = ins.left + Math.min(W * 0.22, 280); V.fwd = W - V.back - ins.right;
+  } else {         // upright: the corridor runs up the screen, the runner a fifth of the way up
+    const side = Math.max(10, Math.max(ins.left, ins.right) + 6); V.across = W - 2 * side; V.mid = W / 2;
+    V.back = ins.bottom + Math.min(H * 0.2, 190); V.fwd = H - V.back - V.hudTop;
+  }
+  V.sFit = clamp(V.across / (CH + 2 * 26), 0.4, 2.3); V.snap = true;
+  document.documentElement.style.setProperty("--by", `${Math.round(V.port ? V.hudTop + (H - V.back - V.hudTop) * 0.3 : V.mid - V.across * 0.27)}px`);
+}
+function view(dt) {
+  const v = R.v || V0, sT = clamp(Math.min(V.sFit, V.fwd / (v * LOOK_T)), 0.4, V.sFit);   // zoom out as the run speeds up, to keep a second of corridor in view
+  if (V.snap) { V.s = sT; V.snap = false; } else V.s += (sT - V.s) * (1 - Math.exp(-dt * 1.4));
+  camX = R.x;
+  const sh = shake * shake * 9 * (CALM() ? 0.15 : 1), jx = sh ? (Math.random() - 0.5) * 2 * sh : 0, jy = sh ? (Math.random() - 0.5) * 2 * sh : 0;
+  if (!V.port) { V.ox = V.back + jx; V.oy = V.mid + CH / 2 * V.s + jy; V.xa = camX - V.back / V.s - 12; V.xb = camX + (W - V.back) / V.s + 12; }
+  else { V.ox = V.mid + CH / 2 * V.s + jx; V.oy = H - V.back + jy; V.xa = camX - V.back / V.s - 12; V.xb = camX + (H - V.back) / V.s + 12; }
+}
+function wt(g) { const s = V.s * DPR; if (!V.port) g.setTransform(s, 0, 0, -s, (V.ox - camX * V.s) * DPR, V.oy * DPR); else g.setTransform(0, -s, -s, 0, V.ox * DPR, (V.oy + camX * V.s) * DPR); }
+const D3 = () => (window.PR3D && window.PR3D.ok ? window.PR3D : null);
+function proj(x, y) { const D = D3(); if (D) { const q = D.toScreen(x, y); return [q.x, q.y]; } return V.port ? [V.ox - y * V.s, V.oy - (x - camX) * V.s] : [V.ox + (x - camX) * V.s, V.oy - y * V.s]; }
+
+// ---------- drawing (the Original) ----------
+const sprC = {};
+function glowSpr(c) {   // a soft round glow in colour c (colours rounded so the cache stays small)
+  const q = [c[0] & 240, c[1] & 240, c[2] & 240], key = q.join(); if (sprC[key]) return sprC[key];
+  const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, css(hot(q, 0.6), 1)); gr.addColorStop(0.22, css(q, 0.6)); gr.addColorStop(1, css(q, 0)); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (sprC[key] = cv);
+}
+const STARS = []; { let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 150; i++) STARS.push({ u: r(), v: r(), z: 0.5 + r() * 1.6, f: 0.6 + r() * 2.4, ph: r() * TAU, b: 0.4 + r() * 0.6 }); }
+function drawBack(g) {   // outside the corridor: deep night and slow stars
+  g.fillStyle = css(pal.out); g.fillRect(0, 0, W, H);
+  const d = camX * 0.035 * V.s;
+  for (const st of STARS) {
+    let X = st.u * W, Y = st.v * H; if (!V.port) X = ((X - d * st.z) % W + W) % W; else Y = ((Y + d * st.z) % H + H) % H;
+    const a = st.b * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * st.f + st.ph))); g.fillStyle = `rgba(215,222,255,${a.toFixed(3)})`; g.fillRect(X, Y, st.z, st.z);
+  }
+}
+function drawWall(g) {   // inside: the back wall, with far city lights, light pillars and lane marks moving at different speeds
+  const xa = V.xa, xb = V.xb, P = pal, PX = 1 / V.s;
+  const gr = g.createLinearGradient(0, 0, 0, CH); gr.addColorStop(0, css(P.bg0)); gr.addColorStop(0.5, css(P.bg1)); gr.addColorStop(1, css(P.bg0));
+  g.fillStyle = gr; g.fillRect(xa, 0, xb - xa, CH);
+  g.globalCompositeOperation = "lighter";
+  const f1 = 0.8, TL = 300;
+  for (let ti = Math.floor((xa - camX * f1) / TL) - 1, te = Math.floor((xb - camX * f1) / TL); ti <= te; ti++) for (let k = 0; k < 6; k++) {
+    const hx = hash(ti * 13.1 + k * 1.7), hy = hash(ti * 7.3 + k * 3.1), hr = hash(ti * 3.7 + k * 5.3), x = ti * TL + hx * TL + camX * f1, y = 18 + hy * (CH - 36), r = 4 + hr * 9;
+    g.globalAlpha = 0.14 + 0.2 * hr; g.drawImage(glowSpr(hr < 0.55 ? P.acc : [255, 196, 140]), x - r * 2, y - r * 2, r * 4, r * 4);
+  }
+  g.globalAlpha = 1;
+  const pg = g.createLinearGradient(0, 0, 0, CH); pg.addColorStop(0, css(P.acc, 0)); pg.addColorStop(0.5, css(P.acc, 0.16 + 0.16 * pulse)); pg.addColorStop(1, css(P.acc, 0));
+  g.fillStyle = pg; const f2 = 0.5, SPc = 170;
+  for (let n = Math.floor((xa - camX * f2) / SPc) - 1, ne = Math.floor((xb - camX * f2) / SPc) + 1; n <= ne; n++) { const x = n * SPc + camX * f2; g.fillRect(x - 1.6 * PX, 0, 3.2 * PX, CH); g.fillRect(x - 9 * PX, 0, 18 * PX, CH); }
+  g.fillStyle = css(P.acc, 0.12);
+  for (let x = Math.floor(xa / 60) * 60; x < xb; x += 60) g.fillRect(x, CH / 2 - 0.8 * PX, 22, 1.6 * PX);
+  if (R.v > 430) {   // speed streaks, faster than the walls
+    const a = clamp((R.v - 430) / 240, 0, 1) * 0.14, span = (xb - xa) + 400;
+    g.fillStyle = `rgba(230,235,255,${a.toFixed(3)})`;
+    for (let k = 0; k < 9; k++) { const x = xa - 200 + ((hash(k * 3.3) * span - camX * 0.7) % span + span) % span, y = 22 + hash(k * 9.1) * (CH - 44); g.fillRect(x, y - 0.6 * PX, 70 + hash(k * 5.7) * 80, 1.2 * PX); }
+  }
+  const sideY = R.pol === 0 ? 0 : CH, sg = g.createLinearGradient(0, sideY, 0, R.pol === 0 ? 56 : CH - 56);   // the gravity side glows in its colour
+  sg.addColorStop(0, css(POL[R.pol], 0.16 + 0.1 * polFlash)); sg.addColorStop(1, css(POL[R.pol], 0)); g.fillStyle = sg; g.fillRect(xa, R.pol === 0 ? 0 : CH - 56, xb - xa, 56);
+  g.globalCompositeOperation = "source-over";
+}
+function surfSegs(s) {   // the stretches of floor (or ceiling) in view, and whether each end meets a gap
+  const out = []; let x = V.xa, gl = false;
+  for (const o of obs) { if (o.a >= V.xb) break; if (o.k !== "gap" || o.s !== s || o.b <= V.xa) continue; if (o.a > x) out.push([x, o.a, gl, true]); x = Math.max(x, o.b); gl = true; }
+  if (x < V.xb) out.push([x, V.xb, gl, false]);
+  return out;
+}
+function drawSlabs(g) {
+  const P = pal, PX = 1 / V.s;
+  for (const s of [0, 1]) {
+    const segs = surfSegs(s), ys = s ? CH : 0, yo = s ? CH + SLAB : -SLAB, sg = s ? 1 : -1, ymin = Math.min(ys, yo);
+    const gr = g.createLinearGradient(0, ys, 0, yo); gr.addColorStop(0, css(mix(P.bg1, [8, 4, 26], 0.35))); gr.addColorStop(0.12, css(mix(P.bg0, P.out, 0.4))); gr.addColorStop(1, css(P.out));
+    g.fillStyle = gr; for (const q of segs) g.fillRect(q[0], ymin, q[1] - q[0], SLAB);
+    g.fillStyle = css(P.acc, 0.18);
+    for (const q of segs) for (let x = Math.ceil(q[0] / 64) * 64; x < q[1]; x += 64) g.fillRect(x - 0.6 * PX, s ? CH + 8 : -SLAB, 1.2 * PX, SLAB - 8);
+    g.globalCompositeOperation = "lighter";
+    g.fillStyle = css(P.acc, 0.3 + 0.45 * pulse);
+    for (const q of segs) for (let x = Math.ceil((q[0] - 32) / 64) * 64 + 32; x < q[1] - 4; x += 64) if (x > q[0] + 4) g.fillRect(x - 3, ys + sg * 18 - 1.5 * PX, 6, 3 * PX);
+    const c = POL[s], on = R.pol === s ? 1 : 0.55;   // the running surface: a neon edge in that side's colour
+    g.beginPath(); for (const q of segs) { g.moveTo(q[0], ys); g.lineTo(q[1], ys); }
+    g.strokeStyle = css(c, 0.22 * on); g.lineWidth = 10 * PX; g.stroke(); g.strokeStyle = css(c, 0.5 * on); g.lineWidth = 4 * PX; g.stroke();
+    g.strokeStyle = css(hot(c, 0.5), 0.95); g.lineWidth = 1.8 * PX; g.stroke();
+    for (const q of segs) for (const [ex, e, d] of [[q[0], q[2], 1], [q[1], q[3], -1]]) if (e) {   // a gap's edges: amber warning stripes and its lit face
+      g.fillStyle = css(AMB, 0.85); for (let k = 0; k < 3; k++) g.fillRect(ex + d * (4 + k * 9), ys + sg * 2 * PX, d * 5, sg * 3.5);
+      g.strokeStyle = css(AMB, 0.3); g.lineWidth = 7 * PX; g.beginPath(); g.moveTo(ex, ys); g.lineTo(ex, yo); g.stroke();
+      g.strokeStyle = css(hot(AMB, 0.4)); g.lineWidth = 1.6 * PX; g.stroke();
+    }
+    g.globalCompositeOperation = "source-over";
+  }
+  g.globalCompositeOperation = "lighter";
+  for (const o of obs) {   // the drop glows up out of each gap
+    if (o.a >= V.xb) break; if (o.k !== "gap" || o.b <= V.xa) continue;
+    const ys = o.s ? CH : 0, yo = o.s ? CH + SLAB : -SLAB, gg = g.createLinearGradient(0, ys, 0, yo); gg.addColorStop(0, css(HAZ, 0.2)); gg.addColorStop(1, css(HAZ, 0));
+    g.fillStyle = gg; g.fillRect(o.a, Math.min(ys, yo), o.b - o.a, SLAB);
+  }
+  g.globalCompositeOperation = "source-over";
+}
+function drawHaz(g) {   // spikes, pylons and pads
+  const PX = 1 / V.s;
+  for (const s of [0, 1]) {
+    const ys = s ? CH : 0, sg = s ? -1 : 1; let any = false; g.beginPath();
+    for (const o of obs) { if (o.a > V.xb) break; if (o.k !== "spike" || o.s !== s || o.b < V.xa) continue; any = true; const n = Math.round((o.b - o.a) / SPK); for (let k = 0; k < n; k++) { const x0 = o.a + k * SPK; g.moveTo(x0, ys); g.lineTo(x0 + SPK / 2, ys + sg * o.h); g.lineTo(x0 + SPK, ys); g.closePath(); } }
+    if (!any) continue;
+    const gr = g.createLinearGradient(0, ys, 0, ys + sg * SPK_H); gr.addColorStop(0, "rgba(64,6,16,0.96)"); gr.addColorStop(1, css(HAZ, 0.96));
+    g.fillStyle = gr; g.fill(); g.lineJoin = "round";
+    g.globalCompositeOperation = "lighter"; g.strokeStyle = css(HAZ, 0.3); g.lineWidth = 7 * PX; g.stroke(); g.strokeStyle = css(hot(HAZ, 0.45), 0.95); g.lineWidth = 1.6 * PX; g.stroke();
+    g.fillStyle = "rgba(255,240,220,.95)";
+    for (const o of obs) { if (o.a > V.xb) break; if (o.k !== "spike" || o.s !== s || o.b < V.xa) continue; const n = Math.round((o.b - o.a) / SPK); for (let k = 0; k < n; k++) g.fillRect(o.a + k * SPK + SPK / 2 - 1.6 * PX, ys + sg * o.h - 1.6 * PX, 3.2 * PX, 3.2 * PX); }
+    g.globalCompositeOperation = "source-over";
+  }
+  for (const o of obs) {
+    if (o.a > V.xb) break; if (o.b < V.xa) continue;
+    if (o.k === "pylon") {
+      const y0 = o.s ? CH - o.h : 0, w = o.b - o.a, tip = o.s ? CH - o.h : o.h;
+      g.fillStyle = "rgba(36,6,16,.97)"; g.fillRect(o.a, y0, w, o.h);
+      g.save(); g.beginPath(); g.rect(o.a, y0, w, o.h); g.clip(); g.strokeStyle = css(AMB, 0.28); g.lineWidth = 4; g.beginPath(); for (let k = -o.h; k < w + o.h; k += 13) { g.moveTo(o.a + k, y0); g.lineTo(o.a + k + o.h, y0 + o.h); } g.stroke(); g.restore();
+      g.globalCompositeOperation = "lighter"; g.strokeStyle = css(HAZ, 0.3); g.lineWidth = 8 * PX; g.strokeRect(o.a, y0, w, o.h); g.strokeStyle = css(hot(HAZ, 0.4)); g.lineWidth = 1.8 * PX; g.strokeRect(o.a, y0, w, o.h);
+      g.fillStyle = css(hot(HAZ, 0.55), 0.65 + 0.35 * Math.sin(t * 9 + o.a)); g.fillRect(o.a + 2, tip - 2.5, w - 4, 5);
+      g.globalAlpha = 0.7; g.drawImage(glowSpr(HAZ), o.a + w / 2 - 34, tip - 34, 68, 68); g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
+    } else if (o.k === "pad") {
+      const ys = o.s ? CH : 0, sg = o.s ? -1 : 1, xm = (o.a + o.b) / 2, dim = o.used ? 0.35 : 1;
+      g.globalCompositeOperation = "lighter";
+      g.fillStyle = css(LIME, 0.1 * dim); g.fillRect(o.a - 4, Math.min(ys, ys + sg * 54), PAD_W + 8, 54);
+      for (let k = 0; k < 3; k++) { const ph = (t * 1.7 + k / 3) % 1, y = ys + sg * (9 + ph * 38); g.strokeStyle = css(LIME, (1 - ph) * 0.95 * dim); g.lineWidth = 2.8 * PX; g.beginPath(); g.moveTo(xm - 11, y); g.lineTo(xm, y + sg * 8); g.lineTo(xm + 11, y); g.stroke(); }
+      g.globalCompositeOperation = "source-over";
+      g.fillStyle = css(hot(LIME, 0.25), dim); g.fillRect(o.a, o.s ? CH - 5 : 0, PAD_W, 5);
+    }
+  }
+}
+function drawGates(g) {   // a curtain of light in the gate's colour; the chevrons point to the side that colour falls to
+  const PX = 1 / V.s;
+  g.globalCompositeOperation = "lighter";
+  for (const o of obs) {
+    if (o.a > V.xb) break; if (o.k !== "gate" || o.a < V.xa || (o.done && o.ok)) continue;
+    const c = POL[o.pol], x = o.a, fl = 0.75 + 0.25 * Math.sin(t * 23 + x), dir = o.pol === 0 ? -1 : 1;
+    g.fillStyle = css(c, 0.07); g.fillRect(x - 18, 0, 36, CH);
+    g.fillStyle = css(c, 0.24 * fl); g.fillRect(x - 4.5, 0, 9, CH);
+    g.strokeStyle = css(hot(c, 0.6), 0.95); g.lineWidth = 2 * PX; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, CH); g.stroke();
+    const sy = ((t * 300 + x * 0.7) % (CH + 60)) - 30, scan = dir < 0 ? CH - sy : sy; g.fillStyle = css(hot(c, 0.3), 0.3); g.fillRect(x - 6, scan - 15, 12, 30);
+    g.strokeStyle = css(hot(c, 0.4), 0.95); g.lineWidth = 2.6 * PX;
+    for (let k = 0; k < 3; k++) { const ph = (t * 1.4 + k / 3) % 1, y = CH / 2 - dir * 40 + dir * ph * 80, a = Math.sin(ph * Math.PI); g.globalAlpha = a; g.beginPath(); g.moveTo(x - 9, y - dir * 7); g.lineTo(x, y); g.lineTo(x + 9, y - dir * 7); g.stroke(); }
+    g.globalAlpha = 1;
+    g.fillStyle = css(hot(c, 0.3)); g.fillRect(x - 8, -7, 16, 7); g.fillRect(x - 8, CH, 16, 7);
+  }
+  g.globalCompositeOperation = "source-over";
+}
+function drawItems(g) {   // the sparks (the power-ups are drawn upright, over the top)
+  g.globalCompositeOperation = "lighter";
+  const sp = glowSpr(GOLD), body = css(hot(GOLD, 0.45));
+  for (const it of items) {
+    if (it.x > V.xb) break; if (it.got || it.x < V.xa || it.k !== "spark") continue;
+    const w = 5 * Math.abs(Math.cos(t * 5 + it.x * 0.05)) + 1.2;
+    g.globalAlpha = 0.55; g.drawImage(sp, it.x - 14, it.y - 14, 28, 28); g.globalAlpha = 1;
+    g.fillStyle = body; g.beginPath(); g.moveTo(it.x, it.y + 7); g.lineTo(it.x + w, it.y); g.lineTo(it.x, it.y - 7); g.lineTo(it.x - w, it.y); g.closePath(); g.fill();
+  }
+  g.globalCompositeOperation = "source-over";
+}
+function drawFigure(g, ph, air, c, dim) {   // the runner, facing forward with their feet at y -15: stride, arms, a visor
+  const sw = Math.sin(ph), cw = Math.cos(ph), tk = air;
+  const hip = [0, -1], neck = [2.6 - tk * 1.5, 8.6 - tk * 1.6], head = [3.6 - tk * 2.2, 12.6 - tk * 2.4], sh = [2.2 - tk * 1.3, 7.3 - tk * 1.4];
+  const leg = (a, b) => { const th = 0.85 * a * (1 - tk) + 1.15 * tk, kb = (0.3 + Math.max(0, -b)) * (1 - tk) + 1.9 * tk, kn = [hip[0] + Math.sin(th) * 8, hip[1] - Math.cos(th) * 8]; return [hip, kn, [kn[0] + Math.sin(th - kb) * 8, kn[1] - Math.cos(th - kb) * 8]]; };
+  const arm = (a) => { const th = -0.9 * a * (1 - tk) + 1.5 * tk, el = [sh[0] + Math.sin(th) * 6, sh[1] - Math.cos(th) * 6]; return [sh, el, [el[0] + Math.sin(th + 1.4) * 5.5, el[1] - Math.cos(th + 1.4) * 5.5]]; };
+  const L1 = leg(sw, cw), L2 = leg(-sw, -cw), A1 = arm(sw), A2 = arm(-sw), B = [hip, neck];
+  const path = (list) => { g.beginPath(); for (const p of list) { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); } };
+  g.lineCap = "round"; g.lineJoin = "round";
+  g.globalCompositeOperation = "lighter"; path([L2, A2, B, L1, A1]); g.strokeStyle = css(c, dim ? 0.12 : 0.42); g.lineWidth = 7; g.stroke(); g.globalCompositeOperation = "source-over";
+  path([L2, A2]); g.strokeStyle = css(mix(c, [40, 12, 70], 0.4), dim ? 0.35 : 1); g.lineWidth = 2.8; g.stroke();
+  path([B, L1, A1]); g.strokeStyle = css(hot(c, 0.55), dim ? 0.35 : 1); g.lineWidth = 3.1; g.stroke();
+  g.fillStyle = css(hot(c, 0.6), dim ? 0.35 : 1); g.beginPath(); g.arc(head[0], head[1], 3.9, 0, TAU); g.fill();
+  g.strokeStyle = "rgba(14,6,40,.92)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(head[0] + 0.6, head[1] + 0.7); g.lineTo(head[0] + 3.7, head[1] + 0.4); g.stroke();
+}
+function runnerColor() { return prismT > 0 ? mix(POL[R.pol], WHT, 0.45 + 0.35 * Math.sin(t * 14)) : POL[R.pol]; }
+function drawRunner(g) {
+  if (R.dead) return;
+  const PX = 1 / V.s, c = runnerColor(), tr = R.trail;
+  g.globalCompositeOperation = "lighter"; g.lineCap = "round";
+  for (let k = 1; k < tr.length; k++) { const a = tr[k - 1], b = tr[k], f = k / tr.length; g.strokeStyle = css(POL[b.pol], 0.34 * f); g.lineWidth = 2 + 15 * f; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  g.globalAlpha = 0.5; g.drawImage(glowSpr(c), R.x - 30, R.y - 30, 60, 60); g.globalAlpha = 1;
+  g.globalCompositeOperation = "source-over";
+  const pose = runnerPose(), dim = R.inv > 0 && Math.floor(t * 18) % 2 === 0;
+  g.save(); g.translate(R.x, R.y); g.scale(1 + 0.1 * R.landK, pose.sy * (1 - 0.16 * R.landK)); if (pose.air) g.rotate(-0.22 * pose.air);
+  drawFigure(g, R.run / 120 * TAU, pose.air, c, dim); g.restore();
+  if (shield) { g.globalCompositeOperation = "lighter"; g.strokeStyle = css(MINT, 0.5 + 0.2 * Math.sin(t * 6)); g.lineWidth = 2.2 * PX; g.beginPath(); g.ellipse(R.x, R.y, 19, 24, 0, 0, TAU); g.stroke(); g.fillStyle = css(MINT, 0.07); g.fill(); g.globalCompositeOperation = "source-over"; }
+}
+function drawFx(g) {
+  const PX = 1 / V.s; g.globalCompositeOperation = "lighter";
+  for (const r of rings) { const k = 1 - r.life / r.max; g.strokeStyle = css(r.c, (1 - k) * 0.8); g.lineWidth = 2.6 * PX; g.beginPath(); g.arc(r.x, r.y, lerp(r.r0, r.r1, ease(k)), 0, TAU); g.stroke(); }
+  for (const p of parts) { const a = clamp(p.life / p.max, 0, 1); g.fillStyle = css(p.c, a); g.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
+  g.lineCap = "round";
+  for (const p of shards) { const a = clamp(p.life / p.max * 1.4, 0, 1), dx = Math.cos(p.r) * p.len, dy = Math.sin(p.r) * p.len; g.strokeStyle = css(p.c, a); g.lineWidth = 2.4 * PX; g.beginPath(); g.moveTo(p.x - dx, p.y - dy); g.lineTo(p.x + dx, p.y + dy); g.stroke(); }
+  g.globalCompositeOperation = "source-over";
+}
+function drawPowers(g) {   // power-ups in screen space, so their icons stay upright whichever way the corridor runs
+  for (const it of items) {
+    if (it.x > V.xb + 40) break; if (it.got || it.k === "spark" || it.x < V.xa - 40) continue;
+    const [X, Y] = proj(it.x, it.y + Math.sin(t * 4 + it.x) * 2.5), c = PWC[it.k], r = clamp(12 * V.s, 10, 20);
+    g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.85; g.drawImage(glowSpr(c), X - r * 2.4, Y - r * 2.4, r * 4.8, r * 4.8); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    g.fillStyle = "rgba(8,4,28,.92)"; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.fill(); g.strokeStyle = css(hot(c, 0.3)); g.lineWidth = 2; g.stroke();
+    g.strokeStyle = css(hot(c, 0.55)); g.fillStyle = css(hot(c, 0.55)); g.lineWidth = 2; g.lineJoin = "round"; const u = r / 12;
+    g.beginPath();
+    if (it.k === "shield") { g.moveTo(X, Y - 7 * u); g.lineTo(X + 6 * u, Y - 4 * u); g.lineTo(X + 5 * u, Y + 2 * u); g.lineTo(X, Y + 7 * u); g.lineTo(X - 5 * u, Y + 2 * u); g.lineTo(X - 6 * u, Y - 4 * u); g.closePath(); g.stroke(); }
+    else if (it.k === "magnet") { g.lineWidth = 3 * u; g.arc(X, Y + 1 * u, 4.5 * u, 0, Math.PI); g.moveTo(X - 4.5 * u, Y + 1 * u); g.lineTo(X - 4.5 * u, Y - 6 * u); g.moveTo(X + 4.5 * u, Y + 1 * u); g.lineTo(X + 4.5 * u, Y - 6 * u); g.stroke(); }
+    else { g.moveTo(X, Y - 7 * u); g.lineTo(X + 7 * u, Y + 5 * u); g.lineTo(X - 7 * u, Y + 5 * u); g.closePath(); g.stroke(); g.globalAlpha = 0.5; g.fill(); g.globalAlpha = 1; }
+  }
+}
+function drawOverlay(g) {   // screen space, both looks: power-ups (Original only), the pop-up words, the flip's flash at the edges
+  if (!D3()) drawPowers(g);
+  for (const p of pops) {
+    const k = 1 - p.life / p.max, [X, Y0] = p.follow ? proj(R.x + 10, R.y) : proj(p.x, p.y), Y = Y0 - 30 - 40 * ease(k), a = k < 0.15 ? k / 0.15 : 1 - smooth((k - 0.6) / 0.4), sz = Math.round(clamp(19 * p.size, 13, 30));
+    g.font = `400 ${sz}px Audiowide, "Arial Black", system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.globalAlpha = a;
+    g.fillStyle = "rgba(6,3,30,.6)"; g.fillText(p.txt.toUpperCase(), X + 1.5, Y + 2); g.fillStyle = css(hot(p.c, 0.5)); g.fillText(p.txt.toUpperCase(), X, Y); g.globalAlpha = 1;
+  }
+  if (polFlash > 0.02 && state !== "menu" && !CALM()) {
+    const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.max(W, H) * 0.78); gr.addColorStop(0, css(POL[R.pol], 0)); gr.addColorStop(1, css(POL[R.pol], 0.2 * polFlash));
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  if (flash > 0) { g.fillStyle = `rgba(255,248,240,${(flash * 0.45 * (CALM() ? 0.2 : 1)).toFixed(3)})`; g.fillRect(0, 0, W, H); }
+}
+function draw() {
+  const g = ctx; g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (D3()) { g.clearRect(0, 0, W, H); window.PR3D.render(frameDt); drawOverlay(g); return; }
+  drawBack(g); wt(g); drawWall(g); drawSlabs(g); drawHaz(g); drawItems(g); drawGates(g); drawRunner(g); drawFx(g);
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); drawOverlay(g);
+}
+
+// ---------- sound ----------
+let AC = null, bus = null; const lastS = {};
+function audioInit() { if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); bus = AC.createGain(); bus.gain.value = 0.42; bus.connect(AC.destination); } catch (e) { AC = null; } }
+const sfxOn = () => !window.ArcadeSound || window.ArcadeSound.sfx;
+const ok = (k, gap) => { if (!AC || AC.state !== "running" || !sfxOn() || state === "menu") return false; const n = AC.currentTime; if (gap && lastS[k] && n - lastS[k] < gap) return false; lastS[k] = n; return true; };
+function tone(f, d, { type = "sine", g = 0.2, at = 0, slide = 0, a = 0.004 } = {}) { const t0 = AC.currentTime + at, o = AC.createOscillator(), gn = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t0 + d); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(g, t0 + a); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(gn); gn.connect(bus); o.start(t0); o.stop(t0 + d + 0.05); }
+let noiseBuf = null;
+function nbuf() { if (!noiseBuf) { const n = AC.sampleRate; noiseBuf = AC.createBuffer(1, n, n); const ch = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; } return noiseBuf; }
+function noise(d, { g = 0.2, f0 = 2000, f1 = 200, at = 0, q = 0.8, type = "lowpass" } = {}) { const t0 = AC.currentTime + at, src = AC.createBufferSource(), bq = AC.createBiquadFilter(), gn = AC.createGain(); src.buffer = nbuf(); bq.type = type; bq.Q.value = q; bq.frequency.setValueAtTime(f0, t0); bq.frequency.exponentialRampToValueAtTime(f1, t0 + d); gn.gain.setValueAtTime(g, t0); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d); src.connect(bq); bq.connect(gn); gn.connect(bus); src.start(t0, Math.random() * 0.5); src.stop(t0 + d + 0.05); }
+const arp = (base, notes, { gap = 0.07, d = 0.22, type = "triangle", g = 0.07 } = {}) => notes.forEach((n, i) => tone(base * Math.pow(2, n / 12), d, { type, g, at: i * gap }));
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];   // sparks in a row climb a pentatonic
+const sfx = {
+  flip(up) { if (ok("flip", 0.04)) { tone(up ? 300 : 560, 0.15, { type: "triangle", g: 0.075, slide: up ? 2.1 : 0.48 }); noise(0.12, { g: 0.045, f0: up ? 900 : 3400, f1: up ? 3600 : 800, type: "bandpass", q: 1.4 }); } },
+  land() { if (ok("land", 0.05)) { tone(125, 0.11, { g: 0.11, slide: 0.6 }); noise(0.05, { g: 0.04, f0: 1800, f1: 300 }); } },
+  spark(k) { if (ok("spark", 0.025)) { const f = 880 * Math.pow(2, SCALE[Math.min(k, SCALE.length - 1)] / 12); tone(f, 0.16, { g: 0.045 }); tone(f * 2, 0.09, { g: 0.016, at: 0.01 }); } },
+  gate() { if (ok("gate", 0.05)) { tone(660, 0.28, { type: "sawtooth", g: 0.026, slide: 1.5 }); tone(990, 0.3, { type: "triangle", g: 0.05 }); noise(0.18, { g: 0.05, f0: 6000, f1: 1500, type: "highpass" }); } },
+  close() { if (ok("close", 0.12)) noise(0.24, { g: 0.07, f0: 500, f1: 5200, type: "bandpass", q: 2 }); },
+  pad() { if (ok("pad", 0.08)) tone(210, 0.24, { type: "square", g: 0.03, slide: 3 }); },
+  power() { if (ok("power", 0.2)) arp(523.25, [0, 4, 7, 12, 16], { gap: 0.05, d: 0.3, g: 0.05 }); },
+  shield() { if (ok("shield", 0.2)) { noise(0.4, { g: 0.1, f0: 8000, f1: 900, type: "highpass" }); tone(1400, 0.4, { type: "triangle", g: 0.05, slide: 0.4 }); } },
+  mult(m) { if (ok("mult", 0.15)) arp(392 * Math.pow(2, Math.min(m, 8) / 12), [0, 7, 12], { gap: 0.05, d: 0.25, g: 0.05 }); },
+  lost() { if (ok("lost", 0.4)) tone(440, 0.3, { type: "triangle", g: 0.05, slide: 0.5 }); },
+  die() { if (ok("die", 0.5)) { noise(0.6, { g: 0.2, f0: 2400, f1: 80 }); tone(300, 0.7, { type: "sawtooth", g: 0.05, slide: 0.15 }); tone(90, 0.5, { g: 0.15, slide: 0.5 }); } },
+  zone() { if (ok("zone", 0.5)) { arp(392, [0, 4, 7, 11, 14], { gap: 0.07, d: 0.45, g: 0.05 }); noise(0.7, { g: 0.035, f0: 400, f1: 5000, type: "bandpass", q: 1.5 }); } },
+  mile() { if (ok("mile", 0.5)) arp(523.25, [0, 7, 12], { gap: 0.08, d: 0.35, g: 0.05 }); },
+  record() { if (ok("record", 0.8)) { arp(523.25, [0, 4, 7, 12, 16, 19, 24], { gap: 0.07, d: 0.5, g: 0.07 }); noise(0.6, { g: 0.05, f0: 9000, f1: 1500, type: "highpass" }); } },
+  over(best) { if (ok("over", 0.8)) arp(392, best ? [0, 4, 7, 12, 16] : [0, 3, 7, 10], { gap: 0.12, d: 0.6, g: 0.06 }); },
+};
+
+// ---------- input: one tap flips gravity ----------
+function tap() {
+  audioInit(); if (paused) return;
+  if (state === "play") doFlip(false);
+  else if (state === "end" && endT > 0.7) finish();
+}
+cvs.addEventListener("pointerdown", (e) => { e.preventDefault(); tap(); });
+const FLIPK = ["Space", "Enter", "ArrowUp", "ArrowDown", "KeyW", "KeyS", "NumpadEnter"];
+addEventListener("keydown", (e) => {
+  if (e.code === "Escape" || e.code === "KeyP") { if (state === "play" || state === "end") { e.preventDefault(); setPaused(!paused); } return; }
+  if (paused || state === "menu" || state === "over") return;
+  if (FLIPK.includes(e.code)) { e.preventDefault(); if (!e.repeat) tap(); }
+});
+$("playBtn").addEventListener("click", newGame);
+$("pauseBtn").addEventListener("click", () => setPaused(true));
+$("resume").addEventListener("click", () => setPaused(false));
+$("restart").addEventListener("click", () => { paused = false; $("pauseMenu").hidden = true; newGame(); });
+$("toMenu").addEventListener("click", () => { paused = false; $("pauseMenu").hidden = true; toMenu(); });
+$("again").addEventListener("click", newGame);
+$("resMenu").addEventListener("click", toMenu);
+document.addEventListener("visibilitychange", () => { if (document.hidden && !paused && (state === "play" || state === "end")) setPaused(true); });
+addEventListener("arcademusicpanel", (e) => { if (e.detail.open && !paused && (state === "play" || state === "end")) setPaused(true); });
+addEventListener("resize", layout);
+if (window.ArcadeSound) window.ArcadeSound.style("bigroom");   // this game's soundtrack: big room electro
+
+// ---------- the loop ----------
+let last = performance.now(), simOn = false;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(1 / 30, Math.max(0, (now - last) / 1000)); last = now; frameDt = dt;
+  if (window.__hold) return;
+  if (!simOn) update(dt);
+  draw();
+}
+layout(); attract(); refreshMenu();
+requestAnimationFrame(frame);
+window.PRS = { CH, RW, RH, SLAB, UPM, SPK, SPK_H, PAD_W, LENX, POL, HAZ, AMB, LIME, GOLD, MINT, VIO, WHT, PWC, ZONES, CHAIN_T, V, palAt, speedAt, runnerPose, runnerColor, multOf,
+  get state() { return state; }, get paused() { return paused; }, get t() { return t; }, get T() { return T; }, get R() { return R; }, get obs() { return obs; }, get items() { return items; },
+  get parts() { return parts; }, get shards() { return shards; }, get rings() { return rings; }, get pal() { return pal; }, get pulse() { return pulse; }, get flash() { return flash; }, get shake() { return shake; },
+  get polFlash() { return polFlash; }, get shield() { return shield; }, get magnetT() { return magnetT; }, get prismT() { return prismT; }, get chain() { return chain; }, get camX() { return camX; }, get endT() { return endT; } };
+if (DEBUG) window.__PR = { save, newGame, toMenu, setPaused, layout, draw, finish, step, doFlip, attract, genChunk, profile, raster, reachable, goodMap, ZONES, speedAt,
+  get state() { return state; }, get R() { return R; }, get obs() { return obs; }, get items() { return items; }, get score() { return score; }, get dist() { return dist; }, get chain() { return chain; },
+  get flips() { return flips; }, get zone() { return zone; }, get gatesOK() { return gatesOK; }, get sparksGot() { return sparksGot; }, get closes() { return closes; }, get deathCause() { return deathCause; },
+  set shield(v) { shield = v; }, set magnetT(v) { magnetT = v; }, set prismT(v) { prismT = v; }, get bot() { return bot; }, set bot(v) { bot = v; },
+  sim(on) { simOn = on; }, run(sec) { for (let i = 0; i < Math.round(sec * 60); i++) update(1 / 60); },
+  warp(m) { R.x = m * UPM; obs = []; items = []; genX = R.x; genZone = zoneAt(m) - (ZONES[zoneAt(m)].intro ? 1 : 0); while (genX < R.x + 3200) genChunk(); plan = null; zone = zoneAt(m); lastMile = Math.floor(m / 500); } };
+</script>
+<script>window.ArcadePad = { a: "Space", menu: ".cta, [data-gfx]" };   // controller: A (or the D-pad) flips, Start pauses</script>
+<script>
+if (window.NAGFX && window.NAGFX.is3D) import("./js/hd.js").then((m) => { window.PR3D = m.attach(window.PRS); }).catch((e) => { console.warn("3D mode unavailable:", e); window.NAGFX.fallback(String((e && e.message) || e)); });
+if (window.NAGFX) { window.NAGFX.mountRow("#menu"); window.NAGFX.mountRow("#pauseMenu"); }
+</script>
