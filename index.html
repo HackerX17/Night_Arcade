@@ -112,7 +112,7 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
 <a class="skip" href="#games">Skip to the games</a>
 <main>
   <h1 translate="no">Night Arcade</h1>
-  <p class="lede">23 free games that run right in your browser, on a phone or a computer, with touch, a keyboard or a game controller. Tap one to play. Tip: on a phone, use “Add to Home Screen” to keep your favourite like an app.</p>
+  <p class="lede">22 free games that run right in your browser, on a phone or a computer, with touch, a keyboard or a game controller. Tap one to play. Tip: on a phone, use “Add to Home Screen” to keep your favourite like an app.</p>
   <div class="bar">
     <button class="music" id="musicBtn" type="button" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v10.6A4 4 0 1 0 11 17V7h8V3z"/></svg>Music &amp; sound</button>
     <span>Play your own songs while you game. They stay on your device.</span>
@@ -148,13 +148,6 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
       <p>Free-roam a neon city at night in eight original cars. Win sprints, circuits, drift battles and speed traps, then run from the police when your heat climbs: roadblocks, spike strips and a helicopter. Beat the Redline Ten one by one to win their cars.</p>
       <span class="how">Drag or tilt your phone to steer, or use a keyboard or controller.</span>
       <a class="play" href="redline-nights/">Play</a>
-    </article>
-    <article class="card" style="--accent:#ff2bd6">
-      <img class="shot" src="shared/covers/polarity.webp" width="640" height="360" alt="A runner hanging upside down from the cyan ceiling of a neon corridor over a city at night, red spikes on the magenta floor below and colour gates ahead in Polarity Run" loading="lazy" decoding="async">
-      <div class="top"><span class="tag">Runner · 3D</span><span class="new">New</span></div><h3 translate="no">Polarity Run</h3>
-      <p>Flip gravity and run along the floor or the ceiling of a neon corridor. Spikes, gaps and pylons decide which side you want to be on, and colour gates only let their own side through. Flip again as soon as you land to build a chain, and a multiplier up to ×8.</p>
-      <span class="how">Tap, click or press Space to flip gravity.</span>
-      <a class="play" href="polarity-run/">Play</a>
     </article>
     <article class="card" style="--accent:#b6ff00">
       <img class="shot" src="shared/covers/spire.webp" width="640" height="360" alt="A tower of glowing glass floors rising past purple clouds under a green and pink aurora, a lime floor swinging from a gold lattice crane in Lumen Spire" loading="lazy" decoding="async">
@@ -273,8 +266,8 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
     </article>
     <article class="card" style="--accent:#7dff3a">
       <img class="shot" src="shared/covers/skyline.webp" width="640" height="360" alt="Leaping between towers in Skyline Leap" loading="lazy" decoding="async">
-      <span class="tag">Wall climber</span><h3 translate="no">Skyline Leap</h3>
-      <p>Run up between two towers, leap wall to wall, dodge window hazards and smash drones mid-air. New power-ups, and a Christmas version with snow, lights and reindeer drones.</p>
+      <div class="top"><span class="tag">Wall climber</span><span class="new">New version</span></div><h3 translate="no">Skyline Leap</h3>
+      <p>Run up between two towers, leap wall to wall, dodge window hazards and smash drones mid-air. New power-ups, a Christmas version with snow, lights and reindeer drones, and a new Polarity version: flip gravity between the floor and the ceiling of a neon corridor.</p>
       <span class="how">Tap to leap.</span>
       <a class="play" href="skyline-leap/">Play</a>
     </article>
@@ -314,7 +307,7 @@ addEventListener("arcademusic", (e) => { const b = document.getElementById("musi
 // Graphics for every game: sets the shared choice and clears each game's own, so every game opens in that look
 // (a game's own switch on its title screen still changes just that game afterwards)
 (() => {
-  const IDS = ["polarity", "spire", "links", "tilt", "firewall", "puck", "light", "jar", "strobe", "reef", "redline", "iron", "pulse", "void", "siege", "viper", "glow", "prism", "nova", "chopper", "skyline", "sandblade", "legion"];
+  const IDS = ["spire", "links", "tilt", "firewall", "puck", "light", "jar", "strobe", "reef", "redline", "iron", "pulse", "void", "siege", "viper", "glow", "prism", "nova", "chopper", "skyline", "sandblade", "legion"];
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const btns = [...document.querySelectorAll(".gfx-hub button")], note = document.getElementById("gfxNote");
   const show = () => {

@@ -1,7 +1,7 @@
 <meta charset="utf-8">
-<script src="../shared/gfx.js" data-game="polarity"></script>
-<script type="importmap">{ "imports": { "three": "../shared/na3d/three.module.min.js" } }</script>
-<title>Polarity Run</title>
+<script src="../../shared/gfx.js" data-game="skyline"></script>
+<script type="importmap">{ "imports": { "three": "../../shared/na3d/three.module.min.js" } }</script>
+<title>Skyline Leap: Polarity Run</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#07021c">
@@ -68,6 +68,15 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 .sub { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
 .how { max-width: 52ch; font-size: 14px; line-height: 1.5; text-align: left; background: rgba(6,2,30,.6); border: 1px solid rgba(255,255,255,.12); padding: 10px 16px; border-radius: 16px; }
 .how b { color: #d6ff7a; } .how b.m { color: #ff8ae6; } .how b.c { color: #8af4ff; }
+.logo .kick { display: block; margin-bottom: .4em; font: 800 clamp(11px, 1.2vh + 6px, 15px)/1 var(--body); letter-spacing: .32em; color: #cfe9ff; text-shadow: 0 0 10px rgba(0,229,255,.55); }
+/* the Version switch, as on Skyline Leap's own title screen: Regular and Christmas go back to it */
+.modes { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(16,0,44,.66); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.mode { font: 700 12px var(--body); letter-spacing: .1em; text-transform: uppercase; color: rgba(255,246,230,.8); background: none; border: 0; border-radius: 999px; padding: 9px 14px; min-height: 36px; cursor: pointer; touch-action: manipulation; }
+.mode[aria-pressed="true"] { color: #fff; background: linear-gradient(90deg, #ff2bd6, #8a2bff 55%, #00e5ff); box-shadow: 0 0 12px rgba(255,43,214,.5); }
+.mode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* short screens: the zone list goes (each zone announces itself on the run) and the how-to gets smaller, so the whole menu fits */
+@media (max-aspect-ratio: 5/4) and (max-height: 720px) { #menu .marks { display: none; } #menu .how { font-size: 13px; line-height: 1.4; } #pauseMenu { gap: 8px; } #pauseMenu .cta { padding-top: 11px; padding-bottom: 11px; } #pauseMenu .mlist { padding: 10px 12px; } #pauseMenu .mlist .stats li { padding: 4px 10px; } }
+@media (min-aspect-ratio: 5/4) and (max-height: 520px) { #menu .marks { display: none; } #menu .how { font-size: 12.5px; line-height: 1.38; } #menu .gfx-row { grid-area: 3 / 2 / 5 / 3; } }
 .marks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 400px; margin: 0; padding: 0; list-style: none; }
 .marks li { --c: rgba(255,255,255,.4); padding: 4px 10px; border-radius: 999px; font: 800 10.5px/1.4 var(--body); letter-spacing: .13em; text-transform: uppercase; background: rgba(6,2,30,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: rgba(243,240,255,.42); white-space: nowrap; }
 .marks li.on { color: #fff; box-shadow: inset 0 0 0 1px var(--c), 0 0 10px var(--c); text-shadow: 0 0 8px var(--c); }
@@ -92,9 +101,9 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
   #menu { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 470px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
   #menu::before, #menu::after { display: none; }
   #menu > * { justify-self: center; }
-  #menu .logo { grid-area: 1 / 1; } #menu .tag { grid-area: 2 / 1; } #menu #playBtn { grid-area: 3 / 1; } #menu #bestLine { grid-area: 4 / 1; }
+  #menu .logo { grid-area: 1 / 1; } #menu .tag { grid-area: 2 / 1; } #menu .modes { grid-area: 3 / 1; } #menu #playBtn { grid-area: 4 / 1; } #menu #bestLine { grid-area: 5 / 1; }
   #menu .how { grid-area: 1 / 2 / 3 / 3; align-self: end; } #menu .marks { grid-area: 3 / 2; align-self: center; } #menu .gfx-row { grid-area: 4 / 2; align-self: start; }
-  #menu .music { grid-area: 5 / 1 / 6 / 3; }
+  #menu .music { grid-area: 6 / 1 / 7 / 3; }
   #pauseMenu, #result { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 400px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
   #pauseMenu::before, #pauseMenu::after, #result::before, #result::after { display: none; }
   #pauseMenu > *, #result > * { justify-self: center; }
@@ -121,8 +130,13 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 </div>
 
 <div class="overlay" id="menu">
-  <h1 class="logo">POLARITY <em>RUN</em></h1>
+  <h1 class="logo"><span class="kick">Skyline Leap</span>POLARITY <em>RUN</em></h1>
   <p class="tag">Flip gravity. Match the gates. Keep running.</p>
+  <div class="modes" role="group" aria-label="Version">
+    <button class="mode" type="button" data-mode="regular" aria-pressed="false">Regular</button>
+    <button class="mode" type="button" data-mode="xmas" aria-pressed="false">Christmas</button>
+    <button class="mode" type="button" aria-pressed="true">Polarity</button>
+  </div>
   <button class="cta" id="playBtn">Run</button>
   <p class="sub" id="bestLine" hidden></p>
   <div class="how" id="how"></div>
@@ -1567,7 +1581,13 @@ if (DEBUG) window.__PR = { save, newGame, toMenu, setPaused, layout, draw, finis
   sim(on) { simOn = on; }, run(sec) { for (let i = 0; i < Math.round(sec * 60); i++) update(1 / 60); },
   warp(m) { R.x = m * UPM; obs = []; items = []; genX = R.x; genZone = zoneAt(m) - (ZONES[zoneAt(m)].intro ? 1 : 0); while (genX < R.x + 3200) genChunk(); plan = null; zone = zoneAt(m); lastMile = Math.floor(m / 500); } };
 </script>
-<script>window.ArcadePad = { a: "Space", menu: ".cta, [data-gfx]" };   // controller: A (or the D-pad) flips, Start pauses</script>
+<script>
+for (const b of document.querySelectorAll(".modes [data-mode]")) b.addEventListener("click", () => {   // back to Skyline Leap, in that version
+  try { localStorage.setItem("skyline-mode", b.dataset.mode); } catch (e) { /* storage blocked: it opens in its last version */ }
+  location.href = "../index.html";
+});
+</script>
+<script>window.ArcadePad = { a: "Space", menu: ".cta, .mode, [data-gfx]" };   // controller: A (or the D-pad) flips, Start pauses</script>
 <script>
 if (window.NAGFX && window.NAGFX.is3D) import("./js/hd.js").then((m) => { window.PR3D = m.attach(window.PRS); }).catch((e) => { console.warn("3D mode unavailable:", e); window.NAGFX.fallback(String((e && e.message) || e)); });
 if (window.NAGFX) { window.NAGFX.mountRow("#menu"); window.NAGFX.mountRow("#pauseMenu"); }

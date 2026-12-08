@@ -4,7 +4,7 @@
 // power-ups), rebuilt from its list every frame; outside, the corridor crosses a city at night. Everything is placed
 // relative to the runner (a floating origin), so a run of any length stays exact.
 import * as THREE from "three";
-import * as K from "../../shared/na3d/kit.js";
+import * as K from "../../../shared/na3d/kit.js";
 
 const WD = 150, HW = WD / 2, RIB = 160, LAT = 7, FOGN = 650, FOGF = 2900, PERIOD = 1920, SB = 170;
 const MAXSPK = 1400, MAXSEG = 40, MAXPY = 16, MAXSP = 160, MAXPT = 1000, MAXLN = 220, MAXB = 120, MAXRIB = 140;

@@ -32,3 +32,6 @@ Pick **Christmas** on the menu (the game remembers your choice). Same game, all 
 Single file, no dependencies: HTML5 canvas and Web Audio. Bloom and afterimages switch off automatically on slow devices.
 
 Your best height is marked on the towers with a dashed gold line; climb past it for a **New height record** (the line turns green).
+
+## Polarity version
+Pick **Polarity** in the Version switch on the title screen for a different run on the same one-tap idea: instead of leaping between two walls, you flip gravity between the floor and the ceiling of a neon corridor, past spikes, gaps, pylons and colour gates, and quick flips build a chain for a multiplier up to ×8. It has its own zones, power-ups, music and best scores, and Regular or Christmas in its own Version switch brings you back here. See [`polarity/README.md`](polarity/README.md).

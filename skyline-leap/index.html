@@ -83,6 +83,7 @@ canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
 .mode[aria-pressed="true"] { color: #fff; background: linear-gradient(90deg, #8a2bff, #00c2ff); box-shadow: 0 0 12px rgba(0,194,255,.5); }
 .mode.xmas[aria-pressed="true"] { background: linear-gradient(90deg, #d4142c, #1f9e4a); box-shadow: 0 0 12px rgba(255,59,78,.55), 0 0 22px rgba(61,255,138,.3); }
 .mode:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@media (max-width: 440px) { .mode { padding: 8px 10px; letter-spacing: .06em; font-size: 12px; gap: 4px; } .mode svg { width: 12px; height: 12px; } }
 /* the Christmas version: red and green neon */
 body.xmas { --bg: #04081f; }
 .xmas .logo h1 { color: #ffffff; text-shadow: 0 0 6px #ff3b4e, 0 0 22px #ff3b4e, 0 0 44px #1fae55; }
@@ -120,6 +121,7 @@ body.xmas { --bg: #04081f; }
   <div class="modes" role="group" aria-label="Version">
     <button class="mode" id="modeReg" type="button" aria-pressed="true">Regular</button>
     <button class="mode xmas" id="modeXmas" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v4.6l2.3-2.3 1.4 1.4L13 9.4V11h1.6l3.7-3.7 1.4 1.4L17.4 11H22v2h-4.6l2.3 2.3-1.4 1.4L14.6 13H13v1.6l3.7 3.7-1.4 1.4-2.3-2.3V22h-2v-4.6l-2.3 2.3-1.4-1.4 3.7-3.7V13H9.4l-3.7 3.7-1.4-1.4L6.6 13H2v-2h4.6L4.3 8.7l1.4-1.4L9.4 11H11V9.4L7.3 5.7l1.4-1.4L11 6.6z"/></svg>Christmas</button>
+    <button class="mode pol" id="modePol" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3l4 4H8v7H6V7H3zm10 18l-4-4h3v-7h2v7h3z"/></svg>Polarity</button>
   </div>
   <button class="cta" id="play">Climb</button>
   <button class="cta ghost music" data-am-open><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z" fill="currentColor"/></svg>Music &amp; sound</button>
@@ -1596,6 +1598,7 @@ function setMode(xmas, chime) {
 }
 $("modeReg").addEventListener("click", () => setMode(false, true));
 $("modeXmas").addEventListener("click", () => setMode(true, true));
+$("modePol").addEventListener("click", () => { location.href = "polarity/index.html"; });   // the Polarity version: flip between the floor and the ceiling of a neon corridor
 setMode(XMAS, false);
 
 // ---------- boot ----------

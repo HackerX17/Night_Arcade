@@ -1,6 +1,6 @@
-# Polarity Run
+# Skyline Leap: Polarity Run
 
-Flip gravity and keep running. You run along a neon corridor at night, on the floor or on the ceiling, and one tap throws you to the other side.
+The Polarity version of Skyline Leap: pick **Polarity** in the Version switch on Skyline Leap's title screen, and Regular or Christmas in the same switch here takes you back. Same one-tap idea, different run: flip gravity and keep running. You run along a neon corridor at night, on the floor or on the ceiling, and one tap throws you to the other side.
 
 - **Flip**: tap anywhere (or click, or press Space, Enter, ↑ or ↓) to flip gravity. You fall to the ceiling and run upside down; the next flip drops you back to the floor. You can flip once you have landed, and a tap just before you land still counts.
 - **Your colour is your gravity**: magenta when you fall to the floor, cyan when you fall to the ceiling.
@@ -16,4 +16,4 @@ With a controller: A (or the D-pad) flips, Start pauses. Esc or P pauses on a ke
 
 The note button (and Music & sound on the pause screen) picks the music: the game's own big room electro, your own songs or music app, or none, with a separate switch for sound effects.
 
-**Original** draws the corridor side on, running along the long side of the screen (up the screen on a phone held upright), and zooms out as the run speeds up so you always see about a second ahead. **3D** (the Graphics switch on the main menu or the pause screen) puts you just behind the runner with the corridor rushing at you: the floor and ceiling are dark slabs with neon edges in their colours, arches pulse with the music, the runner rolls over as gravity flips, and the corridor crosses a city at night. Both play exactly the same.
+**Original** draws the corridor side on, running along the long side of the screen (up the screen on a phone held upright), and zooms out as the run speeds up so you always see about a second ahead. **3D** (the Graphics switch on the main menu or the pause screen, shared with the other versions of Skyline Leap) puts you just behind the runner with the corridor rushing at you: the floor and ceiling are dark slabs with neon edges in their colours, arches pulse with the music, the runner rolls over as gravity flips, and the corridor crosses a city at night. Both play exactly the same.
