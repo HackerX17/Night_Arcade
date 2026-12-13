@@ -856,7 +856,7 @@ window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: 
 // Neon Swish. A basketball hoop on a city rooftop at night. Drag up from anywhere and let go to shoot: how far you pull
 // sets how far the ball flies, the direction sets left and right, and a short glowing guide shows the start of the arc.
 // Rooftop run: beat the shot clock; every basket adds time. Three in a row and you're on fire (points ×2) until you miss.
-// The hoop starts still, then slides, bobs and circles as the baskets pile up. Free shoot: no clock, a still hoop.
+// The hoop always stands at the same depth. It starts still, then slides left and right, wider and faster, as the baskets pile up. Free shoot: no clock, a still hoop.
 // World units are metres: you shoot from (0, 1.15, 0) toward +z; the rim is 3.05 m up, the ball moves 240 steps a second.
 // =====================================================================================================================
 const $ = (id) => document.getElementById(id);
@@ -885,17 +885,19 @@ const BALLS = [   // unlocked by your best score in a rooftop run
   { id: "gold", name: "Gold", c: GOLD, d: [130, 70, 0], need: 120 },
   { id: "void", name: "Void", c: VIO, d: [20, 0, 50], need: 170 },
 ];
-// the run gets harder with every few baskets: the hoop moves more, the spots are further out, the guide shows less of the arc
+// the run gets harder with every few baskets. The hoop always stands at the same depth, so the power of a good shot never
+// changes; it only moves left and right: a new spot after every shot, then a slide that gets wider and quicker, and the guide shows less of the arc
+const HOOP_Z = 4.8;
 const PHASES = [
-  { at: 0, name: "Warm-up", sub: "Drop a few in", zr: [3.9, 5], xr: 0.9, slide: 0, sw: 0, bob: 0, orbit: 0, guide: 0.7 },
-  { at: 5, name: "Hoop on the move", sub: "Lead it: the ball takes a second to get there", zr: [4.2, 5.6], xr: 0.8, slide: 0.75, sw: 0.9, bob: 0, orbit: 0, guide: 0.6 },
-  { at: 10, name: "Deep range", sub: "Past the arc is worth three", zr: [4.6, 6.6], xr: 0.7, slide: 1.1, sw: 1.2, bob: 0, orbit: 0, guide: 0.5 },
-  { at: 16, name: "Bounce house", sub: "Now it rides up and down too", zr: [4.6, 6.6], xr: 0.6, slide: 1, sw: 1.3, bob: 0.35, orbit: 0, guide: 0.42 },
-  { at: 24, name: "Orbit", sub: "The hoop circles the roof", zr: [5, 6.8], xr: 0.4, slide: 0, sw: 0, bob: 0.2, orbit: 1.25, guide: 0.38 },
-  { at: 34, name: "Night shift", sub: "Fast and far. Good luck.", zr: [5.4, 7.2], xr: 0.3, slide: 0.5, sw: 2.1, bob: 0.3, orbit: 1.3, guide: 0.34 },
+  { at: 0, name: "Warm-up", sub: "Drop a few in", xr: 0.5, slide: 0, sw: 0, jit: 0, guide: 0.7 },
+  { at: 5, name: "Hoop on the move", sub: "Lead it: the ball takes a second to get there", xr: 0.45, slide: 0.7, sw: 0.9, jit: 0, guide: 0.6 },
+  { at: 10, name: "Out on the wings", sub: "Past the blue arc is worth three", xr: 1, slide: 0.6, sw: 1, jit: 0, guide: 0.5 },
+  { at: 16, name: "Quick feet", sub: "It slides faster now", xr: 0.6, slide: 0.95, sw: 1.45, jit: 0, guide: 0.42 },
+  { at: 24, name: "Crossover", sub: "Watch it change pace", xr: 0.4, slide: 0.85, sw: 1.2, jit: 0.4, guide: 0.38 },
+  { at: 34, name: "Night shift", sub: "Fast and wide. Good luck.", xr: 0.5, slide: 1.05, sw: 1.8, jit: 0.45, guide: 0.34 },
 ];
-const FREE = { name: "Free shoot", zr: [3.9, 7], xr: 1, slide: 0, sw: 0, bob: 0, orbit: 0, guide: 0.6 };
-const THREE = 6.0, CLOCK0 = 40, CLOCK_MAX = 60;
+const FREE = { name: "Free shoot", xr: 1, slide: 0, sw: 0, jit: 0, guide: 0.6 };
+const THREE = 5.0, CLOCK0 = 40, CLOCK_MAX = 60;
 let seed = (Date.now() % 100000) + 1;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -908,17 +910,21 @@ const ballOf = () => BALLS.find((b) => b.id === save.ball && save.best >= b.need
 // ---------- the state ----------
 let state = "menu", mode = "run", paused = false, t = 0, ht = 0, acc = 0, frameDt = 1 / 60;
 let score = 0, clock = CLOCK0, made = 0, shots = 0, swishes = 0, banks = 0, threes = 0, streak = 0, bestStreak = 0, fire = false, buzzer = false, newBest = false, prevBest = 0;
-let phaseI = 0, spot = { x: 0, z: 4.5 }, spotFrom = null, spotK = 1, gold = false, readyT = 0, settleT = 0, overT = 0;
-let ball = null, trail = [], sparks = [], pops = [], net = { sway: 0, k: 0 }, rimGlow = 0, boardGlow = 0, shake = 0, flash = 0;
+let phaseI = 0, spot = { x: 0, z: HOOP_Z }, spotFrom = null, spotK = 1, gold = false, readyT = 0, settleT = 0, overT = 0;
+let ball = null, trail = [], sparks = [], pops = [], net = { sway: 0, k: 0 }, rimGlow = 0, boardGlow = 0, passGlow = 0, shake = 0, flash = 0;
 const aim = { drag: false, sx: 0, sy: 0, x: 0, y: 0, on: false, ax: 0, ad: 4.5, charge: false, power: 0, cdir: 1, keys: new Set(), lat: 0 };
 const phase = () => (mode === "free" ? FREE : PHASES[phaseI]);
 
-// where the hoop is at hoop-time `h`: its spot, plus the slide, bob and orbit of this stage of the run
+// the slide: a sway left and right, and from Crossover on a second, quicker sway on top that makes it change pace;
+// scaled so that the hoop never leaves the screen
+function slideAt(h) { const P = phase(), k = slideK(); return k * (P.slide * Math.sin(P.sw * h) + P.jit * Math.sin(2.6 * P.sw * h + 1.1)); }
+function slideK() { const P = phase(), a = P.slide + P.jit; return a > 0 ? Math.min(1, cam.reach * 0.62 / a) : 0; }
+// where the hoop is at hoop-time `h`: its spot plus the slide; its height and depth never change
 function hoopAt(h) {
-  const P = phase(), b = spotFrom && spotK < 1 ? { x: lerp(spotFrom.x, spot.x, smooth(spotK)), z: lerp(spotFrom.z, spot.z, smooth(spotK)) } : spot;
-  return { x: b.x + P.slide * Math.sin(P.sw * h) + P.orbit * Math.sin(0.8 * h), y: RIM_Y + P.bob * Math.sin(1.2 * h + 0.6), z: b.z + P.orbit * 0.55 * Math.cos(0.8 * h) };
+  const bx = spotFrom && spotK < 1 ? lerp(spotFrom.x, spot.x, smooth(spotK)) : spot.x;
+  return { x: bx + slideAt(h), y: RIM_Y, z: HOOP_Z };
 }
-let hoop = { x: 0, y: RIM_Y, z: 4.5 };
+let hoop = { x: 0, y: RIM_Y, z: HOOP_Z };
 
 // the throw that drops through (x, y, z) at 45°: the angle and speed come straight from the arc's two equations
 function launchTo(x, y, z) {
@@ -938,14 +944,15 @@ function shotFor(ax, ad) {   // from where you aimed (raw) to the throw: lead th
 }
 
 function newSpot(first) {
-  const P = phase(); let x, z, n = 0;
-  do { z = lerp(P.zr[0], P.zr[1], rnd()); x = (rnd() * 2 - 1) * P.xr * Math.min(1.6, z / 3.4); n++; } while (!first && n < 8 && Math.hypot(x - spot.x, z - spot.z) < 0.9);
+  const P = phase(), room = Math.max(0.25, cam.reach - (P.slide + P.jit) * slideK()), xr = Math.min(P.xr * 1.6, room); let x, n = 0;
+  do { x = (rnd() * 2 - 1) * xr; if (P.xr >= 1 && rnd() < 0.55) x = Math.sign(x || 1) * lerp(Math.min(room, 1.75), room, rnd()); n++; } while (!first && n < 8 && Math.abs(x - spot.x) < Math.min(0.7, xr * 0.8));
+  const z = HOOP_Z;
   spotFrom = first ? null : hoopAtBase(); spot = { x, z }; spotK = first ? 1 : 0;
 }
-function hoopAtBase() { const P = phase(); const h = hoopAt(ht); return { x: h.x - P.slide * Math.sin(P.sw * ht) - P.orbit * Math.sin(0.8 * ht), z: h.z - P.orbit * 0.55 * Math.cos(0.8 * ht) }; }
+function hoopAtBase() { const h = hoopAt(ht); return { x: h.x - slideAt(ht), z: HOOP_Z }; }
 
 function newBall() {
-  ball = { x: BALL0.x, y: BALL0.y, z: BALL0.z, vx: 0, vy: 0, vz: 0, live: false, t: 0, rim: 0, board: 0, scored: false, scoredT: 0, below: false, floor: 0, spin: 0, rot: 0, gold, prevY: BALL0.y, airMax: 0, done: false };
+  ball = { x: BALL0.x, y: BALL0.y, z: BALL0.z, vx: 0, vy: 0, vz: 0, live: false, t: 0, rim: 0, board: 0, scored: false, scoredT: 0, below: false, floor: 0, spin: 0, rot: 0, gold, prevY: BALL0.y, prevZ: BALL0.z, airMax: BALL0.y, cross: null, done: false };
   trail = []; readyT = 0; aim.drag = false; aim.charge = false; aim.power = 0;
 }
 function start(m) {
@@ -971,7 +978,7 @@ function step(h) {
   const hp = hoop; hoop = hoopAt(ht); const hvx = (hoop.x - hp.x) / h, hvy = (hoop.y - hp.y) / h, hvz = (hoop.z - hp.z) / h;
   if (state === "menu" || state === "ready") readyT += h;
   const b = ball; if (!b || !b.live) return;
-  b.t += h; b.prevY = b.y;
+  b.t += h; b.prevY = b.y; b.prevZ = b.z;
   b.vy -= G * h; b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; b.rot += b.spin * h;
   // the rim: a ring of radius RR; the ball bounces off the nearest point of it
   { const dx = b.x - hoop.x, dz = b.z - hoop.z, dh = Math.hypot(dx, dz) || 1e-6, qx = hoop.x + dx / dh * RR, qz = hoop.z + dz / dh * RR;
@@ -982,7 +989,12 @@ function step(h) {
   // the glass: a plane facing you behind the rim
   { const bz = hoop.z + BOARD_OFF, y0 = hoop.y - (RIM_Y - BOARD_Y0);
     if (b.vz > 0 && b.z + BR > bz && b.z - b.vz * h + BR <= bz + 0.02 && Math.abs(b.x - hoop.x) < BOARD_W / 2 + BR * 0.5 && b.y > y0 - BR * 0.5 && b.y < y0 + BOARD_H + BR * 0.5) {
-      b.z = bz - BR; b.vz = hvz - (b.vz - hvz) * 0.6; b.vx *= 0.85; b.vy *= 0.9; if (!b.scored) b.board++; boardGlow = 1; if (state !== "menu") sfx.board(); } }
+      b.z = bz - BR; b.vz = hvz - (b.vz - hvz) * 0.6; b.vx *= 0.85; b.vy *= 0.9; if (!b.scored) b.board++; if (!b.cross) b.cross = { dx: b.x - hoop.x, dz: BOARD_OFF, glass: true }; boardGlow = 1; if (state !== "menu") sfx.board(); } }
+  // what the depth cues need: the highest point, the moment the ball passes the rim's depth, and where it was when it
+  // first came down to the rim's height (so a miss can say short, long, left or right)
+  b.airMax = Math.max(b.airMax, b.y);
+  if (b.prevZ < hoop.z && b.z >= hoop.z && !b.scored) passGlow = 1;
+  if (!b.cross && b.prevY > hoop.y && b.y <= hoop.y && b.vy < 0) b.cross = { dx: b.x - hoop.x, dz: b.z - hoop.z };
   // through the hoop: the ball's middle drops past the rim, inside it
   if (!b.scored && b.prevY > hoop.y && b.y <= hoop.y && b.vy < 0 && Math.hypot(b.x - hoop.x, b.z - hoop.z) < RR - BR * 0.25) { b.scored = true; b.scoredT = b.t; onScore(); }
   // under the rim the net slows it down
@@ -1005,9 +1017,18 @@ function onScore() {
   if (!fire && streak >= 3) { fire = true; banner("On fire", "#ff2e4d", "Points ×2 until you miss"); sfx.fire(); }
   if (mode === "run") { const nI = PHASES.findIndex((P, i) => i > phaseI && made >= P.at); if (nI > 0) { phaseI = nI; banner(PHASES[nI].name, "#00e5ff", PHASES[nI].sub); } }
 }
+// why a shot missed, from where the ball was when it came down to the rim's height: the bigger of the two errors wins
+function missWord(b) {
+  if (!b.cross) return b.airMax < hoop.y + 0.1 ? "Short" : "";
+  const { dx, dz, glass } = b.cross;
+  if (glass) return Math.abs(dx) > 0.5 ? (dx < 0 ? "Wide left" : "Wide right") : "Long";   // it reached the glass before it came down: too far
+  if (Math.hypot(dx, dz) < RR + 0.3 && b.rim) return "";
+  if (Math.abs(dz) > Math.abs(dx) * 1.2) return dz < 0 ? "Short" : "Long";
+  return dx < 0 ? "Wide left" : "Wide right";
+}
 function resolve() {
   const b = ball;
-  if (!b.scored) { if (state !== "menu") { const air = !b.rim && !b.board; pop(air ? "Air ball" : "So close", hoop.x, hoop.y + 0.7, air ? RED : VIO, 0.85); sfx.miss(); if (fire) { banner("Fire's out", "#b46bff", ""); } } streak = 0; fire = false; }
+  if (!b.scored) { if (state !== "menu") { const air = !b.rim && !b.board, why = missWord(b); pop(air ? (why ? `Air ball, ${why.toLowerCase()}` : "Air ball") : why || "So close", hoop.x, hoop.y + 0.7, air ? RED : VIO, 0.85); sfx.miss(); if (fire) { banner("Fire's out", "#b46bff", ""); } } streak = 0; fire = false; }
   if (mode === "free" && state !== "menu") { save.fShots++; if (b.scored) save.fMade++; persist(); }
   if (state === "menu") { newSpot(false); newBall(); return; }
   if (mode === "run" && clock <= 0) { endRun(); return; }
@@ -1050,7 +1071,7 @@ function fxTick(dt) {
   for (const p of pops) p.life -= dt; pops = pops.filter((p) => p.life > 0);
   for (const s of sparks) { s.life -= dt; s.vy -= 4 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; } sparks = sparks.filter((s) => s.life > 0);
   if (fire && ball && (ball.live || state === "ready") && sparks.length < 160) for (let i = 0; i < 2; i++) sparks.push({ x: ball.x + (rnd() - 0.5) * 0.12, y: ball.y + (rnd() - 0.5) * 0.12, z: ball.z, vx: (rnd() - 0.5) * 0.4, vy: 0.8 + rnd() * 0.8, vz: (rnd() - 0.5) * 0.3, life: 0.35 + rnd() * 0.3, max: 0.65, c: rnd() < 0.5 ? RED : GOLD, fire: true });
-  net.k = Math.max(0, net.k - dt * 1.6); rimGlow = Math.max(0, rimGlow - dt * 3); boardGlow = Math.max(0, boardGlow - dt * 3);
+  net.k = Math.max(0, net.k - dt * 1.6); rimGlow = Math.max(0, rimGlow - dt * 3); boardGlow = Math.max(0, boardGlow - dt * 3); passGlow = Math.max(0, passGlow - dt * 2.2);
   shake = Math.max(0, shake - dt * 2.4); flash = Math.max(0, flash - dt * 2.2);
 }
 function burst(x, y, z, c, n) { for (let i = 0; i < n; i++) { const a = rnd() * TAU, s = 0.6 + rnd() * 1.6; sparks.push({ x, y, z, vx: Math.cos(a) * s, vy: 0.4 + rnd() * 1.8, vz: Math.sin(a) * s * 0.6, life: 0.5 + rnd() * 0.6, max: 1.1, c }); } }
@@ -1151,7 +1172,7 @@ function refreshMenu() {
 // ---------- the camera: behind the shooter, tipped up so the ball sits low and the top of the arc stays on screen ----------
 const cvs = $("c"), ctx = cvs.getContext("2d");
 let W = 0, H = 0, DPR = 1, bgImg = null, bgKey = "";
-const cam = { pitch: 0, f: 600, ox: 0, oy: 0, cy: 0 };
+const cam = { pitch: 0, f: 600, ox: 0, oy: 0, cy: 0, reach: 1.8 };
 function proj(x, y, z) {
   const dx = x, dy = y - CAMY, dz = z - CAMZ, c = Math.cos(cam.pitch), s = Math.sin(cam.pitch), yc = dy * c - dz * s, zc = Math.max(0.05, dy * s + dz * c);
   return [W / 2 + cam.ox + cam.f * dx / zc, cam.cy + cam.oy - cam.f * yc / zc, zc];
@@ -1168,6 +1189,7 @@ function layout() {
   cam.pitch = (lo + hi) / 2; cam.f = (yb - cam.cy) / Math.tan(cam.pitch - a1);
   const fw = 0.46 * W * (4.4 - CAMZ) / 2.6;
   if (cam.f > fw) { cam.f = fw; cam.pitch = a1 + Math.atan((yb - cam.cy) / cam.f); }
+  { const zc = proj(0, RIM_Y, HOOP_Z)[2]; cam.reach = clamp((W / 2 - 18) * zc / cam.f - BOARD_W / 2 - 0.1, 0.9, 2.6); }
   document.documentElement.style.setProperty("--by", `${Math.round(H * 0.36)}px`);
 }
 function view() { const sh = shake * shake * 10 * (CALM() ? 0.15 : 1); cam.ox = sh ? (Math.random() - 0.5) * 2 * sh : 0; cam.oy = sh ? (Math.random() - 0.5) * 2 * sh : 0; }
@@ -1228,9 +1250,16 @@ function drawCourt(g) {   // the painted court follows the hoop's spot, so every
   const arc = (R, a0, a1, cx, cz) => { const pts = []; for (let i = 0; i <= 48; i++) { const a = lerp(a0, a1, i / 48); pts.push([cx + Math.sin(a) * R, 0, cz - Math.cos(a) * R]); } return pts; };
   line3(g, arc(1.8, -Math.PI / 2, Math.PI / 2, bx, base - 5.8));
   g.strokeStyle = css(CY, 0.55); g.shadowColor = css(CY); line3(g, arc(THREE, -1.35, 1.35, bx, bz));
+  // the rim line: a bright mark on the floor right under the rim, so you can see how deep the hoop is and when the ball's shadow passes it
+  g.strokeStyle = css(hot(WHT, 0), 0.4 + passGlow * 0.6); g.shadowColor = css(passGlow > 0 ? WHT : CY); g.shadowBlur = 6 + passGlow * 14; g.lineWidth = 2.5 + passGlow * 2;
+  line3(g, [[bx - 0.95, 0, bz], [bx + 0.95, 0, bz]]); line3(g, [[bx, 0, bz - 0.2], [bx, 0, bz + 0.2]]);
   g.restore();
   // the spot you shoot from
-  const p = proj(0, 0, 0), q = proj(0.32, 0, 0); g.save(); g.strokeStyle = css(WHT, 0.35); g.lineWidth = 1.5; g.beginPath(); g.ellipse(p[0], p[1], Math.abs(q[0] - p[0]), Math.abs(q[0] - p[0]) * 0.35, 0, 0, TAU); g.stroke(); g.restore();
+  const p = proj(0, 0, 0), q = proj(0.32, 0, 0), three = Math.hypot(hoop.x, hoop.z) >= THREE, rx = Math.abs(q[0] - p[0]);
+  g.save(); g.strokeStyle = three ? css(CY, 0.9) : css(WHT, 0.35); g.lineWidth = three ? 2.5 : 1.5; if (three) { g.shadowColor = css(CY); g.shadowBlur = 10; }
+  g.beginPath(); g.ellipse(p[0], p[1], rx, rx * 0.35, 0, 0, TAU); g.stroke();
+  if (three && state !== "menu") { g.font = `400 ${Math.round(clamp(rx * 0.7, 12, 18))}px Audiowide, "Arial Black", system-ui, sans-serif`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = css(hot(CY, 0.4)); g.fillText("3 PT", p[0] + rx + 6, p[1]); }
+  g.restore();
 }
 function rimPts(side) {   // the rim's back half (side 1) or front half (side -1), as screen points
   const out = []; for (let i = 0; i <= 24; i++) { const a = side > 0 ? lerp(0, Math.PI, i / 24) : lerp(Math.PI, TAU, i / 24); out.push([hoop.x + Math.cos(a) * RR, hoop.y, hoop.z + Math.sin(a) * RR]); } return out;
@@ -1279,7 +1308,10 @@ function drawBall(g) {
 }
 function drawShadow(g) {
   if (!ball) return; const [X, Y, zc] = proj(ball.x, 0, ball.z), R = cam.f * BR / zc * 1.1, k = clamp(1 - ball.y / 5, 0.15, 1);
-  g.save(); g.fillStyle = `rgba(0,0,0,${(0.45 * k).toFixed(3)})`; g.beginPath(); g.ellipse(X, Y, R * (1.6 - k * 0.5), R * 0.45, 0, 0, TAU); g.fill(); g.restore();
+  g.save(); g.fillStyle = `rgba(0,0,0,${(0.45 * k).toFixed(3)})`; g.beginPath(); g.ellipse(X, Y, R * (1.6 - k * 0.5), R * 0.45, 0, 0, TAU); g.fill();
+  if (ball.live && ball.y > 0.4) { const [Xb, Yb] = proj(ball.x, ball.y - BR, ball.z); g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 1; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(Xb, Yb); g.lineTo(X, Y); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.ellipse(X, Y, R * 0.55, R * 0.2, 0, 0, TAU); g.stroke(); }
+  g.restore();
 }
 function drawTrail(g) {
   if (trail.length < 6) return; const c = fire ? RED : ball && ball.gold ? GOLD : ballOf().c;
@@ -1368,18 +1400,18 @@ function frame(now) {
 }
 layout(); menuScene(); refreshMenu();
 requestAnimationFrame(frame);
-window.NSS = { BR, RR, TUBE, RIM_Y, BOARD_OFF, BOARD_W, BOARD_H, BOARD_Y0, BALL0, CAMY, CAMZ, THREE, BALLS, cam, proj, guidePts, ballOf, phase,
-  get ball() { return ball; }, get hoop() { return hoop; }, get trail() { return trail; }, get sparks() { return sparks; }, get net() { return net; }, get rimGlow() { return rimGlow; }, get boardGlow() { return boardGlow; },
+window.NSS = { HOOP_Z, BR, RR, TUBE, RIM_Y, BOARD_OFF, BOARD_W, BOARD_H, BOARD_Y0, BALL0, CAMY, CAMZ, THREE, BALLS, cam, proj, guidePts, ballOf, phase,
+  get ball() { return ball; }, get hoop() { return hoop; }, get trail() { return trail; }, get sparks() { return sparks; }, get net() { return net; }, get rimGlow() { return rimGlow; }, get boardGlow() { return boardGlow; }, get passGlow() { return passGlow; },
   get fire() { return fire; }, get state() { return state; }, get paused() { return paused; }, get t() { return t; }, get readyT() { return readyT; }, get flash() { return flash; }, get shake() { return shake; }, get mode() { return mode; } };
 // #debug-shot: a still for the cover picture: on fire after three baskets, the fourth ball in the air on its way down to the rim
 if (DEBUG && /shot/.test(location.hash)) setTimeout(() => {
   const N = window.__NS; N.start("run"); N.sim(true); N.setPhase(1);
   const perfect = (frac) => { N.run(0.6); if (N.state !== "ready") N.run(3); const h0 = N.hoop, ft = N.launchTo(h0.x, h0.y, h0.z).ft, p = N.hoopAt(N.ht + ft); N.shoot(p.x, p.z); N.run(ft * frac); };
   for (let k = 0; k < 3; k++) { perfect(1); N.run(3); }
-  N.clock = 31.4; N.spot = { x: -1.6, z: 4.2 }; perfect(0.8);
+  N.clock = 31.4; N.spot = { x: -1.4, z: HOOP_Z }; perfect(0.8);
   bannerQ.length = 0; clearTimeout(showBanner.h); $("banner").hidden = true; $("fireTag").style.visibility = "hidden";
 }, 300);
-if (DEBUG) window.__NS = { save, start, toMenu, setPaused, layout, draw, step, shoot, shotFor, launchTo, hoopAt, endRun, PHASES,
+if (DEBUG) window.__NS = { HOOP_Z, missWord, get pops() { return pops; }, get passGlow() { return passGlow; }, get cam() { return cam; }, save, start, toMenu, setPaused, layout, draw, step, shoot, shotFor, launchTo, hoopAt, endRun, PHASES,
   get state() { return state; }, get ball() { return ball; }, get hoop() { return hoop; }, get score() { return score; }, get made() { return made; }, get shots() { return shots; }, get clock() { return clock; }, set clock(v) { clock = v; },
   get streak() { return streak; }, get fire() { return fire; }, get phaseI() { return phaseI; }, get ht() { return ht; }, get spot() { return spot; }, set spot(v) { spot = v; spotK = 1; spotFrom = null; },
   setPhase(i) { phaseI = i; }, aim, dragAim, sim(on) { simOn = on; }, run(sec) { for (let i = 0; i < Math.round(sec * 60); i++) update(1 / 60); } };

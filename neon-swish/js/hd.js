@@ -16,7 +16,7 @@ export function attach(S) {
   if (!K.can3D(renderer)) throw new Error("3D mode needs WebGL 2");
   const cv = renderer.domElement; cv.setAttribute("aria-hidden", "true"); cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none";
   const c2d = document.getElementById("c"); c2d.parentNode.insertBefore(cv, c2d);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;   // soft highlights, so the neon never washes the hoop out
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0220);
   scene.environment = K.cityEnv(renderer, { sky: [0.03, 0.01, 0.08], horizon: [0.55, 0.14, 0.42], intensity: 0.9, seed: 7 });
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
@@ -43,13 +43,13 @@ export function attach(S) {
   { const cvw = document.createElement("canvas"); cvw.width = 64; cvw.height = 256; const g = cvw.getContext("2d"); g.fillStyle = "#120628"; g.fillRect(0, 0, 64, 256);
     for (let y = 0; y < 64; y++) for (let x = 0; x < 16; x++) if (R() < 0.3) { g.fillStyle = ["#ffd9a0", "#bfe6ff", "#ffb4e8", "#fff1d0"][(R() * 4) | 0]; g.globalAlpha = 0.35 + R() * 0.65; g.fillRect(x * 4 + 1, y * 4 + 1, 2, 2); }
     const wt = new THREE.CanvasTexture(cvw); wt.colorSpace = THREE.SRGBColorSpace; wt.magFilter = THREE.NearestFilter; wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
-    const n = 70, geo = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshBasicMaterial({ map: wt, color: new THREE.Color(1.5, 1.5, 1.5) });
+    const n = 70, geo = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshBasicMaterial({ map: wt, color: new THREE.Color(1.05, 1.05, 1.05) });
     const im = add(new THREE.InstancedMesh(geo, mat, n)), M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), Sc = new THREE.Vector3(), P = new THREE.Vector3();
     const tops = [];
     for (let i = 0; i < n; i++) { const z = 26 + R() * 70, x = (R() * 2 - 1) * (16 + z * 0.9), w = 3 + R() * 8, h = 10 + Math.pow(R(), 1.6) * 50; P.set(x, h / 2 - 30, -z); Sc.set(w, h + 30, w); M.compose(P, Qn, Sc); im.setMatrixAt(i, M); tops.push([x, h - 30, -z, w]); }
     // neon crowns on a few towers
     const crown = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.25, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
-    tops.forEach(([x, y, z, w], i) => { P.set(x, y + 0.2, z); Sc.set(w * 1.02, 1, w * 1.02); M.compose(P, Qn, Sc); crown.setMatrixAt(i, M); crown.setColorAt(i, lin([CY, MAG, ORANGE, VIO, GOLD][i % 5], 3)); });
+    tops.forEach(([x, y, z, w], i) => { P.set(x, y + 0.2, z); Sc.set(w * 1.02, 1, w * 1.02); M.compose(P, Qn, Sc); crown.setMatrixAt(i, M); crown.setColorAt(i, lin([CY, MAG, ORANGE, VIO, GOLD][i % 5], 1.6)); });
     add(crown); }
   scene.fog = new THREE.Fog(0x2a0838, 40, 160);
 
@@ -76,8 +76,8 @@ export function attach(S) {
   { const s = add(K.neonSign("SWISH", { color: "#ff7a1a", w: 9, glow: 2.4 })); s.position.set(-11, 12, -40); s.rotation.y = 0.25;
     const s2 = add(K.neonSign("ROOFTOP", { color: "#00e5ff", w: 7, glow: 2.2 })); s2.position.set(14, 9, -46); s2.rotation.y = -0.3; }
   add(new THREE.HemisphereLight(0x8a5ad0, 0x1a0820, 0.55));
-  const key = add(new THREE.PointLight(0xffd0b0, 18, 14, 1.6)); key.position.set(1.5, 4.5, 1);
-  const hoopLight = add(new THREE.PointLight(0xff7a1a, 10, 8, 1.8));
+  const key = add(new THREE.PointLight(0xffd0b0, 12, 14, 1.6)); key.position.set(1.5, 4.5, 1);
+  const hoopLight = add(new THREE.PointLight(0xff7a1a, 5, 8, 1.8));
 
   // ---------- the court paint: a texture of the key, the arcs and the baseline that rides under the hoop ----------
   const courtCv = document.createElement("canvas"); courtCv.width = courtCv.height = 1024;
@@ -91,6 +91,9 @@ export function attach(S) {
   { const g = arcCv.getContext("2d"), s = 1024 / 18; g.lineWidth = 7; g.strokeStyle = "#ffffff"; g.beginPath(); g.arc(512, 512, S.THREE * s, Math.PI / 2 - 1.35, Math.PI / 2 + 1.35); g.stroke(); }
   const mkPaint = (c, col) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = add(new THREE.Mesh(new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }))); m.renderOrder = 2; return m; };
   const paint = mkPaint(courtCv, lin(ORANGE, 1.4)), arc = mkPaint(arcCv, lin(CY, 1.4));
+  const rimLine = add(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.045).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })));
+  { const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 0.4).rotateX(-Math.PI / 2), rimLine.material); rimLine.add(tick); }
+  rimLine.renderOrder = 3;
   const spotRing = add(new THREE.Mesh(new THREE.RingGeometry(0.3, 0.34, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }))); spotRing.position.set(0, 0.012, 0);
 
   // ---------- the hoop: pole and arm, a glass board with a neon frame, a glowing rim, a net ----------
@@ -99,13 +102,13 @@ export function attach(S) {
   const BZ = S.BOARD_OFF, y0 = S.BOARD_Y0 - S.RIM_Y;   // positions relative to the rim's middle
   const pole = add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1, 12), metal), hoopG);
   const arm = add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.95), metal), hoopG); arm.position.set(0, y0 + 0.5, -(BZ + 0.5));
-  const glass = add(new THREE.Mesh(new THREE.BoxGeometry(S.BOARD_W, S.BOARD_H, 0.035), new THREE.MeshPhysicalMaterial({ color: 0x9fd8ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false })), hoopG);
+  const glass = add(new THREE.Mesh(new THREE.BoxGeometry(S.BOARD_W, S.BOARD_H, 0.035), new THREE.MeshPhysicalMaterial({ color: 0x0b1628, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.6, envMapIntensity: 0.35, depthWrite: false })), hoopG);
   glass.position.set(0, y0 + S.BOARD_H / 2, -BZ);
-  const frameMat = new THREE.MeshBasicMaterial({ color: lin(CY, 3) }), boxMat = new THREE.MeshBasicMaterial({ color: lin([255, 255, 255], 2.2) });
+  const frameMat = new THREE.MeshBasicMaterial({ color: lin(CY, 1.5) }), boxMat = new THREE.MeshBasicMaterial({ color: lin([255, 255, 255], 1.1) });
   const bar = (w, h, x, y, m) => { const b = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), m), hoopG); b.position.set(x, y, -BZ + 0.025); return b; };
   bar(S.BOARD_W, 0.04, 0, y0, frameMat); bar(S.BOARD_W, 0.04, 0, y0 + S.BOARD_H, frameMat); bar(0.04, S.BOARD_H, -S.BOARD_W / 2, y0 + S.BOARD_H / 2, frameMat); bar(0.04, S.BOARD_H, S.BOARD_W / 2, y0 + S.BOARD_H / 2, frameMat);
   bar(0.6, 0.03, 0, 0.47, boxMat); bar(0.03, 0.45, -0.3, 0.245, boxMat); bar(0.03, 0.45, 0.3, 0.245, boxMat); bar(0.6, 0.03, 0, 0.02, boxMat);
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: lin(ORANGE, 1.6), roughness: 0.3, metalness: 0.6 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: lin(ORANGE, 1.1), roughness: 0.3, metalness: 0.6 });
   add(new THREE.Mesh(new THREE.TorusGeometry(S.RR, S.TUBE, 12, 56).rotateX(Math.PI / 2), rimMat), hoopG);
   const brace = add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, BZ - S.RR), rimMat), hoopG); brace.position.set(0, -0.02, -(S.RR + (BZ - S.RR) / 2));
   const NS = 12, netGeo = new THREE.BufferGeometry(); netGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array((NS * 2 + NS * 2) * 2 * 3), 3));
@@ -129,6 +132,9 @@ export function attach(S) {
   const ballM = add(new THREE.Mesh(new THREE.SphereGeometry(S.BR, 36, 24), ballMat));
   const ballGlow = add(K.glowSprite(0xff7a1a, 0.9, 1.2)); ballGlow.renderOrder = 3;
   const ballShadow = add(K.blob(0.4, 0.4, 0.75));
+  // a thin line from the ball down to its shadow while it flies, so you can read how deep it is
+  const dropGeo = new THREE.BufferGeometry(); dropGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+  const dropLine = add(new THREE.LineSegments(dropGeo, new THREE.LineDashedMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, dashSize: 0.08, gapSize: 0.08, depthWrite: false }))); dropLine.frustumCulled = false;
 
   // ---------- trail, sparks, the aim guide ----------
   const TRN = 22, trail = pointsOf(TRN, 0.16), sparks = pointsOf(200, 0.2), guide = pointsOf(16, 0.09);
@@ -136,7 +142,7 @@ export function attach(S) {
   const done = (pts, n) => { pts.geometry.setDrawRange(0, n); pts.geometry.attributes.position.needsUpdate = true; pts.geometry.attributes.color.needsUpdate = true; };
 
   // ---------- post: bloom and the grade ----------
-  const post = K.post(renderer, scene, camera, { bloom: [0.85, 0.5, 0.72], vignette: 0.85, grain: 0.02 });
+  const post = K.post(renderer, scene, camera, { bloom: [0.4, 0.35, 0.95], vignette: 0.85, grain: 0.02 });
   let w = 0, h = 0;
   function size() {
     const nw = innerWidth, nh = innerHeight; if (nw === w && nh === h) return; w = nw; h = nh;
@@ -155,8 +161,8 @@ export function attach(S) {
     // hoop
     hoopG.position.copy(W3(hp.x, hp.y, hp.z));
     pole.scale.y = hp.y + y0 + 0.55; pole.position.set(0, -hp.y + pole.scale.y / 2, -(BZ + 1));
-    frameMat.color.copy(lin(fire ? RED : CY, 3 + S.boardGlow * 4)); rimMat.emissive.copy(lin(fire ? RED : ORANGE, 1.6 + S.rimGlow * 4));
-    hoopLight.position.copy(W3(hp.x, hp.y + 0.3, hp.z - 0.4)); hoopLight.color.copy(lin(fire ? RED : ORANGE, 1)); hoopLight.intensity = 10 + S.rimGlow * 12;
+    frameMat.color.copy(lin(fire ? RED : CY, 1.5 + S.boardGlow * 2.5)); rimMat.emissive.copy(lin(fire ? RED : ORANGE, 1.1 + S.rimGlow * 2.5));
+    hoopLight.position.copy(W3(hp.x, hp.y + 0.3, hp.z - 0.4)); hoopLight.color.copy(lin(fire ? RED : ORANGE, 1)); hoopLight.intensity = 5 + S.rimGlow * 6;
     shadowH.position.set(hp.x, 0.02, -(hp.z + BZ + 0.3));
     { const a = netGeo.attributes.position.array, sw = S.net.k * Math.sin(t * 22) * 0.05, drop = 0.45 + S.net.k * 0.06; let o = 0;
       const top = (i) => [Math.cos(i / NS * TAU) * S.RR, 0, -Math.sin(i / NS * TAU) * S.RR], bot = (i) => [Math.cos(i / NS * TAU) * 0.14 + sw, -drop, -Math.sin(i / NS * TAU) * 0.14], mid = (i) => { const p = top(i), r = bot(i); return [(p[0] + r[0]) / 2, -drop / 2, (p[2] + r[2]) / 2]; };
@@ -165,7 +171,10 @@ export function attach(S) {
       netGeo.attributes.position.needsUpdate = true; }
     // court paint under the hoop
     const fx = hp.x, fz = hp.z; paint.position.set(fx, 0.01, -fz); arc.position.set(fx, 0.011, -fz);
-    paint.material.color.copy(lin(fire ? RED : ORANGE, 1.3)); arc.material.color.copy(lin(CY, 1.2));
+    paint.material.color.copy(lin(fire ? RED : ORANGE, 0.75)); arc.material.color.copy(lin(CY, 0.75));
+    // the rim line on the floor under the rim, bright as the ball passes it; the shooter's ring turns blue when the shot is worth three
+    rimLine.position.set(fx, 0.014, -fz); rimLine.material.color.copy(lin([255, 255, 255], 0.55 + S.passGlow * 1.4));
+    const three = Math.hypot(hp.x, hp.z) >= S.THREE; spotRing.material.color.copy(three ? lin(CY, 1.4) : new THREE.Color(1, 1, 1)); spotRing.material.opacity = three ? 0.9 : 0.35;
     // ball
     const B = S.ballOf(), c = b.gold ? GOLD : B.c, d = b.gold ? [130, 70, 0] : B.d, k = b.gold ? "gold" : B.id;
     if (k !== skinKey) { skinKey = k; paintBall(c, d); ballGlow.material.color.copy(lin(c, 1.1)); }
@@ -173,6 +182,8 @@ export function attach(S) {
     ballM.position.copy(W3(b.x, b.y, b.z)); ballM.rotation.set(-b.rot, 0.4, 0); ballM.scale.setScalar(Math.max(0.01, appear));
     ballMat.emissive.copy(lin(fire ? RED : c, fire ? 0.35 : 0.12));
     ballGlow.position.copy(ballM.position); ballGlow.scale.setScalar(0.9 * appear); ballGlow.material.color.copy(lin(fire ? RED : c, fire ? 1.6 : 0.9));
+    { const on = !!(S.ball && S.ball.live && b.y > 0.4); dropLine.visible = on;
+      if (on) { const a = dropGeo.attributes.position.array; a.set([b.x, b.y - S.BR, -b.z, b.x, 0.02, -b.z]); dropGeo.attributes.position.needsUpdate = true; dropLine.computeLineDistances(); } }
     ballShadow.position.set(b.x, 0.015, -b.z); const hk = clamp(1 - b.y / 5, 0.15, 1); ballShadow.scale.setScalar(0.7 + (1 - hk) * 1.2); ballShadow.material.opacity = 0.8 * hk;
     // trail, sparks, guide
     const tr = S.trail, nT = Math.min(TRN, tr.length / 3); C.copy(lin(fire ? RED : c, 1));
