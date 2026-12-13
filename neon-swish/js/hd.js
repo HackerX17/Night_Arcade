@@ -16,7 +16,7 @@ export function attach(S) {
   if (!K.can3D(renderer)) throw new Error("3D mode needs WebGL 2");
   const cv = renderer.domElement; cv.setAttribute("aria-hidden", "true"); cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none";
   const c2d = document.getElementById("c"); c2d.parentNode.insertBefore(cv, c2d);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;   // soft highlights, so the neon never washes the hoop out
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;   // soft highlights, so the neon never washes the hoop out
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0220);
   scene.environment = K.cityEnv(renderer, { sky: [0.03, 0.01, 0.08], horizon: [0.55, 0.14, 0.42], intensity: 0.9, seed: 7 });
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);

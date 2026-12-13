@@ -13,7 +13,7 @@ export function attach(S) {
   if (!K.can3D(renderer)) throw new Error("3D mode needs WebGL 2");
   const cv = renderer.domElement; cv.setAttribute("aria-hidden", "true"); cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none";
   const c2d = document.getElementById("c"); c2d.parentNode.insertBefore(cv, c2d);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;   // soft highlights, so the glow never washes out what you play
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x090320);
   scene.environment = K.cityEnv(renderer, { sky: [0.03, 0.01, 0.08], horizon: [0.45, 0.16, 0.6], intensity: 0.9, seed: 23 });
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
@@ -155,7 +155,7 @@ export function attach(S) {
   const sparks = add(new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.07, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, map: K.softTexture() })));
   sparks.frustumCulled = false;
 
-  const post = K.post(renderer, scene, camera, { bloom: [0.85, 0.5, 0.72], vignette: 0.8, grain: 0.018 });
+  const post = K.post(renderer, scene, camera, { bloom: [0.48, 0.35, 0.9], vignette: 0.8, grain: 0.018 });
   let w = 0, h = 0;
   function size() {
     const nw = innerWidth, nh = innerHeight; if (nw === w && nh === h) return; w = nw; h = nh;

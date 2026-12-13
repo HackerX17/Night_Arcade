@@ -17,7 +17,7 @@ export function attach(S) {
   if (!K.can3D(renderer)) throw new Error("3D mode needs WebGL 2");
   const cv = renderer.domElement; cv.setAttribute("aria-hidden", "true"); cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none";
   const c2d = document.getElementById("c"); c2d.parentNode.insertBefore(cv, c2d);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;   // soft highlights, so the glow never washes out what you play
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07021f);
   const camera = new THREE.PerspectiveCamera(30, 1, 10, 40000);
   const lin = (c, k = 1) => new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace).multiplyScalar(k);
@@ -82,7 +82,7 @@ export function attach(S) {
   const hearts = pointsOf(MAXB + MAXSH, 1), links = linesOf(MAXL + MAXSH);
   const ret = add(new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff6ec, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })));
 
-  const post = K.post(renderer, scene, camera, { bloom: [0.9, 0.5, 0.72], vignette: 0.7, grain: 0.016 });
+  const post = K.post(renderer, scene, camera, { bloom: [0.5, 0.35, 0.9], vignette: 0.7, grain: 0.016 });
 
   // ---------- the camera: looking down at the pond at an angle, the whole pond fitted into the room under the HUD ----------
   let W = 0, H = 0, FW0 = 0, FH0 = 0, rect = null, d = 1000, offX = 0, offY = 0;
