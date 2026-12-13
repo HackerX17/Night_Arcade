@@ -1373,7 +1373,7 @@ if (DEBUG && /shot/.test(location.hash)) setTimeout(() => {
   const perfect = (frac) => { N.run(0.6); if (N.state !== "ready") N.run(3); const h0 = N.hoop, ft = N.launchTo(h0.x, h0.y, h0.z).ft, p = N.hoopAt(N.ht + ft); N.shoot(p.x, p.z); N.run(ft * frac); };
   for (let k = 0; k < 3; k++) { perfect(1); N.run(3); }
   N.clock = 31.4; N.spot = { x: -1.6, z: 4.2 }; perfect(0.8);
-  bannerQ.length = 0; clearTimeout(showBanner.h); $("banner").hidden = true;
+  bannerQ.length = 0; clearTimeout(showBanner.h); $("banner").hidden = true; $("fireTag").style.visibility = "hidden";
 }, 300);
 if (DEBUG) window.__NS = { save, start, toMenu, setPaused, layout, draw, step, shoot, shotFor, launchTo, hoopAt, endRun, PHASES,
   get state() { return state; }, get ball() { return ball; }, get hoop() { return hoop; }, get score() { return score; }, get made() { return made; }, get shots() { return shots; }, get clock() { return clock; }, set clock(v) { clock = v; },
