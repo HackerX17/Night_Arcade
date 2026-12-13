@@ -1,0 +1,1383 @@
+<meta charset="utf-8">
+<script src="../shared/gfx.js" data-game="cross"></script>
+<script type="importmap">{ "imports": { "three": "../shared/na3d/three.module.min.js" } }</script>
+<title>Crosswire</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#06021a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Jost:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one canvas draws the city lanes, the traffic and the drone; HTML holds the distance, the coins, the banners and the screens. */
+:root {
+  --bg: #06021a; --cream: #f4ffe6; --accent: #b6ff00; --cyan: #00e5ff; --gold: #ffd23f; --mag: #ff2bd6; --violet: #b46bff; --ember: #ff2e4d; --orange: #ff7a1a;
+  --display: "Audiowide", "Arial Black", system-ui, sans-serif;
+  --body: "Jost", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--bg); color: var(--cream); font-family: var(--body); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+#safe { position: fixed; left: 0; top: 0; width: 1px; height: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); visibility: hidden; pointer-events: none; }
+.hbtns { position: fixed; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+body:has(.overlay:not([hidden])) .hbtns { display: none; }
+.iconbtn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(244,255,230,.5); background: rgba(6,2,26,.7); color: var(--cream); cursor: pointer; display: inline-grid; place-items: center; padding: 0; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.iconbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.iconbtn:focus-visible, .cta:focus-visible, .dr:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+/* HUD: the distance in the middle, the coins on the left */
+#hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.pill { border-radius: 16px; background: rgba(6,2,26,.64); border: 1px solid rgba(255,255,255,.13); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#sBox { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); min-width: 104px; box-sizing: border-box; padding: 6px 16px 7px; text-align: center; }
+#sVal { display: block; font: 400 28px/1.05 var(--display); color: #f2ffd8; letter-spacing: .03em; text-shadow: 0 0 10px rgba(182,255,0,.8), 0 0 26px rgba(182,255,0,.35); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#sSub { display: block; margin-top: 3px; font: 800 10.5px var(--body); letter-spacing: .18em; text-transform: uppercase; color: rgba(244,255,230,.74); white-space: nowrap; }
+#cBox { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 8px); padding: 6px 12px 7px; min-width: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; }
+#cBox i { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 38% 35%, #fff8d0, #ffd23f 45%, #b07400); box-shadow: 0 0 10px rgba(255,210,63,.8); }
+#cVal { font: 400 20px/1.1 var(--display); color: #fff1c0; text-shadow: 0 0 8px rgba(255,210,63,.6); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 400px) { #sBox { min-width: 90px; padding: 5px 12px 6px; } #sVal { font-size: 24px; } #cBox { padding: 5px 10px 6px; } #cVal { font-size: 17px; } }
+#hint { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: rgba(6,2,26,.74); border: 1px solid rgba(182,255,0,.55); font: 800 12px var(--body); letter-spacing: .2em; text-transform: uppercase; color: #eaffc8; text-shadow: 0 0 8px rgba(182,255,0,.6); pointer-events: none; white-space: nowrap; animation: hintP 1.6s ease-in-out infinite; }
+@keyframes hintP { 50% { opacity: .55; } }
+#banner { --bc: #b6ff00; position: fixed; z-index: 6; left: 50%; top: var(--by, 34%); transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 8px; max-width: 94vw; text-align: center; pointer-events: none; }
+#banner b { font: 400 clamp(26px, 7.4vw, 52px)/1.05 var(--display); letter-spacing: .04em; color: #fff; text-shadow: 0 0 12px var(--bc), 0 0 36px var(--bc); white-space: nowrap; }
+#banner span { font: 800 clamp(12px, 3.3vw, 16px)/1.25 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--cream); text-shadow: 0 0 6px rgba(0,0,0,.95), 0 0 14px var(--bc); max-width: 30ch; text-wrap: balance; }
+#banner span:empty { display: none; }
+#banner.go { animation: bannerIn 2.2s ease-out forwards; }
+@keyframes bannerIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.97); } }
+/* overlays */
+.overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 22px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 22px) max(16px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(ellipse at 50% 40%, rgba(20,40,30,.35), rgba(4,1,18,.86) 72%); overflow-y: auto; }
+.overlay::before, .overlay::after { content: ""; flex: 1 0 0; }
+.overlay.result { background: radial-gradient(ellipse at 50% 40%, rgba(24,40,20,.86), rgba(4,1,18,.94) 70%); }
+.logo { margin: 0; font: 400 clamp(34px, min(10vw, 9vh), 80px)/1 var(--display); letter-spacing: .05em; color: #efffd0; text-shadow: 0 0 6px var(--accent), 0 0 22px var(--accent), 0 0 48px rgba(182,255,0,.45); text-wrap: balance; }
+.logo em { font-style: normal; color: #ffd9f6; text-shadow: 0 0 6px var(--mag), 0 0 22px var(--mag), 0 0 46px rgba(255,43,214,.45); }
+.tag { margin: 0; max-width: 40ch; font-size: 16px; line-height: 1.45; opacity: .95; text-wrap: balance; }
+.cta { min-height: 44px; font: 800 16px var(--body); letter-spacing: .12em; text-transform: uppercase; color: #10200a; border: 0; border-radius: 999px; padding: 14px 40px; min-width: 210px; cursor: pointer;
+  background: linear-gradient(90deg, #00e5ff, #b6ff00 55%, #ffd23f); box-shadow: 0 0 18px rgba(182,255,0,.45), 0 0 34px rgba(0,229,255,.2), inset 0 1px 0 rgba(255,255,255,.4); }
+.cta.ghost { color: #fff; background: rgba(10,4,34,.62); box-shadow: inset 0 0 0 2px rgba(255,255,255,.32); font-size: 14px; padding: 11px 30px; }
+.cta.music { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .cta.music svg { width: 16px; height: 16px; fill: currentColor; }
+.cta:active, .dr:active { transform: translateY(1px) scale(.98); }
+.ctarow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.sub { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.how { max-width: 52ch; font-size: 14px; line-height: 1.5; text-align: left; background: rgba(6,2,26,.6); border: 1px solid rgba(255,255,255,.12); padding: 10px 16px; border-radius: 16px; }
+.how b { color: #d8ff8a; }
+/* the drone hangar: every drone, locked ones show their price in coins */
+.drones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0; padding: 0; list-style: none; }
+.dr { width: 54px; height: 60px; border-radius: 14px; border: 0; padding: 5px 0 0; cursor: pointer; display: grid; justify-items: center; align-content: start; gap: 4px; color: #fff; background: rgba(10,4,34,.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); font: 800 9px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; }
+.dr i { width: 30px; height: 26px; display: block; background: var(--dc); filter: drop-shadow(0 0 5px var(--dc)); -webkit-mask: var(--shape) center/contain no-repeat; mask: var(--shape) center/contain no-repeat; }
+.dr[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #d8ff8a, 0 0 14px rgba(182,255,0,.45); background: rgba(30,50,20,.8); }
+.dr.buy { box-shadow: inset 0 0 0 2px rgba(255,210,63,.75); }
+.dr.locked { cursor: default; opacity: .45; } .dr.locked i { filter: grayscale(.8) brightness(.6); }
+.drwrap { display: grid; gap: 8px; justify-items: center; }
+.drwrap h3 { margin: 0; font: 800 11px var(--body); letter-spacing: .24em; text-transform: uppercase; color: rgba(244,255,230,.72); }
+.result h2, #pauseMenu h2 { margin: 0; font: 400 clamp(26px, 7vw, 46px) var(--display); color: #fff; text-shadow: 0 0 12px var(--accent), 0 0 30px var(--cyan); text-wrap: balance; }
+.big { font: 400 clamp(38px, 10vw, 72px)/1 var(--display); color: #f2ffd8; text-shadow: 0 0 16px rgba(182,255,0,.8), 0 0 40px rgba(182,255,0,.3); font-variant-numeric: tabular-nums; }
+.note { max-width: 46ch; font-size: 13px; opacity: .85; margin: 0; line-height: 1.45; } .note.gold { color: var(--gold); opacity: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: min(340px, 100%); }
+.stats li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 7px 14px; border-radius: 12px; background: rgba(6,2,26,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); text-align: left; }
+.stats span { font: 700 14px var(--body); color: rgba(244,255,230,.82); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats b { font: 400 17px var(--display); color: var(--cyan); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats li.gold b { color: var(--gold); }
+.mlist { width: min(360px, 100%); box-sizing: border-box; padding: 12px 14px; border-radius: 16px; background: rgba(6,2,26,.6); border: 1px solid rgba(255,255,255,.12); }
+.mlist h3 { margin: 0 0 8px; font: 800 11px var(--body); letter-spacing: .24em; text-transform: uppercase; color: rgba(244,255,230,.72); }
+.mlist .stats { width: 100%; } .mlist .stats li { padding: 5px 10px; background: rgba(255,255,255,.03); }
+@media (max-height: 560px) {
+  .overlay { gap: 8px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  .logo { font-size: clamp(26px, 9vh, 42px); } .tag, .how { font-size: 13px; } .cta { padding: 10px 30px; font-size: 14px; } .big { font-size: clamp(30px, 11vh, 48px); }
+  .stats li { padding: 5px 12px; } .stats b { font-size: 15px; } .dr { width: 48px; height: 52px; } .dr i { width: 26px; height: 22px; }
+  .result h2, #pauseMenu h2 { font-size: clamp(24px, 7vh, 34px); } #banner b { font-size: clamp(24px, 8vh, 36px); }
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 760px) {
+  #menu { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 480px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
+  #menu::before, #menu::after { display: none; }
+  #menu > * { justify-self: center; }
+  #menu .logo { grid-area: 1 / 1; } #menu .tag { grid-area: 2 / 1; } #menu #playBtn { grid-area: 3 / 1; } #menu #bestLine { grid-area: 4 / 1; } #menu > .music { grid-area: 5 / 1; }
+  #menu .how { grid-area: 1 / 2 / 3 / 3; align-self: end; } #menu .drwrap { grid-area: 3 / 2 / 5 / 3; align-self: center; } #menu .gfx-row { grid-area: 5 / 2 / 6 / 3; align-self: start; }
+  #pauseMenu, #result { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 400px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
+  #pauseMenu::before, #pauseMenu::after, #result::before, #result::after { display: none; }
+  #pauseMenu > *, #result > * { justify-self: center; }
+  #pauseMenu h2 { grid-area: 1 / 1; } #resume { grid-area: 2 / 1; } #restart { grid-area: 3 / 1; } #toMenu { grid-area: 4 / 1; } #pauseMenu .mlist { grid-area: 1 / 2 / 5 / 3; align-self: center; } #pauseMenu .gfx-row { grid-area: 5 / 1 / 6 / 3; }
+  #result h2 { grid-area: 1 / 1; } #resScore { grid-area: 2 / 1; } #resSub { grid-area: 3 / 1; } #resBest { grid-area: 4 / 1; } #result .ctarow { grid-area: 5 / 1; } #resStats { grid-area: 1 / 2 / 6 / 3; align-self: center; }
+}
+@media (min-aspect-ratio: 5/4) and (min-height: 561px) and (max-height: 760px) { #menu .logo { font-size: clamp(30px, 6.6vh, 48px); } }
+@media (max-height: 420px) { #menu .tag { display: none; } #menu .how { font-size: 12px; line-height: 1.38; padding: 8px 12px; } }
+@media (prefers-reduced-motion: reduce) { .cta:active, .dr:active { transform: none; } #banner.go { animation-duration: .01s; opacity: 0; } #hint { animation: none; } }
+</style>
+
+<div id="safe"></div>
+<canvas id="c" aria-label="Crosswire: a delivery drone hopping across neon city lanes of traffic, trains, canals and laser fences at night."></canvas>
+<div id="hud" hidden>
+  <div id="sBox" class="pill"><b id="sVal">0</b><span id="sSub">Lanes</span></div>
+  <div id="cBox" class="pill"><i></i><b id="cVal">0</b></div>
+</div>
+<div id="hint" hidden></div>
+<div id="banner" hidden><b></b><span></span></div>
+<div class="hbtns">
+  <button class="iconbtn" data-am-open aria-label="Music and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg></button>
+  <button class="iconbtn" id="pauseBtn" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg></button>
+</div>
+
+<div class="overlay" id="menu">
+  <h1 class="logo">CROSS<em>WIRE</em></h1>
+  <p class="tag">Hop a delivery drone across a neon city: traffic, trains, canals and laser fences. It only gets faster.</p>
+  <button class="cta" id="playBtn">Fly</button>
+  <p class="sub" id="bestLine" hidden></p>
+  <div class="how" id="how"></div>
+  <div class="drwrap"><h3 id="drHead">Your drone</h3><ul class="drones" id="drones" aria-label="Drones"></ul></div>
+  <button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button>
+</div>
+<div class="overlay result" id="pauseMenu" hidden>
+  <h2>Paused</h2>
+  <button class="cta" id="resume">Resume</button>
+  <button class="cta ghost" id="restart">Start over</button>
+  <button class="cta ghost" id="toMenu">Main menu</button>
+  <div class="mlist"><h3>This flight</h3><ul class="stats" id="pauseStats"></ul></div>
+  <button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button>
+</div>
+<div class="overlay result" id="result" hidden>
+  <h2 id="resTitle">Crashed</h2>
+  <div class="big" id="resScore">0</div>
+  <p class="note gold" id="resSub"></p>
+  <p class="note" id="resBest"></p>
+  <ul class="stats" id="resStats"></ul>
+  <div class="ctarow"><button class="cta" id="again">Fly again</button><button class="cta ghost" id="resMenu">Main menu</button></div>
+</div>
+<!-- arcade-music:start · generated from shared/arcade-music.html by tools/sync-music.py; edit that file, then run the script -->
+<style>
+#am-root[hidden], #am-root .am-hide { display: none !important; }
+#am-root { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(4, 5, 10, .58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3f5fb; text-align: left;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); touch-action: none; }
+#am-root #am-sheet { width: min(520px, 100%); max-height: min(90vh, 700px); display: flex; flex-direction: column; gap: 12px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  background: #15171f; border: 1px solid rgba(255, 255, 255, .12); border-bottom: 0; border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .55); padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 600px) and (min-height: 520px) { #am-root { align-items: center; } #am-root #am-sheet { border-radius: 20px; border-bottom: 1px solid rgba(255, 255, 255, .12); } }
+/* phones on their side: two columns (player on the left, songs on the right) so everything fits the short screen */
+@media (min-width: 600px) and (max-height: 519px) {
+  #am-root { align-items: center; }
+  #am-root #am-sheet { width: min(780px, 100%); max-height: calc(100vh - 16px); border-radius: 18px; border-bottom: 1px solid rgba(255, 255, 255, .12);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; gap: 8px 18px; padding: 12px 16px; }
+  #am-root .am-head { grid-column: 1 / -1; }
+  #am-root .am-sound { grid-column: 1; grid-row: 2; }
+  #am-root .am-apps { grid-column: 1; grid-row: 3 / 5; align-self: start; }
+  #am-root .am-note { grid-column: 1; grid-row: 5; align-self: end; }
+  #am-root .am-files-h { grid-column: 2; grid-row: 2; }
+  #am-root .am-now { grid-column: 2; grid-row: 3; align-self: start; padding: 10px; gap: 8px; }
+  #am-root #am-list { grid-column: 2; grid-row: 4; min-height: 64px; max-height: none; }
+  #am-root .am-foot { grid-column: 2; grid-row: 5; }
+}
+#am-root * { box-sizing: border-box; }
+#am-root button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#am-root button:focus-visible, #am-root input:focus-visible + span, #am-root label:focus-within { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#am-root .am-head h2 { margin: 0; font: 700 20px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .01em; }
+#am-root .am-icon { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
+  display: inline-grid; place-items: center; padding: 0; flex: none; }
+#am-root .am-icon svg { width: 18px; height: 18px; fill: currentColor; }
+#am-root .am-icon[aria-pressed="true"] { background: #8fb8ff; color: #0b1020; border-color: #8fb8ff; }
+#am-root .am-note { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .66); }
+#am-root .am-now { flex: none; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+#am-root #am-np { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 21px; }
+#am-root #am-np small { display: block; font-weight: 500; font-size: 12px; color: rgba(243, 245, 251, .6); }
+#am-root .am-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+#am-root .am-bar i { display: block; height: 100%; width: 0; background: #8fb8ff; }
+#am-root .am-ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+#am-root .am-ctrls .am-big { width: 52px; height: 52px; background: #f3f5fb; color: #0b1020; border: 0; }
+#am-root .am-ctrls .am-big svg { width: 22px; height: 22px; }
+#am-root .am-vol { margin-left: auto; flex: 1 1 72px; max-width: 200px; display: flex; align-items: center; gap: 6px; color: rgba(243, 245, 251, .7); }
+#am-root .am-vol svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+#am-root .am-vol input { flex: 1; width: 100%; min-width: 0; margin: 0; accent-color: #8fb8ff; }
+#am-root #am-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  min-height: 104px; flex: 1 0 auto; max-height: 40vh; border-top: 1px solid rgba(255, 255, 255, .08); }
+#am-root #am-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+#am-root .am-track { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 11px 4px; display: flex; align-items: center; gap: 10px; }
+#am-root .am-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#am-root .am-track i { flex: none; width: 18px; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; color: rgba(243, 245, 251, .45); font-style: normal; font-size: 12px; }
+#am-root .am-track i b { width: 3px; background: #8fb8ff; border-radius: 1px; height: 30%; }
+#am-root .am-on .am-track { color: #b8d0ff; font-weight: 700; }
+#am-root .am-playing .am-track i b { animation: am-eq .9s ease-in-out infinite alternate; }
+#am-root .am-playing .am-track i b:nth-child(2) { animation-delay: -.3s; } #am-root .am-playing .am-track i b:nth-child(3) { animation-delay: -.6s; }
+@keyframes am-eq { from { height: 25%; } to { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { #am-root .am-playing .am-track i b { animation: none; height: 70%; } }
+#am-root .am-del { background: none; border: 0; width: 40px; height: 40px; border-radius: 50%; color: rgba(243, 245, 251, .5); }
+#am-root .am-del:hover { color: #ff9b8f; background: rgba(255, 255, 255, .06); }
+#am-root #am-list li.am-empty { display: block; padding: 14px 4px; color: rgba(243, 245, 251, .7); font-size: 14px; line-height: 1.45; }
+#am-root .am-empty b { color: #f3f5fb; }
+#am-root .am-ctrls .am-big.am-pulse { animation: am-pulse 1.1s ease-in-out infinite; }
+@keyframes am-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(143, 184, 255, .75); } 50% { box-shadow: 0 0 0 12px rgba(143, 184, 255, 0); } }
+#am-root .am-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#am-root .am-add { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 999px; background: #8fb8ff; color: #0b1020; font-weight: 700; cursor: pointer; }
+#am-root .am-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }   /* the tap lands on the real file input */
+#am-root #am-msg { font-size: 13px; color: rgba(243, 245, 251, .7); flex: 1; min-width: 140px; }
+#am-root .am-apps { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; flex: none; border-radius: 14px; background: linear-gradient(135deg, rgba(143, 184, 255, .18), rgba(255, 255, 255, .04)); border: 1px solid rgba(143, 184, 255, .32); }
+#am-root .am-apps h3, #am-root .am-files-h { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-appbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+#am-root .am-app { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 999px;
+  background: #f3f5fb; color: #0b1020; font-weight: 700; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+#am-root .am-app:first-child { background: #8fb8ff; }
+#am-root .am-app svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+#am-root .am-app:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-tip { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-sound { display: flex; flex-direction: column; gap: 10px; flex: none; }
+#am-root .am-sound h3 { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+#am-root .am-seg button { flex: 1 1 0; min-width: 0; border: 0; border-radius: 999px; padding: 9px 6px; background: none; font-weight: 700; color: rgba(243, 245, 251, .78); white-space: nowrap; }
+#am-root .am-seg button[aria-checked="true"] { background: #8fb8ff; color: #0b1020; }
+#am-root .am-gm { display: flex; align-items: center; gap: 12px; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-gm .am-vol { margin-left: auto; }
+#am-root .am-fx { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
+#am-root .am-switch { position: relative; width: 52px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .2); }
+#am-root .am-switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #f3f5fb; transition: transform .15s; }
+#am-root .am-switch[aria-checked="true"] { background: #8fb8ff; }
+#am-root .am-switch[aria-checked="true"] i { transform: translateX(22px); }
+/* your own music only shows when it's the music you picked */
+#am-root .am-notmine .am-apps, #am-root .am-notmine .am-files-h, #am-root .am-notmine .am-note, #am-root .am-notmine .am-now, #am-root .am-notmine #am-list, #am-root .am-notmine .am-foot { display: none; }
+.pad-focus { outline: 3px solid #00f0ff !important; outline-offset: 3px !important; box-shadow: 0 0 0 6px rgba(0, 240, 255, .25), 0 0 22px rgba(0, 240, 255, .55) !important; }
+</style>
+<div id="am-root" hidden role="dialog" aria-modal="true" aria-labelledby="am-title">
+  <div id="am-sheet">
+    <div class="am-head"><h2 id="am-title">Music &amp; sound</h2><button class="am-icon" id="am-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></div>
+    <section class="am-sound" aria-labelledby="am-sound-h">
+      <h3 id="am-sound-h">Music</h3>
+      <div class="am-seg" role="radiogroup" aria-labelledby="am-sound-h">
+        <button type="button" role="radio" data-src="game" aria-checked="true">Game music</button>
+        <button type="button" role="radio" data-src="my" aria-checked="false">My music</button>
+        <button type="button" role="radio" data-src="off" aria-checked="false">Off</button>
+      </div>
+      <div class="am-gm" id="am-gm"><span id="am-style"></span><label class="am-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-gvol" min="0" max="100" step="1" aria-label="Game music volume"></label></div>
+      <div class="am-fx"><span id="am-sfx-l">Sound effects</span><button type="button" class="am-switch" id="am-sfx" role="switch" aria-checked="true" aria-labelledby="am-sfx-l"><i></i></button></div>
+    </section>
+    <section class="am-apps" aria-labelledby="am-apps-h">
+      <h3 id="am-apps-h">Play from your music app</h3>
+      <div class="am-appbtns" id="am-apps"></div>
+      <p class="am-tip" id="am-tip">Start a song there, then come back: it keeps playing under the game.</p>
+    </section>
+    <h3 class="am-files-h">Or play music files</h3>
+    <p class="am-note">Songs saved as files on this device. They stay in this browser, never uploaded.</p>
+    <div class="am-now">
+      <div id="am-np">Nothing playing</div>
+      <div class="am-bar"><i id="am-prog"></i></div>
+      <div class="am-ctrls">
+        <button class="am-icon" id="am-prev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z"/></svg></button>
+        <button class="am-icon am-big" id="am-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path id="am-play-ico" d="M8 5v14l11-7z"/></svg></button>
+        <button class="am-icon" id="am-next" type="button" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+        <button class="am-icon" id="am-shuf" type="button" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M14.8 4H20v5.2l-1.9-1.9-3.4 3.4-1.4-1.4 3.4-3.4zM4 5.4 5.4 4 20 18.6V14h0l-1.9 1.9-3.3-3.3 1.4-1.4 3.3 3.3L20 14v6h-5.2l1.9-1.9L4 5.4zM9.9 13.5l1.4 1.4L5.4 20.8 4 19.4z"/></svg></button>
+        <label class="am-vol" id="am-volwrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-volume" min="0" max="100" step="1" aria-label="Music volume"></label>
+      </div>
+    </div>
+    <ul id="am-list" aria-label="Your songs"></ul>
+    <div class="am-foot"><label class="am-add" tabindex="0">+ Add music files<input type="file" id="am-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm" multiple></label><span id="am-msg" role="status" aria-live="polite"></span></div>
+  </div>
+</div>
+<script>
+// players who ask their system for reduced motion get gentle screen shake and flashes in every game
+window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+// My music: play your own songs while any arcade game runs. Songs live in IndexedDB (shared by every page on the same site),
+// settings in localStorage; when you move to another game, the music picks up again on your first tap there.
+(() => {
+  "use strict";
+  const KEY = "arcade-music", $ = (id) => document.getElementById(id);
+  const root = $("am-root"), list = $("am-list"), msgEl = $("am-msg"), playBtn = $("am-play"), playIco = $("am-play-ico");
+  const PLAY = "M8 5v14l11-7z", PAUSE = "M6 5h4v14H6zm8 0h4v14h-4z";
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const st = Object.assign({ volume: 0.8, shuffle: false, id: null, playing: false, time: 0 }, read());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage blocked */ } };
+  // Music & sound: which music plays (the game's own, yours, or none) and whether the games play their sound effects; shared by every game
+  const SKEY = "arcade-sound";
+  const scfg = Object.assign({ source: st.playing ? "my" : "game", sfx: true, vol: 0.7 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+  const ssave = () => { try { localStorage.setItem(SKEY, JSON.stringify(scfg)); } catch (e) { /* storage blocked */ } };
+  if (!["game", "my", "off"].includes(scfg.source)) { scfg.source = st.id ? "my" : "game"; ssave(); }   // repair a setting an older version could save wrongly
+  let db = null, tracks = [], cur = -1, opener = null, msgT = 0;
+  // ---------- storage ----------
+  const idb = (mode, fn) => dbReady.then(() => new Promise((res) => {
+    if (!db) return res(null);
+    try { const tx = db.transaction("tracks", mode), out = fn(tx.objectStore("tracks")); tx.oncomplete = () => res(out && "result" in out ? out.result : true); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); }
+  }));
+  const openDB = () => new Promise((res) => {
+    try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore("tracks", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null); }
+    catch (e) { res(null); }
+  });
+  const dbReady = openDB().then((d) => { db = d; });
+  // ---------- players ----------
+  // Songs play through an <audio> element. If a page won't stream a local file that way (some embedded views block it),
+  // the song is decoded and played with Web Audio instead.
+  class WebAudioPlayer extends EventTarget {
+    constructor() {
+      super(); const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+      this.buf = null; this.node = null; this.t0 = 0; this.off = 0; this.paused = true; this.ended = false; this.ready = Promise.resolve(); this.timer = 0;
+    }
+    get duration() { return this.buf ? this.buf.duration : NaN; }
+    get currentTime() { return this.paused || !this.buf ? this.off : Math.min(this.buf.duration, this.off + this.ctx.currentTime - this.t0); }
+    set currentTime(x) { const was = !this.paused; this.halt(); this.off = Math.max(0, +x || 0); if (was) this.run(); }
+    get volume() { return this.gain.gain.value; }
+    set volume(v) { this.gain.gain.value = v; }
+    load(blob) {
+      this.pause(); this.buf = null; this.off = 0; this.ended = false;
+      const my = this.ready = blob.arrayBuffer()
+        .then((data) => new Promise((res, rej) => this.ctx.decodeAudioData(data, res, rej)))
+        .then((buf) => { if (this.ready === my) { this.buf = buf; this.dispatchEvent(new Event("loadedmetadata")); } });
+      my.catch(() => { if (this.ready === my) this.dispatchEvent(new Event("error")); });
+      return my;
+    }
+    async play() {
+      await this.ready;
+      if (!this.buf) throw new DOMException("No song loaded", "NotSupportedError");
+      if (this.ctx.state !== "running") {
+        await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+        if (this.ctx.state !== "running") throw new DOMException("Sound needs a tap", "NotAllowedError");
+      }
+      if (!this.paused) return;
+      this.paused = false; this.ended = false; this.run(); this.dispatchEvent(new Event("play"));
+    }
+    pause() { if (this.paused) return; this.off = this.currentTime; this.halt(); this.paused = true; this.dispatchEvent(new Event("pause")); }
+    run() {
+      const n = this.ctx.createBufferSource(); n.buffer = this.buf; n.connect(this.gain);
+      n.onended = () => { if (n !== this.node) return; this.halt(); this.paused = true; this.off = 0; this.ended = true; this.dispatchEvent(new Event("pause")); this.dispatchEvent(new Event("ended")); };
+      this.t0 = this.ctx.currentTime; n.start(0, Math.min(this.off, Math.max(0, this.buf.duration - 0.05))); this.node = n;
+      clearInterval(this.timer); this.timer = setInterval(() => this.dispatchEvent(new Event("timeupdate")), 500);
+    }
+    halt() { clearInterval(this.timer); const n = this.node; this.node = null; if (n) { n.onended = null; try { n.stop(); } catch (e) { /* already stopped */ } } }
+  }
+  const el = new Audio(); el.preload = "auto";
+  let out = el, wa = null, quiet = false, leaving = false, unlocked = false, wantPlay = false;
+  const urls = new Map(), urlOf = (t) => { if (!urls.has(t.id)) urls.set(t.id, URL.createObjectURL(t.blob)); return urls.get(t.id); };
+  // ---------- music apps: a web page can't reach the phone's music library, but it can open the music app itself ----------
+  const UA = navigator.userAgent || "", IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), ANDROID = /Android/i.test(UA);
+  const intent = (path, scheme, pkg, fallback) => `intent://${path}#Intent;scheme=${scheme};package=${pkg};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+  const APPS = IOS ? [["Apple Music", "music://"], ["Spotify", "spotify://"], ["YouTube Music", "https://music.youtube.com/", 1]]
+    : ANDROID ? [["YouTube Music", intent("music.youtube.com/", "https", "com.google.android.apps.youtube.music", "https://music.youtube.com/")],
+      ["Spotify", intent("open", "spotify", "com.spotify.music", "https://open.spotify.com/")],
+      ["Apple Music", intent("music.apple.com/", "https", "com.apple.android.music", "https://music.apple.com/")]]
+    : [["Spotify", "https://open.spotify.com/", 1], ["Apple Music", "https://music.apple.com/", 1], ["YouTube Music", "https://music.youtube.com/", 1]];
+  const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>';
+  $("am-apps").innerHTML = APPS.map(([name, href, tab]) => `<a class="am-app" href="${href}"${tab ? ' target="_blank" rel="noopener"' : ""}>${NOTE}${name}</a>`).join("");
+  if (!IOS && !ANDROID) $("am-tip").textContent = "Opens the web player in a new tab. Start a song there, then come back here to play.";
+  // iPhone: until you play your own songs, the games' sounds mix with music from other apps instead of stopping it
+  const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* not supported */ } };
+  session("ambient");
+  // ---------- ui ----------
+  const say = (t, ms = 7000) => { msgEl.textContent = t; clearTimeout(msgT); if (t) msgT = setTimeout(() => { msgEl.textContent = ""; }, ms); };
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const isPlaying = () => !out.paused && !quiet && cur >= 0;
+  function render() {
+    const playing = isPlaying();
+    playIco.setAttribute("d", playing ? PAUSE : PLAY); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+    $("am-shuf").setAttribute("aria-pressed", String(st.shuffle));
+    const t = tracks[cur];
+    $("am-np").innerHTML = t ? `${esc(t.name)}<small>${playing ? "Playing" : "Paused"} · song ${cur + 1} of ${tracks.length}</small>` : tracks.length ? `Ready<small>${tracks.length} song${tracks.length === 1 ? "" : "s"} · press play</small>` : "Nothing playing<small>Add music files to play them here</small>";
+    if (!tracks.length) {
+      list.innerHTML = `<li class="am-empty"><b>No music files yet.</b> ${IOS ? "On iPhone, “Add music files” opens the Files app, so it only finds songs saved there as files (MP3 or M4A). Songs in Apple Music or Spotify are copy-protected and can’t be added to a game: play them with the buttons above instead." : ANDROID ? "“Add music files” lets you pick songs saved on your phone (MP3, M4A and more). Songs in Spotify or YouTube Music can’t be added to a game: play them with the buttons above instead." : "“Add music files” lets you pick songs from this computer, such as MP3 or M4A files."}</li>`;
+      return;
+    }
+    list.innerHTML = tracks.map((tr, i) => `<li class="${i === cur ? "am-on" : ""} ${i === cur && playing ? "am-playing" : ""}"><button class="am-track" type="button" data-i="${i}"><i aria-hidden="true">${i === cur ? "<b></b><b></b><b></b>" : i + 1}</i><span>${esc(tr.name)}</span></button><button class="am-del" type="button" data-del="${i}" aria-label="Remove ${esc(tr.name)}">✕</button></li>`).join("");
+  }
+  function emit() { window.dispatchEvent(new CustomEvent("arcademusic", { detail: { playing: isPlaying() } })); }
+  function media(t) {
+    if (!("mediaSession" in navigator)) return;
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: "My music", album: document.title }); } catch (e) { /* not supported */ }
+  }
+  // ---------- playback ----------
+  function loadTrack(t) { if (out === el) el.src = urlOf(t); else wa.load(t.blob); }
+  function start() {
+    quiet = false; wantPlay = true; session("playback");
+    if (cur >= 0 && out === el && (!el.getAttribute("src") || el.src === SILENCE)) loadTrack(tracks[cur]);   // never "play" an empty player
+    const p = out.play();
+    if (p && p.catch) p.catch((err) => {
+      if (err && err.name === "NotAllowedError") { playBtn.classList.add("am-pulse"); say("Tap ▶ to start the music.", 15000); }
+      render();
+    });
+  }
+  function playIndex(i, at = 0) {
+    if (!tracks.length) return;
+    cur = ((i % tracks.length) + tracks.length) % tracks.length; const t = tracks[cur];
+    quiet = false; loadTrack(t); out.volume = st.volume; st.id = t.id; st.time = at; save();
+    if (at > 0) out.addEventListener("loadedmetadata", () => { try { out.currentTime = Math.min(at, (out.duration || at) - 1); } catch (e) { /* not seekable */ } }, { once: true });
+    start(); media(t); render();
+  }
+  const pickNext = () => (st.shuffle && tracks.length > 1 ? (cur + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : cur + 1);
+  function toggle() {
+    if (!tracks.length) { say("Add some songs first."); return; }
+    if (cur < 0) return playIndex(0);
+    if (quiet) return playIndex(cur, st.time);
+    if (!out.paused) { wantPlay = false; return out.pause(); }
+    const loaded = out === el ? !!el.getAttribute("src") : !!wa.buf;
+    if (!loaded || (!out.currentTime && st.time > 1)) return playIndex(cur, st.time);   // pick up where you left off
+    start();
+  }
+  const next = () => tracks.length && playIndex(pickNext());
+  const prev = () => { if (!tracks.length) return; if (out.currentTime > 3) out.currentTime = 0; else playIndex(cur - 1); };
+  // the <audio> element couldn't play this song: decode it with Web Audio instead, and keep doing that if it works
+  function tryWebAudio() {
+    const t = tracks[cur]; if (!t || !(window.AudioContext || window.webkitAudioContext)) return false;
+    if (!wa) { try { wa = new WebAudioPlayer(); } catch (e) { return false; } hook(wa); }
+    wa.volume = st.volume;
+    wa.load(t.blob).then(() => { if (tracks[cur] !== t) return; el.removeAttribute("src"); out = wa; st.wa = true; save(); if (wantPlay) start(); render(); },
+      () => { if (tracks[cur] !== t) return; say(`Couldn't play “${t.name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900); });
+    return true;
+  }
+  let lastSave = 0;
+  function hook(p) {
+    p.addEventListener("play", (e) => { if (e.target !== out || quiet) return; if (scfg.source !== "my") setSource("my"); playBtn.classList.remove("am-pulse"); if (msgEl.textContent.startsWith("Tap ▶")) say(""); st.playing = true; save(); render(); emit(); });
+    p.addEventListener("pause", (e) => { if (e.target !== out || quiet || leaving) return; if (!out.ended) { st.playing = false; st.time = out.currentTime; save(); session(mrunning ? "playback" : "ambient"); } render(); emit(); });
+    p.addEventListener("ended", (e) => { if (e.target === out && !quiet) next(); });
+    p.addEventListener("timeupdate", (e) => {
+      if (e.target !== out || quiet) return;
+      if (out.duration) $("am-prog").style.width = `${(out.currentTime / out.duration) * 100}%`;
+      const now = Date.now(); if (now - lastSave > 3000) { lastSave = now; st.time = out.currentTime; save(); }
+    });
+    p.addEventListener("error", (e) => {
+      if (e.target !== out || quiet || cur < 0) return;
+      if (out === el && tryWebAudio()) return;
+      say(`Couldn't play “${tracks[cur].name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900);
+    });
+  }
+  hook(el);
+  if (st.wa && (window.AudioContext || window.webkitAudioContext)) try { wa = new WebAudioPlayer(); hook(wa); out = wa; } catch (e) { /* stay on <audio> */ }   // this site needed Web Audio last time
+  if ("mediaSession" in navigator) for (const [a, f] of [["play", toggle], ["pause", () => { wantPlay = false; out.pause(); }], ["nexttrack", next], ["previoustrack", prev]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* unsupported action */ } }
+  // Phones only let a page start sound during a tap. Tapping "Add music files" plays a moment of silence, which unlocks the player
+  // so the first song you pick can start by itself once the file picker closes.
+  const SILENCE = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+  function unlock() {
+    if (wa) try { wa.ctx.resume(); } catch (e) { /* fine */ }
+    if (unlocked || out !== el || !el.paused) return;
+    unlocked = true; quiet = true;
+    const restore = () => { if (!quiet) return; el.pause(); if (cur >= 0) el.src = urlOf(tracks[cur]); else el.removeAttribute("src"); };
+    try { el.src = SILENCE; const p = el.play(); if (p && p.then) p.then(restore, restore); else restore(); } catch (e) { restore(); }
+  }
+  // ---------- adding and removing songs ----------
+  const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4|aif|aiff|caf)$/i;
+  $("am-file").addEventListener("change", async (e) => {
+    const files = [...e.target.files].filter((f) => (f.type || "").startsWith("audio") || AUDIO_EXT.test(f.name)); e.target.value = "";
+    if (!files.length) { say("Those files don't look like music. Pick MP3, M4A or WAV files."); return; }
+    const first = tracks.length, n = files.length, plural = n === 1 ? "" : "s", now = Date.now();
+    const added = files.map((f, i) => ({ id: now.toString(36) + i + Math.random().toString(36).slice(2, 7), name: f.name.replace(/\.[^.]+$/, "") || "Untitled", blob: f, added: now + i }));
+    tracks.push(...added); say(`Added ${n} song${plural}.`);
+    if (cur < 0 || out.paused || quiet) playIndex(first); else render();   // start straight away; saving can take a moment
+    let kept = true;
+    for (const t of added) if (!(await idb("readwrite", (s) => s.put(t)))) kept = false;
+    if (!kept) say(`Added ${n} song${plural} for this visit; ${n === 1 ? "it" : "they"} couldn't be saved for next time.`);
+  });
+  list.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.i != null) { const i = +b.dataset.i; if (i === cur && !quiet) toggle(); else playIndex(i); return; }
+    if (b.dataset.del != null) {
+      const i = +b.dataset.del, t = tracks[i]; await idb("readwrite", (s) => s.delete(t.id));
+      if (urls.has(t.id)) { URL.revokeObjectURL(urls.get(t.id)); urls.delete(t.id); }
+      tracks.splice(i, 1);
+      if (i === cur) { const was = isPlaying(); wantPlay = false; out.pause(); if (out === el) el.removeAttribute("src"); cur = -1; st.id = null; save(); if (tracks.length && was) playIndex(i); }
+      else if (i < cur) cur--;
+      render(); emit();
+    }
+  });
+  $("am-apps").addEventListener("click", (e) => {
+    if (!e.target.closest("a")) return;
+    wantPlay = false; if (!out.paused) out.pause(); st.playing = false; save(); setSource("my");
+  });
+  // ---------- controls ----------
+  playBtn.addEventListener("click", toggle); $("am-next").addEventListener("click", next); $("am-prev").addEventListener("click", prev);
+  $("am-shuf").addEventListener("click", () => { st.shuffle = !st.shuffle; save(); render(); });
+  const vol = $("am-volume"); vol.value = Math.round(st.volume * 100);
+  vol.addEventListener("input", () => { st.volume = vol.value / 100; el.volume = st.volume; if (wa) wa.volume = st.volume; save(); });
+  el.volume = 0.5; if (el.volume !== 0.5) $("am-volwrap").classList.add("am-hide");   // iPhones fix media volume to the hardware buttons
+  el.volume = st.volume;
+  // ---------- the panel ----------
+  const panelEvent = (open) => window.dispatchEvent(new CustomEvent("arcademusicpanel", { detail: { open } }));   // games can pause while it is open
+  function open() { opener = document.activeElement; root.hidden = false; render(); panelEvent(true); setTimeout(() => $("am-close").focus(), 30); }
+  function close() { root.hidden = true; panelEvent(false); if (opener && opener.focus) try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  $("am-close").addEventListener("click", close);
+  root.addEventListener("click", (e) => { if (e.target === root) close(); });
+  // keep taps and keys inside the panel away from the game underneath
+  for (const t of ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "touchstart", "touchmove", "touchend", "click", "contextmenu", "wheel"]) root.addEventListener(t, (e) => e.stopPropagation());
+  addEventListener("keydown", (e) => {
+    if (root.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+    if (e.key === "Tab") {                                       // keep keyboard focus inside the panel
+      const f = [...root.querySelectorAll("button, input, [tabindex='0']")].filter((x) => x.offsetParent !== null);
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    }
+    if (!root.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+  addEventListener("keyup", (e) => { if (!root.hidden && !root.contains(e.target)) e.stopImmediatePropagation(); }, true);
+  root.addEventListener("keydown", (e) => e.stopPropagation()); root.addEventListener("keyup", (e) => e.stopPropagation());
+  const add = root.querySelector(".am-add");
+  add.addEventListener("click", unlock);
+  add.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unlock(); $("am-file").click(); } });
+  // any button or link with data-am-open opens the panel
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-am-open]"); if (b) { e.preventDefault(); e.stopPropagation(); open(); } }, true);
+  // ---------- moving between games: remember the spot, and carry on at the first tap on the next page ----------
+  function armResume() {
+    const evs = ["touchend", "click", "keydown"];   // a tap counts once the finger lifts; phones ignore sound started on touch-down
+    const go = (e) => {
+      if (e.type === "keydown" && (e.repeat || e.key === "Escape" || e.key === "Tab")) return;
+      evs.forEach((t) => removeEventListener(t, go, true));
+      if (wa) try { wa.ctx.resume(); } catch (err) { /* resumed on play */ }   // inside the tap, so phones allow it
+      if (st.playing && cur >= 0 && (out.paused || quiet)) playIndex(cur, st.time);
+    };
+    evs.forEach((t) => addEventListener(t, go, true));
+  }
+  addEventListener("pagehide", () => { if (isPlaying()) { st.time = out.currentTime; st.playing = true; save(); } leaving = true; });
+  addEventListener("pageshow", (e) => { leaving = false; if (e.persisted && st.playing && cur >= 0 && out.paused) armResume(); });
+  dbReady.then(async () => {
+    const saved = (await idb("readonly", (s) => s.getAll())) || [];
+    const playingId = cur >= 0 ? tracks[cur].id : null;          // songs added while the library was still loading
+    tracks = saved.sort((a, b) => a.added - b.added).concat(tracks.filter((t) => !saved.some((s) => s.id === t.id)));
+    if (playingId) { cur = tracks.findIndex((t) => t.id === playingId); render(); return; }
+    const i = tracks.findIndex((t) => t.id === st.id);
+    if (i >= 0) { cur = i; media(tracks[i]); }               // nothing loads until you press play
+    render();
+    if (i >= 0 && st.playing && scfg.source === "my") armResume();
+  });
+  // ======================= game music =======================
+  // Every game asks for a style and gets a soundtrack synthesised live: kick, hats, claps, bass, chord stabs, pads and leads,
+  // all made from oscillators and noise, arranged in sections (intro, groove, chords, breakdown with a riser, drop) that loop.
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  // tempo, swing, the drum kit, the bass line, chord rhythm and lead, and a four-bar loop of [bass root, chord voicing] (MIDI notes)
+  const STYLES = {
+    house:   { label: "House", bpm: 124, swing: 0.55, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67, 71]], [41, [53, 57, 60, 64, 67]], [38, [53, 57, 60, 64]], [40, [55, 59, 62, 64]]] },
+    deep:    { label: "Deep house", bpm: 118, swing: 0.57, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[38, [53, 57, 60, 64]], [46, [50, 53, 57, 60]], [43, [55, 58, 62, 65, 69]], [45, [55, 62, 64, 69]]] },
+    electro: { label: "Electro house", bpm: 126, swing: 0.5, drums: "electro", bass: "pump", stab: "pump", lead: "arp",
+      prog: [[40, [56, 59, 64, 68]], [47, [54, 59, 63, 66]], [37, [56, 61, 64, 68]], [45, [57, 61, 64, 69]]] },
+    techno:  { label: "Techno", bpm: 130, swing: 0.5, drums: "techno", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[41, [56, 60, 63, 65]], [41, [56, 60, 63, 65]], [37, [56, 60, 61, 65]], [39, [55, 58, 63, 67]]] },
+    battle:  { label: "Battle techno", bpm: 128, swing: 0.5, drums: "battle", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[40, [55, 59, 64, 67]], [36, [55, 60, 64, 67]], [45, [57, 60, 64, 69]], [47, [54, 59, 63, 66]]] },
+    xmas:    { label: "Christmas house", bpm: 124, swing: 0.54, drums: "xmas", bass: "offbeat", stab: "chicago", lead: "jingle",
+      prog: [[36, [60, 64, 67, 72]], [45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [43, [55, 59, 62, 67]]] },
+    outrun:  { label: "Outrun", bpm: 108, swing: 0.5, drums: "electro", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]], [43, [55, 59, 62, 67]]] },
+    trance:  { label: "Trance", bpm: 138, swing: 0.5, drums: "techno", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[38, [57, 62, 65, 69]], [46, [58, 62, 65, 70]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]]] },
+    chill:   { label: "Chill house", bpm: 102, swing: 0.58, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [53, 57, 60, 64]], [40, [52, 55, 59, 62]], [38, [53, 57, 60, 62]], [36, [52, 55, 59, 60]]] },
+    reef:    { label: "Deep dub", bpm: 112, swing: 0.56, drums: "deep", bass: "deep", stab: "dub", lead: "pluck",
+      prog: [[40, [52, 55, 59, 62, 66]], [36, [52, 55, 59, 64]], [43, [55, 59, 62, 66]], [38, [54, 57, 62, 64]]] },
+    disco:   { label: "Space disco", bpm: 116, swing: 0.52, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 65]], [36, [52, 55, 59, 62]]] },
+    funk:    { label: "City funk", bpm: 112, swing: 0.58, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[41, [52, 57, 60, 64, 67]], [40, [55, 59, 62, 64]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    lounge:  { label: "Night lounge", bpm: 94, swing: 0.62, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 66]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    progressive: { label: "Progressive house", bpm: 122, swing: 0.5, drums: "house", bass: "rolling", stab: "deep", lead: "arp",
+      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] },
+    bigroom: { label: "Big room electro", bpm: 128, swing: 0.5, drums: "electro", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[42, [57, 61, 66, 69]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 64, 68]]] },
+    uplift:  { label: "Uplifting trance", bpm: 136, swing: 0.5, drums: "techno", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [60, 64, 69, 72]], [41, [60, 65, 69, 72]], [43, [59, 62, 67, 71]], [40, [59, 64, 67, 71]]] },
+    rooftop: { label: "Rooftop funk", bpm: 104, swing: 0.6, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[38, [60, 65, 69, 72]], [43, [59, 62, 65, 69]], [36, [60, 64, 67, 70]], [45, [60, 64, 67, 72]]] },
+    garage:  { label: "Garage house", bpm: 126, swing: 0.64, drums: "house", bass: "deep", stab: "chicago", lead: "pluck",
+      prog: [[42, [57, 61, 64, 68]], [44, [56, 59, 63, 66]], [40, [56, 59, 63, 68]], [37, [56, 61, 64, 68]]] }
+  };
+  let mctx = null, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle = null, mnextStyle = null;
+  let mwant = false, mpaused = false, mmuted = false, mrunning = false, mtimer = 0, mnext = 0, mstep = 0, mbar = 0, mbeats = [];
+  function mbuild(c) {                                           // the mixer: drums and a ducking bus for the rest, an echo, a room, a compressor
+    mctx = c;
+    mout = c.createGain(); mout.gain.value = 0; mout.connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2; comp.connect(mout);
+    mbus = c.createGain(); mbus.gain.value = 0.9; mbus.connect(comp);
+    mduck = c.createGain(); mduck.connect(mbus);                 // bass, chords and leads dip under every kick
+    mdelay = c.createDelay(1.5); mdelay.delayTime.value = 0.36;
+    const fb = c.createGain(), lp = c.createBiquadFilter(), wet = c.createGain();
+    fb.gain.value = 0.36; lp.type = "lowpass"; lp.frequency.value = 2600; wet.gain.value = 0.55;
+    mdelay.connect(lp); lp.connect(fb); fb.connect(mdelay); lp.connect(wet); wet.connect(mduck);
+    mverb = c.createConvolver(); const len = Math.floor(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    mverb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.32; mverb.connect(vg); vg.connect(mbus);
+    mnoise = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = mnoise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  }
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  function osc(type, f, t, end, dest, detune = 0) { const o = mctx.createOscillator(); o.type = type; o.frequency.value = f; if (detune) o.detune.value = detune; o.connect(dest); o.start(t); o.stop(end); return o; }
+  function noise(t, end, dest) { const s = mctx.createBufferSource(); s.buffer = mnoise; s.loop = true; s.connect(dest); s.start(t, Math.random() * 0.5); s.stop(end); }
+  function filt(type, f, q = 1) { const b = mctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+  function kick(t, v) {
+    const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.95 * v, 0.38);
+    const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.09); o.connect(g); o.start(t); o.stop(t + 0.42);
+    const cg = mctx.createGain(), hp = filt("highpass", 2500); hp.connect(cg); cg.connect(mbus); env(cg, t, 0.001, 0.3 * v, 0.012); noise(t, t + 0.02, hp);
+    mduck.gain.cancelScheduledValues(t); mduck.gain.setValueAtTime(0.3, t); mduck.gain.linearRampToValueAtTime(1, t + 0.24);
+  }
+  function hat(t, open, v, tone) { const g = mctx.createGain(), hp = filt("highpass", tone); hp.connect(g); g.connect(mbus); env(g, t, 0.002, (open ? 0.2 : 0.15) * v, open ? 0.22 : 0.045); noise(t, t + (open ? 0.3 : 0.08), hp); }
+  function clap(t, v, rim) {
+    const g = mctx.createGain(); g.connect(mbus);
+    if (rim) { const bp = filt("bandpass", 1800, 3); bp.connect(g); env(g, t, 0.001, 0.38 * v, 0.05); osc("triangle", 1700, t, t + 0.06, bp); noise(t, t + 0.05, bp); return; }
+    const bp = filt("bandpass", 1300, 0.9); bp.connect(g); const s = mctx.createGain(); s.gain.value = 0.25; g.connect(s); s.connect(mverb);
+    g.gain.setValueAtTime(0.0001, t);
+    for (const k of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.45 * v, t + k); g.gain.exponentialRampToValueAtTime(0.05, t + k + 0.009); }
+    g.gain.setValueAtTime(0.42 * v, t + 0.032); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); noise(t, t + 0.25, bp);
+  }
+  function bass(t, m, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, kind === "rolling" ? 8 : 5);
+    lp.frequency.setValueAtTime(kind === "deep" ? 520 : 1150, t); lp.frequency.exponentialRampToValueAtTime(kind === "deep" ? 180 : 240, t + len * 0.9);
+    lp.connect(g); g.connect(mduck);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3 * v, t + 0.006); g.gain.setTargetAtTime(0.0001, t + len * 0.7, len * 0.15);
+    const f = mtof(m); osc("sawtooth", f, t, t + len + 0.12, lp); osc(kind === "deep" ? "sine" : "square", f / 2, t, t + len + 0.12, lp);
+  }
+  function chord(t, notes, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 1.5), top = kind === "pad" ? 1800 : kind === "pump" ? 3200 : 2400;
+    if (kind === "pad") { lp.frequency.setValueAtTime(450, t); lp.frequency.linearRampToValueAtTime(top, t + len * 0.6); }
+    else { lp.frequency.setValueAtTime(top, t); lp.frequency.exponentialRampToValueAtTime(500, t + len); }
+    lp.connect(g); g.connect(mduck);
+    const send = mctx.createGain(); send.gain.value = kind === "pad" ? 0.45 : 0.22; g.connect(send); send.connect(kind === "pad" ? mverb : mdelay);
+    const peak = (kind === "pad" ? 0.06 : 0.11) * v / Math.sqrt(notes.length);
+    if (kind === "pad") { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + len * 0.4); g.gain.setTargetAtTime(0.0001, t + len * 0.85, len * 0.1); }
+    else env(g, t, 0.004, peak, len);
+    for (const m of notes) { const f = mtof(m); osc("sawtooth", f, t, t + len + 0.3, lp, -8); osc("sawtooth", f, t, t + len + 0.3, lp, 8); if (kind !== "pad") osc("square", f, t, t + len + 0.3, lp); }
+  }
+  function pluck(t, m, v, bell) {
+    const g = mctx.createGain(); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.35; g.connect(send); send.connect(mdelay);
+    if (bell) { env(g, t, 0.002, 0.13 * v, 0.6); osc("sine", mtof(m), t, t + 0.7, g); const g2 = mctx.createGain(); g2.gain.value = 0.22; g2.connect(g); osc("sine", mtof(m) * 2.76, t, t + 0.3, g2); return; }   // glockenspiel
+    const lp = filt("lowpass", 1); lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.18); lp.connect(g);
+    env(g, t, 0.003, 0.085 * v, 0.22); osc("square", mtof(m), t, t + 0.3, lp); osc("triangle", mtof(m) * 2, t, t + 0.3, lp);
+  }
+  function acid(t, m, len, accent, cutoff) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 14); lp.frequency.setValueAtTime(cutoff * (accent ? 2.2 : 1.3), t); lp.frequency.exponentialRampToValueAtTime(cutoff * 0.5, t + len);
+    lp.connect(g); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.2; g.connect(send); send.connect(mdelay);
+    env(g, t, 0.003, accent ? 0.1 : 0.065, len * 0.95); osc("sawtooth", mtof(m), t, t + len + 0.05, lp);
+  }
+  function bells(t, v) { const g = mctx.createGain(), hp = filt("highpass", 6000), pk = filt("peaking", 9500); pk.gain.value = 10; hp.connect(pk); pk.connect(g); g.connect(mbus); env(g, t, 0.001, 0.15 * v, 0.09); noise(t, t + 0.12, hp); }   // sleigh bells
+  function riser(t, dur) { const g = mctx.createGain(), bp = filt("bandpass", 400, 2); bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(7000, t + dur); bp.connect(g); g.connect(mbus); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05); noise(t, t + dur + 0.1, bp); }
+  function tom(t, m) { const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.42, 0.3); const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(mtof(m) * 1.6, t); o.frequency.exponentialRampToValueAtTime(mtof(m), t + 0.1); o.connect(g); o.start(t); o.stop(t + 0.35); }
+  // the song: 4 bars of intro, then a 28-bar loop: groove (8), chords (8), breakdown with a riser (4), drop (8)
+  const section = (bar) => { if (bar < 4) return "intro"; const b = (bar - 4) % 28; return b < 8 ? "A" : b < 16 ? "B" : b < 20 ? "break" : "drop"; };
+  const JINGLE = [[[76, 0], [76, 4], [76, 8]], [[76, 0], [76, 4], [76, 8]], [[76, 0], [79, 4], [72, 8], [74, 12]], [[76, 0]]];   // an old public-domain sleigh-ride tune
+  function schedStep(t, s, bar) {
+    const S = STYLES[mstyle], sec = section(bar), [root, ch] = S.prog[bar % 4], sd = 60 / S.bpm / 4, d = S.drums;
+    const inLoop = bar < 4 ? bar : (bar - 4) % 28, fill = sec !== "break" && sec !== "intro" && inLoop % 8 === 7;
+    if (sec !== "break" && !(fill && s >= 14) && s % 4 === 0) kick(t, d === "deep" ? 0.85 : 1);
+    if (d === "techno" || d === "battle") {
+      if (sec !== "intro" || bar >= 2) hat(t, false, s % 4 === 2 ? 1 : 0.45, 9000);
+      if ((sec === "drop" || sec === "B") && s % 4 === 2) hat(t, true, 0.6, 7000);
+      if (sec === "drop" && s % 4 === 0) hat(t, true, 0.22, 11000);
+      if ((d === "battle" ? sec !== "intro" && sec !== "break" : sec === "drop") && (s === 4 || s === 12)) clap(t, 0.9, false);
+      if (d === "battle" && fill && s >= 12) tom(t, [45, 43, 40, 36][s - 12]);
+    } else {
+      if (s % 4 === 2 && sec !== "intro") hat(t, true, d === "deep" ? 0.5 : 0.8, 7500);
+      if (s % 2 === 1) { if (d === "xmas") bells(t, s % 4 === 3 ? 0.9 : 0.6); else hat(t, false, d === "deep" ? 0.35 : 0.5, 9000); }
+      if (d === "xmas" && s % 2 === 0 && sec !== "intro") bells(t, 0.4);
+      if (sec !== "intro" && sec !== "break" && (s === 4 || s === 12)) clap(t, d === "deep" ? 0.8 : 1, d === "deep");
+      if (d === "electro" && fill && s >= 8) clap(t, 0.35 + (s - 8) * 0.08, false);
+    }
+    if (sec === "break" && inLoop === 19 && s === 0) riser(t, sd * 16);
+    if (sec !== "break" && (sec !== "intro" || bar >= 2)) {
+      if (S.bass === "offbeat" && s % 4 === 2) bass(t, root + (s === 10 && bar % 2 ? 12 : 0), sd * 1.6, 1, "offbeat");
+      if (S.bass === "deep" && [0, 3, 6, 10, 11, 14].includes(s)) bass(t, root + (s === 11 ? 12 : s === 14 ? 7 : 0), sd * (s === 0 ? 2.5 : 1.5), s === 0 ? 1 : 0.75, "deep");
+      if (S.bass === "pump" && s % 4 === 2) bass(t, root, sd * 1.4, 1, "pump");
+      if (S.bass === "pump" && s % 4 === 3) bass(t, root + 12, sd * 0.9, 0.6, "pump");
+      if (S.bass === "rolling" && s % 4 !== 0) bass(t, root + (s % 4 === 3 && s > 8 ? 12 : 0), sd * 0.9, s % 4 === 2 ? 1 : 0.7, "rolling");
+    }
+    if (sec === "break") { if (s === 0) chord(t, ch, sd * 16, 1, "pad"); }
+    else if (sec === "B" || sec === "drop") {
+      if (S.stab === "chicago" && [0, 3, 6, 10, 13].includes(s)) chord(t, ch, sd * 1.2, s === 0 ? 1 : 0.8, "stab");
+      if (S.stab === "deep" && [2, 7, 10].includes(s)) chord(t, ch, sd * 2.5, 0.9, "stab");
+      if (S.stab === "pump" && s % 4 === 2) chord(t, ch, sd * 1.6, 1, "pump");
+      if (S.stab === "dub" && (s === 3 || s === 11 || (sec === "drop" && s === 14))) chord(t, ch.slice(0, 3), sd * 1.5, 0.9, "stab");
+    }
+    if (sec === "drop" || (sec === "B" && S.lead === "acid")) {
+      if (S.lead === "arp") pluck(t, ch[[0, 1, 2, 3, 2, 1, 3, 1][s % 8] % ch.length] + 12, s % 4 === 0 ? 1 : 0.7, false);
+      if (S.lead === "pluck" && [0, 3, 6, 8, 11, 14].includes(s)) pluck(t, ch[(s * 3 + bar) % ch.length] + 12, 0.8, false);
+      if (S.lead === "acid") { const seq = [0, 0, 12, 0, 3, 0, 15, 0, 7, 0, 12, 10, 0, 3, 0, 5], acc = [1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]; if (seq[s] || s % 2 === 0) acid(t, root + 12 + seq[s], sd * 0.9, acc[s], 350 + 900 * (0.5 + 0.5 * Math.sin((bar * 16 + s) / 40))); }
+      if (S.lead === "jingle") { for (const [m, at] of JINGLE[bar % 4]) if (at === s) pluck(t, m, 1, true); if (s % 4 === 2) pluck(t, ch[(s / 2 + bar) % ch.length] + 24, 0.4, true); }
+    } else if (S.lead === "jingle" && (sec === "A" || sec === "B") && s % 4 === 0) pluck(t, ch[(s / 4 + bar) % ch.length] + 24, 0.5, true);   // a glockenspiel twinkle
+  }
+  function mtick() {
+    if (!mctx || !mstyle) return;
+    while (mnext < mctx.currentTime + 0.14) {
+      const S = STYLES[mstyle], sd = 60 / S.bpm / 4, sw = mstep % 2 ? (S.swing - 0.5) * 2 * sd : 0;
+      try { schedStep(mnext + sw, mstep, mbar); } catch (e) { /* one bad note never stops the beat */ }
+      if (mstep % 4 === 0) { mbeats.push(mnext); if (mbeats.length > 8) mbeats.shift(); }   // when each beat sounds, for visuals that pulse in time
+      mnext += sd;
+      if (++mstep >= 16) { mstep = 0; mbar++; if (mnextStyle) { mstyle = mnextStyle; mnextStyle = null; } }
+    }
+  }
+  const musicPlaying = () => mrunning;
+  function mapply() {                                            // play exactly when this game wants music, it's on, and nothing stops it
+    const run = mwant && !!mstyle && !mpaused && !mmuted && scfg.source === "game" && !document.hidden && !!mctx && mctx.state === "running";
+    if (run && !mrunning) {
+      mrunning = true; mnext = mctx.currentTime + 0.06; mstep = 0; mbeats = [];
+      clearInterval(mtimer); mtimer = setInterval(mtick, 25); mtick();
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.08);
+    } else if (!run && mrunning) {
+      mrunning = false; clearInterval(mtimer);
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0, mctx.currentTime, 0.05);
+    }
+    session(isPlaying() || mrunning ? "playback" : "ambient");
+  }
+  function mensure() {
+    if (!mctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { mbuild(new AC()); } catch (e) { mctx = null; return; } }
+    if (mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* needs a tap */ }
+    mapply();
+  }
+  // phones only start sound on a finished tap: if the music is waiting, the next one starts it
+  for (const ev of ["pointerup", "touchend", "click", "keydown"]) addEventListener(ev, () => { if (mwant && scfg.source === "game" && mctx && mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* later */ } }, true);
+  document.addEventListener("visibilitychange", mapply);
+  // ---------- the Music & sound settings in the panel ----------
+  const fireSound = () => window.dispatchEvent(new CustomEvent("arcadesound", { detail: { sfx: scfg.sfx, source: scfg.source } }));
+  function setSource(v) {
+    if (scfg.source === v) return;
+    scfg.source = v; ssave();
+    if (v !== "my" && isPlaying()) { wantPlay = false; out.pause(); }
+    mapply(); renderSound(); fireSound();
+  }
+  function renderSound() {
+    for (const b of root.querySelectorAll("[data-src]")) b.setAttribute("aria-checked", String(b.dataset.src === scfg.source));
+    $("am-sheet").classList.toggle("am-notmine", scfg.source !== "my");
+    $("am-gm").classList.toggle("am-hide", scfg.source !== "game");
+    $("am-style").textContent = mstyle ? `This game: ${STYLES[mstyle].label} · ${STYLES[mstyle].bpm} BPM` : "Every game has its own soundtrack";
+    const fx = $("am-sfx"); fx.setAttribute("aria-checked", String(scfg.sfx));
+  }
+  for (const b of root.querySelectorAll("[data-src]")) b.addEventListener("click", () => { setSource(b.dataset.src); if (b.dataset.src === "game") mensure(); });
+  $("am-sfx").addEventListener("click", () => { scfg.sfx = !scfg.sfx; ssave(); renderSound(); fireSound(); });
+  const gvol = $("am-gvol"); gvol.value = Math.round(scfg.vol * 100);
+  gvol.addEventListener("input", () => { scfg.vol = gvol.value / 100; ssave(); if (mctx && mrunning) mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.05); });
+  renderSound();
+  window.ArcadeSound = {
+    get sfx() { return scfg.sfx; }, get music() { return scfg.source === "game"; }, get source() { return scfg.source; }, get playing() { return musicPlaying(); },
+    // where the soundtrack is in its beat (0 on the kick, rising to 1 just before the next), or -1 when it isn't playing
+    get beat() { if (!mrunning || !mctx || !mstyle) return -1; const now = mctx.currentTime - (mctx.outputLatency || mctx.baseLatency || 0); let k = -1;
+      for (const b of mbeats) if (b <= now) k = b; return k < 0 ? -1 : ((now - k) * STYLES[mstyle].bpm / 60) % 1; },
+    style(name) { if (!STYLES[name]) return; if (mrunning && mstyle && name !== mstyle) mnextStyle = name; else mstyle = name; renderSound(); },
+    play() { mwant = true; mensure(); },                      // call from the tap that starts a game
+    pause(on) { mpaused = !!on; mapply(); },
+    mute(on) { mmuted = !!on; mapply(); },
+    stop() { mwant = false; mapply(); },
+    // test hook: render a few bars of a style without a speaker, to check levels
+    render(name, bars = 8, from = 4) {
+      const S = STYLES[name], OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!S || !OAC) return Promise.resolve(null);
+      const sd = 60 / S.bpm / 4, dur = bars * 16 * sd + 2, off = new OAC(2, Math.ceil(dur * 44100), 44100);
+      const keep = { mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle };
+      mbuild(off); mout.gain.value = 0.7 * scfg.vol; mstyle = name;
+      for (let b = 0; b < bars; b++) for (let s = 0; s < 16; s++) schedStep(0.05 + (b * 16 + s) * sd + (s % 2 ? (S.swing - 0.5) * 2 * sd : 0), s, b + from);
+      ({ mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle } = keep);
+      return off.startRendering();
+    }
+  };
+  window.ArcadeMusic = { open, close, toggle, next, get playing() { return isPlaying(); }, get count() { return tracks.length; }, get engine() { return out === el ? "element" : "webaudio"; } };
+})();
+</script>
+<script>
+/* Arcade Pad: play any Night Arcade page with a game controller. The pad becomes the keys each game already understands
+   (stick or D-pad = arrow keys, A = Space, B = B, X = Shift, Start = Escape, Y = Music & sound), and wherever buttons are on
+   screen (menus, pause, results, the hub) the D-pad moves between them and A presses the highlighted one. Phone-style
+   vibration from a game also rumbles the pad. A page tunes it with window.ArcadePad = { a, b, x, lt, rt, repeat: [codes held
+   keys repeat], pads: [null, { ArrowLeft: "KeyA", ... }] for a second player, menuOnly (games with their own controls), off }. */
+(() => {
+  const KEY = { ArrowLeft: ["ArrowLeft", 37], ArrowRight: ["ArrowRight", 39], ArrowUp: ["ArrowUp", 38], ArrowDown: ["ArrowDown", 40], Space: [" ", 32], Enter: ["Enter", 13],
+    Escape: ["Escape", 27], ShiftLeft: ["Shift", 16], KeyA: ["a", 65], KeyB: ["b", 66], KeyD: ["d", 68], KeyP: ["p", 80], KeyS: ["s", 83], KeyW: ["w", 87], KeyX: ["x", 88] };
+  const cfg = () => window.ArcadePad || {};
+  const send = (type, code, repeat = false) => { const k = KEY[code] || [code, 0];
+    (document.body || document).dispatchEvent(new KeyboardEvent(type, { code, key: k[0], keyCode: k[1], which: k[1], repeat, shiftKey: code === "ShiftLeft" && type === "keydown", bubbles: true, cancelable: true })); };
+  const tap = (code) => { send("keydown", code); send("keyup", code); };
+  const panel = () => { const r = document.getElementById("am-root"); return r && !r.hidden ? r : null; };
+  const shown = (el) => { if (!el || el.disabled || el.closest("[hidden]")) return false; const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
+    const cs = getComputedStyle(el); return cs.visibility !== "hidden" && +cs.opacity > 0.05; };
+  // the buttons a player can choose between right now (the in-game icon row never counts: it is there during play)
+  const choices = () => { const p = panel(); if (p) return [...p.querySelectorAll("button, input[type=range]")].filter(shown);
+    return [...document.querySelectorAll(cfg().menu || ".cta, .seg, .mode, .shopbtn, a.play, button.music, [data-pad]")].filter((b) => !b.closest("#am-root") && shown(b)); };
+  const primary = (list) => list.find((b) => b.matches(".cta:not(.ghost), a.play")) || list[0];
+  const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  let ring = null;
+  const focusOn = (b) => { if (!b) return; if (ring && ring !== b) ring.classList.remove("pad-focus"); ring = b; b.classList.add("pad-focus"); try { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* fine */ } };
+  const move = (list, dx, dy) => { const cur = list.includes(document.activeElement) ? document.activeElement : null; if (!cur) return focusOn(primary(list));
+    const c = mid(cur); let best = null, score = Infinity;
+    for (const b of list) { if (b === cur) continue; const p = mid(b), vx = p.x - c.x, vy = p.y - c.y, along = vx * dx + vy * dy; if (along <= 4) continue;
+      const s = along + Math.abs(vx * dy - vy * dx) * 2.5; if (s < score) { score = s; best = b; } }
+    if (best) focusOn(best); };
+  // pad rumble wherever a game asks the phone to vibrate
+  const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };   // an embedding frame may refuse the Gamepad API
+  const rumble = (pattern) => { const ms = Array.isArray(pattern) ? pattern.reduce((a, v, i) => a + (i % 2 ? 0 : v), 0) : +pattern || 0; if (!ms) return;
+    for (const p of pads()) try { p.vibrationActuator && p.vibrationActuator.playEffect("dual-rumble", { duration: Math.min(ms, 700), strongMagnitude: 0.8, weakMagnitude: 0.5 }); } catch (e) { /* no rumble */ } };
+  try { const nv = navigator.vibrate ? navigator.vibrate.bind(navigator) : null; navigator.vibrate = (pattern) => { rumble(pattern); return nv ? nv(pattern) : false; }; } catch (e) { /* read-only: no rumble */ }
+  const musicPanel = () => { const M = window.ArcadeMusic; if (M) { if (panel()) M.close(); else M.open(); } };   // Y opens and closes Music & sound
+  const prev = [], held = new Set(), rep = {};
+  let menu = null, navDir = "", navT = 0, used = false, raf = 0;
+  const loop = (t) => {
+    raf = 0; const list0 = pads(); if (!list0.length) { for (const c of held) send("keyup", c); held.clear(); return; }
+    raf = requestAnimationFrame(loop);
+    const c = cfg(); if (c.off) return;
+    const list = choices(), isMenu = list.length > 0;
+    if (isMenu !== menu) { for (const k of held) send("keyup", k); held.clear(); menu = isMenu; navDir = ""; }   // moving between play and a menu lets go of every key
+    const want = new Set();
+    list0.forEach((p) => {
+      const i = p.index, was = prev[i] || {}, b = (k) => !!(p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > 0.5));
+      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+      const now = { A: b(0), B: b(1), X: b(2), Y: b(3), LT: b(6), RT: b(7), Start: b(9), L: b(14) || ax < (was.L ? -0.3 : -0.5), R: b(15) || ax > (was.R ? 0.3 : 0.5), U: b(12) || ay < (was.U ? -0.3 : -0.5), D: b(13) || ay > (was.D ? 0.3 : 0.5) };
+      prev[i] = now; const edge = (k) => now[k] && !was[k];
+      if (Object.values(now).some(Boolean)) used = true;
+      if (isMenu) {
+        const dir = now.L ? "L" : now.R ? "R" : now.U ? "U" : now.D ? "D" : "";
+        if (dir && (dir !== navDir || t >= navT)) { navT = t + (dir !== navDir ? 380 : 150); navDir = dir; const [dx, dy] = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] }[dir]; move(list, dx, dy); }
+        else if (!dir && i === 0) navDir = "";
+        if (edge("A")) { const f = list.includes(document.activeElement) ? document.activeElement : primary(list); if (f) f.click(); }
+        if (edge("B") || edge("Start")) { if (panel()) { if (window.ArcadeMusic) window.ArcadeMusic.close(); } else if (!c.menuOnly) tap("Escape"); }
+        if (edge("Y") && !c.menuOnly) musicPanel();
+        return;
+      }
+      if (c.menuOnly) return;
+      const map = c.pads && c.pads[i]; if (i > 0 && !map) return;   // a second pad plays only where the game has a second player
+      const k = (code) => (map && code in map ? map[code] : code), add = (code, on) => { if (on && code) want.add(code); };
+      add(k("ArrowLeft"), now.L); add(k("ArrowRight"), now.R); add(k("ArrowUp"), now.U); add(k("ArrowDown"), now.D);
+      if (i === 0 || (map && map.buttons)) {
+        add("a" in c ? c.a : "Space", now.A); add("b" in c ? c.b : "KeyB", now.B); add("x" in c ? c.x : "ShiftLeft", now.X); add(c.rt, now.RT); add(c.lt, now.LT);
+        if (edge("Start")) tap("Escape");
+        if (edge("Y")) musicPanel();
+      }
+    });
+    for (const code of want) if (!held.has(code)) { held.add(code); send("keydown", code); rep[code] = t + 260; }
+    for (const code of [...held]) if (!want.has(code)) { held.delete(code); send("keyup", code); }
+    for (const code of c.repeat || []) if (held.has(code) && t >= rep[code]) { send("keydown", code, true); rep[code] = t + 33; }
+    if (isMenu && used && !list.includes(document.activeElement)) focusOn(primary(list));
+  };
+  addEventListener("gamepadconnected", () => { if (!raf) raf = requestAnimationFrame(loop); });
+  if (pads().length && !raf) raf = requestAnimationFrame(loop);
+  window.ArcadePadState = () => ({ pads: pads().length, menu, held: [...held], used });
+})();
+</script>
+<!-- arcade-music:end -->
+<script>
+"use strict";
+// =====================================================================================================================
+// Crosswire. A delivery drone hops lane by lane across a neon city at night: roads full of traffic, rail lines with
+// trains that ring before they come, canals where the drone rides drifting cargo barges, and laser fences that switch
+// on and off in two groups. Tap to hop forward, swipe to hop sideways or back. The city's signal creeps up from below,
+// so you can't wait forever, and every district is faster than the last. Coins buy new drones.
+// World units are lanes: x is the column (0 to 8 are the drone's columns), r is the lane number counted from the start.
+// =====================================================================================================================
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const DEBUG = /debug/.test(location.hash);
+if (DEBUG) addEventListener("error", (e) => { const d = document.createElement("pre"); d.style.cssText = "position:fixed;left:0;bottom:0;z-index:99;margin:0;padding:6px;max-width:100vw;white-space:pre-wrap;font:11px monospace;color:#fff;background:#a00"; d.textContent = `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`; document.body.appendChild(d); });
+const TOUCH = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+const CALM = () => !!window.ARCADE_CALM;
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked: the game still runs */ } } };
+const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const LIME = [182, 255, 0], CY = [0, 229, 255], MAG = [255, 43, 214], GOLD = [255, 210, 63], RED = [255, 46, 77], VIO = [180, 107, 255], ORANGE = [255, 122, 26], WHITE = [240, 248, 255];
+
+// ---------- the city: columns, lanes, districts ----------
+const COLS = 9, EXT = 7, SPAN = COLS + 2 * EXT, HOP = 0.12, DT = 1 / 240;
+const DISTRICTS = [
+  { name: "Market Street", sub: "Mind the traffic", w: { pad: 0.34, road: 0.66 } },
+  { name: "Rail Yards", sub: "Trains ring before they come", w: { pad: 0.3, road: 0.38, rail: 0.32 } },
+  { name: "Canal Quarter", sub: "Ride the barges across", w: { pad: 0.3, road: 0.24, canal: 0.46 } },
+  { name: "Laser Park", sub: "Cross while the fence is dark", w: { pad: 0.3, road: 0.3, laser: 0.4 } },
+  { name: "Downtown Core", sub: "Everything, faster", w: { pad: 0.24, road: 0.3, rail: 0.16, canal: 0.15, laser: 0.15 } },
+];
+const DLEN = 45;
+const districtOf = (r) => Math.min(DISTRICTS.length - 1, Math.floor(Math.max(0, r - 3) / DLEN));
+const speedAt = (r) => Math.min(2.1, 1 + Math.max(0, r - 3) / 170);
+const VEH = [   // road vehicles: length in lanes, speed factor, colour
+  { k: "car", len: 1.15, sp: 1, cs: [CY, MAG, LIME, GOLD, VIO, ORANGE] },
+  { k: "van", len: 1.7, sp: 0.85, cs: [WHITE, CY, ORANGE] },
+  { k: "bus", len: 2.7, sp: 0.7, cs: [MAG, LIME, CY] },
+];
+const DRONES = [   // bought with coins in the hangar on the main menu
+  { id: "courier", name: "Courier", c: CY, cost: 0, arms: 4 },
+  { id: "moth", name: "Moth", c: MAG, cost: 40, arms: 4 },
+  { id: "hornet", name: "Hornet", c: GOLD, cost: 90, arms: 4 },
+  { id: "tri", name: "Tri", c: LIME, cost: 160, arms: 3 },
+  { id: "lantern", name: "Lantern", c: ORANGE, cost: 250, arms: 6 },
+  { id: "ghost", name: "Ghost", c: WHITE, cost: 400, arms: 8 },
+];
+const DEATHS = { car: ["Crashed", "A car got you"], bus: ["Crashed", "Hit by a bus"], van: ["Crashed", "A van got you"], train: ["Train!", "The bells were ringing"], splash: ["Splash", "Into the canal"], swept: ["Swept away", "The barge left the city"], zap: ["Zapped", "The fence was on"], lost: ["Signal lost", "You stayed back too long"] };
+
+// ---------- save ----------
+const save = Object.assign({ best: 0, coins: 0, games: 0, hops: 0, owned: ["courier"], drone: "courier", farthest: "" }, (() => { try { return JSON.parse(store.get("cross-save")) || {}; } catch (e) { return {}; } })());
+const persist = () => store.set("cross-save", JSON.stringify(save));
+const droneOf = () => DRONES.find((d) => d.id === save.drone && save.owned.includes(d.id)) || DRONES[0];
+
+// ---------- the state ----------
+let seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const pick = (a) => a[(rnd() * a.length) | 0];
+let state = "menu", paused = false, t = 0, frameDt = 1 / 60;
+let rows = new Map(), genTop = -1, run = null;   // run: { type, left }
+let drone = null, camR = 0, creep = 0, maxRow = 0, coins = 0, hops = 0, deathT = 0, death = null, dIdx = -1, started = false;
+let sparks = [], pops = [], shake = 0, flash = 0, buffered = null, ghostOn = false;
+
+function newDrone() { return { x: 4, r: 0, fx: 4, fr: 0, hopT: 1, ride: null, face: 0, alive: true, bump: 0, tilt: 0 }; }
+function reset(ghost) {
+  seed = ghost ? 777 + ((Math.random() * 1000) | 0) : (Date.now() % 2147483646) + 1;
+  rows = new Map(); genTop = -1; run = null; drone = newDrone(); camR = -2.5; creep = 0; maxRow = 0; coins = 0; hops = 0; deathT = 0; death = null; dIdx = -1; started = false;
+  sparks = []; pops = []; shake = 0; flash = 0; buffered = null; ghostOn = !!ghost; ensureRows();
+}
+// ---------- making lanes: each lane gets its type from its district, in runs, with limits that keep every lane crossable ----------
+function nextType(r) {
+  if (r < 3) return "pad";
+  if (r === 3 + DLEN * districtOf(r) && r > 3) return "pad";   // each district opens on a quiet lane
+  if (run && run.left > 0) { run.left--; return run.type; }
+  const prev = rows.get(r - 1), w = DISTRICTS[districtOf(r)].w;
+  let type = "pad";
+  if (prev && prev.type === "pad") {
+    let s = 0; const tot = Object.values(w).reduce((a, b) => a + b, 0) - (w.pad || 0), u = rnd() * tot;
+    for (const [k, v] of Object.entries(w)) { if (k === "pad") continue; s += v; if (u <= s) { type = k; break; } }
+  } else if (rnd() > (w.pad || 0.3) * 1.6) {
+    const ks = Object.keys(w).filter((k) => k !== "pad"); type = pick(ks);
+  }
+  const maxRun = { road: 4, rail: 2, canal: 3, laser: 2, pad: 1 }[type];
+  const n = type === "pad" ? 1 : 1 + ((rnd() * maxRun) | 0);
+  run = { type, left: n - 1 };
+  return type;
+}
+function makeRow(r, force) {
+  const type = force || nextType(r), m = speedAt(r), row = { r, type, movers: [], dir: rnd() < 0.5 ? 1 : -1, speed: 0, P: SPAN, blocks: [], coins: [], phase: rnd() * 10 };
+  const prev = rows.get(r - 1); if (prev && prev.type === type && type !== "pad") row.dir = -prev.dir;
+  if (type === "pad") {
+    if (r >= 5) { const nb = rnd() < 0.45 ? 0 : rnd() < 0.7 ? 1 : 2; for (let i = 0; i < nb; i++) { const c = (rnd() * COLS) | 0; if (!row.blocks.includes(c)) row.blocks.push(c); } }
+    row.deco = (rnd() * 4) | 0;
+    const nc = r > 2 ? (rnd() < 0.5 ? 1 : 0) + (rnd() < 0.15 ? 1 : 0) : 0;
+    for (let i = 0; i < nc; i++) { let c = (rnd() * COLS) | 0; if (row.blocks.includes(c) || row.coins.includes(c)) c = (c + 4) % COLS; if (!row.blocks.includes(c) && !row.coins.includes(c)) row.coins.push(c); }
+  } else if (type === "road") {
+    row.speed = (1.7 + rnd() * 2.1) * m; const bigs = r > 12;
+    let x = -EXT + rnd() * 2;
+    while (true) {
+      const v = bigs && rnd() < 0.28 ? (rnd() < 0.5 ? VEH[2] : VEH[1]) : rnd() < 0.15 ? VEH[1] : VEH[0];
+      const gap = 2.3 + row.speed * 0.32 + rnd() * (5.5 - Math.min(2.5, r / 80));
+      if (x + v.len > COLS + EXT + 1 && row.movers.length >= 2) { row.P = Math.max(SPAN, x - (-EXT) + 0.6); break; }
+      row.movers.push({ x, len: v.len, k: v.k, c: pick(v.cs) }); x += v.len + gap;
+    }
+    row.speed *= row.movers.some((o) => o.k === "bus") ? 0.85 : 1;
+    if (rnd() < 0.25) row.coins.push((rnd() * COLS) | 0);
+  } else if (type === "canal") {
+    row.speed = (0.9 + rnd() * 1.1) * Math.min(1.7, m);
+    let x = -EXT + rnd();
+    while (true) {
+      const len = 2.2 + rnd() * 1.8, gap = 1.1 + rnd() * 1.6;
+      if (x + len > COLS + EXT + 1 && row.movers.length >= 3) { row.P = Math.max(SPAN, x - (-EXT) + gap * 0.5); break; }
+      row.movers.push({ x, len, k: "barge", c: pick([CY, LIME, GOLD, MAG]) }); x += len + gap;
+    }
+  } else if (type === "rail") {
+    row.speed = 24; row.next = 1.6 + rnd() * 3.5; row.warn = 0; row.train = null;
+  } else if (type === "laser") {
+    row.period = 2.6 / Math.sqrt(m); row.groups = []; let g = rnd() < 0.5 ? 0 : 1, left = 2 + ((rnd() * 2) | 0);
+    for (let c = 0; c < COLS; c++) { row.groups.push(g); if (--left <= 0) { g = 1 - g; left = 2 + ((rnd() * 2) | 0); } }
+    row.phase = rnd() * row.period;
+  }
+  rows.set(r, row); return row;
+}
+function ensureRows() {
+  const top = Math.ceil(camR + Math.max(view.rows, view.ahead || 0) + 6);   // the 3D look sees further ahead
+  while (genTop < top) makeRow(++genTop);
+  for (const r of rows.keys()) if (r < camR - 4 && r < (drone ? drone.r - 4 : 0)) rows.delete(r);
+}
+// lasers: group 0 is on for the first 45% of the period, group 1 for 50% to 95%; both are dark in between
+function laserState(row, col, tt = t) {
+  const ph = ((tt + row.phase) % row.period) / row.period, g = row.groups[col];
+  const on0 = ph < 0.45, on1 = ph >= 0.5 && ph < 0.95;
+  const on = g === 0 ? on0 : on1;
+  const warn = g === 0 ? ph >= 0.85 : ph >= 0.38 && ph < 0.5;   // flickers just before it comes on
+  return on ? 2 : warn ? 1 : 0;
+}
+
+// ---------- movers and trains ----------
+function stepRows(dt) {
+  for (const row of rows.values()) {
+    if (row.type === "road" || row.type === "canal") {
+      const v = row.speed * row.dir;
+      for (const o of row.movers) { o.x += v * dt; if (row.dir > 0 && o.x > COLS + EXT) o.x -= row.P; else if (row.dir < 0 && o.x + o.len < -EXT) o.x += row.P; }
+    } else if (row.type === "rail") {
+      if (row.train) { row.train.x += row.speed * row.dir * dt; if ((row.dir > 0 && row.train.x > COLS + EXT + 2) || (row.dir < 0 && row.train.x + row.train.len < -EXT - 2)) { row.train = null; row.next = 2.2 + rnd() * 4.2 / speedAt(row.r); } }
+      else if (row.warn > 0) { row.warn -= dt; if (row.warn <= 0) { const len = 11 + ((rnd() * 6) | 0); row.train = { len, x: row.dir > 0 ? -EXT - len - 1 : COLS + EXT + 1, c: pick([MAG, CY, GOLD]) }; sfx.train(row.r); } }
+      else { row.next -= dt; if (row.next <= 0) { row.warn = 1.35; sfx.bell(row.r); } }
+    }
+  }
+}
+// what is at a lane and column, now or a little later (for the menu's ghost pilot)
+function hazardAt(r, x, ahead = 0, half = 0.3) {
+  const row = rows.get(r); if (!row) return null;
+  if (row.type === "road") { const v = row.speed * row.dir * ahead; for (const o of row.movers) { const a = o.x + v + 0.12, b = o.x + v + o.len - 0.12; if (x + half > a && x - half < b) return o.k; } return null; }
+  if (row.type === "rail") { const tr = row.train; if (tr) { const a = tr.x + row.speed * row.dir * ahead, b = a + tr.len; if (x + half > a && x - half < b) return "train"; } else if (ahead > 0 && row.warn > 0 && row.warn < ahead + 0.5) return "train"; return null; }
+  if (row.type === "laser") { const c = clamp(Math.round(x), 0, COLS - 1); return laserState(row, c, t + ahead) === 2 ? "zap" : null; }
+  if (row.type === "canal") { const v = row.speed * row.dir * ahead; for (const o of row.movers) if (x >= o.x + v - 0.18 && x <= o.x + v + o.len + 0.18) return null; return "splash"; }
+  return null;
+}
+function bargeUnder(row, x) { for (const o of row.movers) if (x >= o.x - 0.18 && x <= o.x + o.len + 0.18) return o; return null; }
+
+// ---------- moving the drone: one lane or one column a hop ----------
+function tryMove(dx, dr) {
+  if (!drone || !drone.alive || paused || state === "over") return false;
+  if (state !== "play" && state !== "menu") return false;
+  if (drone.hopT < 1) { buffered = [dx, dr]; return false; }
+  const nr = drone.r + dr; if (nr < 0) return false;
+  let nx = dr !== 0 ? Math.round(drone.x) : Math.round(drone.x) + dx;
+  if (dr !== 0 && rows.get(drone.r) && rows.get(drone.r).type === "canal") nx = clamp(Math.round(drone.x), 0, COLS - 1);
+  if (nx < 0 || nx > COLS - 1) { drone.bump = 0.2; return false; }
+  const row = rows.get(nr); if (row && row.type === "pad" && row.blocks.includes(nx)) { drone.bump = 0.2; sfx.bump(); return false; }
+  drone.fx = drone.x; drone.fr = drone.r; drone.x = nx; drone.r = nr; drone.hopT = 0; drone.ride = null; drone.face = dx || 0; drone.tilt = dr || 0;
+  if (state === "play") { hops++; if (!started) { started = true; $("hint").hidden = true; } sfx.hop(dr); }
+  return true;
+}
+function land() {
+  const row = rows.get(drone.r); if (!row) return;
+  if (row.type === "canal") { const b = bargeUnder(row, drone.x); if (b) { drone.ride = b; drone.rideOff = drone.x - b.x; sfx.barge(); } else return die("splash"); }
+  if (row.coins.length) { const c = Math.round(drone.x), i = row.coins.indexOf(c); if (i >= 0) { row.coins.splice(i, 1); if (state === "play") { coins++; pop("+1", drone.x, drone.r, GOLD); sfx.coin(); } burst(drone.x, drone.r, GOLD, 10, 2.5); } }
+  if (drone.r > maxRow) { maxRow = drone.r; const d = districtOf(maxRow); if (maxRow > 3 && d !== dIdx && state === "play") { dIdx = d; banner(DISTRICTS[d].name, ["#b6ff00", "#ff2bd6", "#00e5ff", "#ff2e4d", "#ffd23f"][d], DISTRICTS[d].sub); sfx.district(); if (d > 0) { coins += 5; pop("+5", drone.x, drone.r, GOLD); } } }
+}
+function die(kind) {
+  if (!drone.alive) return; drone.alive = false; death = kind; deathT = 0;
+  const col = kind === "splash" || kind === "swept" ? CY : kind === "zap" ? MAG : kind === "lost" ? VIO : RED;
+  burst(drone.x, drone.r, col, kind === "lost" ? 14 : 30, kind === "splash" ? 3 : 5); burst(drone.x, drone.r, droneOf().c, 12, 4);
+  shake = kind === "lost" ? 0.2 : 0.5; flash = kind === "zap" ? 0.35 : 0.22;
+  if (state === "play") sfx.die(kind);
+}
+function burst(x, r, c, n, s = 4) { for (let i = 0; i < n; i++) { const a = rnd() * TAU, v = (0.4 + rnd()) * s; sparks.push({ x, r, z: 0.4, vx: Math.cos(a) * v, vr: Math.sin(a) * v, vz: 1 + rnd() * 3, life: 0.5 + rnd() * 0.5, max: 1, c }); } }
+function pop(txt, x, r, c) { pops.push({ txt, x, r, c, t: 0 }); }
+
+// ---------- the step: hop, ride, hazards, the creeping signal ----------
+function step(dt) {
+  t += dt; stepRows(dt);
+  const d = drone;
+  if (d.alive) {
+    if (d.hopT < 1) { d.hopT = Math.min(1, d.hopT + dt / HOP); if (d.hopT >= 1) { land(); if (buffered && d.alive) { const b = buffered; buffered = null; tryMove(b[0], b[1]); } } }
+    else if (d.ride) {
+      const row = rows.get(d.r);
+      if (row) d.x = d.ride.x + d.rideOff;
+      if (d.x < -0.45 || d.x > COLS - 0.55) die("swept");
+    }
+    if (d.alive && (d.hopT >= 0.55 || d.hopT >= 1)) { const hz = hazardAt(d.r, d.x); if (hz && hz !== "splash") die(hz); }
+    if (d.alive && d.hopT < 0.55 && d.fr !== d.r) { const hz = hazardAt(d.fr, d.fx); if (hz && hz !== "splash" && hz !== "zap") die(hz); }
+  } else deathT += dt;
+  for (const s of sparks) { s.x += s.vx * dt; s.r += s.vr * dt; s.z += s.vz * dt; s.vz -= 9 * dt; if (s.z < 0) { s.z = 0; s.vz *= -0.4; s.vx *= 0.7; s.vr *= 0.7; } s.life -= dt; }
+  sparks = sparks.filter((s) => s.life > 0);
+  for (const p of pops) p.t += dt; pops = pops.filter((p) => p.t < 1);
+  if (d.ride === null && d.hopT >= 1) { const row = rows.get(d.r); if (row && row.type === "canal" && d.alive) { const b = bargeUnder(row, d.x); if (b) { d.ride = b; d.rideOff = d.x - b.x; } else die("splash"); } }
+}
+function update(dt) {
+  if (paused) return;
+  shake = Math.max(0, shake - dt * 1.6); flash = Math.max(0, flash - dt * 2.5); if (drone.bump > 0) drone.bump = Math.max(0, drone.bump - dt);
+  bannerTick(dt);
+  if (state === "menu") ghostPilot(dt);
+  let left = dt; while (left > 1e-6) { const h = Math.min(DT, left); step(h); left -= h; }
+  // the camera follows the drone, and once you've hopped, the city's signal creeps up behind you
+  const want = drone.r - view.rows * 0.3 + (drone.hopT < 1 ? 0 : 0);
+  if (want > camR) camR = lerp(camR, want, Math.min(1, dt * 5));
+  if (state === "play" && started && drone.alive) { creep = Math.min(1.3, 0.3 + maxRow * 0.0036); camR += creep * dt; }
+  if (state === "menu") camR += 0.2 * dt;
+  if (drone.alive && drone.r + 0.4 < camR) die("lost");
+  if (state === "play" && !drone.alive && deathT > 1.15) endRun();
+  if (state === "menu" && !drone.alive && deathT > 1.2) reset(true);
+  ensureRows(); updateHud();
+}
+// ---------- the menu's ghost pilot: hops forward when it's safe, waits, or slides aside ----------
+let ghostT = 0;
+function ghostPilot(dt) {
+  ghostT -= dt; if (ghostT > 0 || !drone.alive || drone.hopT < 1) return; ghostT = 0.18 + Math.random() * 0.25;
+  const c = Math.round(drone.x), safeAt = (r, x, a) => { const row = rows.get(r); if (row && row.type === "pad" && row.blocks.includes(Math.round(x))) return false; return !hazardAt(r, x, a, 0.42) && !hazardAt(r, x, a + 0.25, 0.42); };
+  if (safeAt(drone.r + 1, c, HOP)) return tryMove(0, 1);
+  if (!safeAt(drone.r, drone.x, 0.3)) { for (const dx of [-1, 1]) if (c + dx >= 0 && c + dx < COLS && safeAt(drone.r, c + dx, HOP)) return tryMove(dx, 0); if (safeAt(drone.r - 1, c, HOP)) return tryMove(0, -1); }
+  if (rows.get(drone.r).type === "pad" && Math.random() < 0.3) { const dx = c < 2 ? 1 : c > COLS - 3 ? -1 : Math.random() < 0.5 ? -1 : 1; if (safeAt(drone.r, c + dx, HOP)) tryMove(dx, 0); }
+}
+function menuScene() { state = "menu"; reset(true); }
+function start() {
+  reset(false); state = "play"; paused = false; showOnly(null); $("hud").hidden = false; $("pauseBtn").hidden = false; hudKey = "";
+  $("hint").textContent = TOUCH ? "Tap to hop · swipe to dodge" : "↑ to hop · ← → to dodge"; $("hint").hidden = false;
+  audioInit(); if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.start && window.ArcadeSound.start(); }
+}
+function endRun() {
+  state = "over"; $("hud").hidden = true; $("pauseBtn").hidden = true; $("hint").hidden = true;
+  const isBest = maxRow > save.best && maxRow > 0, beforeCoins = save.coins;
+  save.games++; save.hops += hops; save.coins += coins; if (isBest) save.best = maxRow; persist();
+  const [title, why] = DEATHS[death] || ["Crashed", ""];
+  $("resTitle").textContent = title; $("resScore").textContent = maxRow; $("resSub").textContent = isBest ? "New best" : `${maxRow === 1 ? "1 lane" : `${maxRow} lanes`} · ${why}`;
+  const can = DRONES.find((dd) => !save.owned.includes(dd.id) && dd.cost <= save.coins && dd.cost > beforeCoins);
+  $("resBest").textContent = can ? `You can buy the ${can.name} drone in the hangar now.` : `Best ${save.best} lanes · ${save.coins} coins banked`;
+  $("resStats").innerHTML = [["Lanes", maxRow], ["Coins", `+${coins}`], ["District", DISTRICTS[districtOf(maxRow)].name], ["Hops", hops]].map(([k, v], i) => `<li${i === 1 ? ' class="gold"' : ""}><span>${k}</span><b>${v}</b></li>`).join("");
+  showOnly("result"); setTimeout(() => $("again").focus({ preventScroll: true }), 40);
+  sfx.over(isBest);
+}
+
+// ---------- input: tap to hop forward, swipe to hop any way; keys and the controller's stick ----------
+let pd = null;
+const canvas = $("c");
+addEventListener("pointerdown", (e) => { if (state !== "play" || paused || e.target.closest("button, .overlay, #am-root")) return; pd = { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now() }; audioInit(); });
+addEventListener("pointerup", (e) => {
+  if (!pd || e.pointerId !== pd.id) return; const dx = e.clientX - pd.x, dy = e.clientY - pd.y, dist = Math.hypot(dx, dy); pd = null;
+  if (dist < 22) return tryMove(0, 1);
+  if (Math.abs(dx) > Math.abs(dy)) tryMove(dx > 0 ? 1 : -1, 0); else tryMove(0, dy < 0 ? 1 : -1);
+});
+addEventListener("pointercancel", () => { pd = null; });
+const KEYS = { ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], Space: [0, 1] };
+addEventListener("keydown", (e) => {
+  if (e.target.closest && e.target.closest("#am-root")) return;
+  if ((e.code === "Escape" || e.code === "KeyP") && (state === "play")) { e.preventDefault(); setPaused(!paused); return; }
+  if (state !== "play" || paused) return;
+  const k = KEYS[e.code]; if (!k) return; e.preventDefault(); if (e.repeat) return; audioInit(); tryMove(k[0], k[1]);
+});
+
+// ---------- banners, the HUD, the screens ----------
+const bannerQ = []; let bannerT = 0;
+function banner(txt, color = "#b6ff00", subtxt = "") { bannerQ.push({ txt, color, subtxt }); if (bannerQ.length > 3) bannerQ.splice(1, 1); }
+function bannerTick(dt) { bannerT -= dt; if (bannerT <= 0 && bannerQ.length) { const b = bannerQ.shift(); showBanner(b.txt, b.color, b.subtxt); bannerT = bannerQ.length ? 1.6 : 2; } }
+function showBanner(txt, color, subtxt) { const el = $("banner"); el.querySelector("b").textContent = txt; el.querySelector("span").textContent = subtxt || ""; el.style.setProperty("--bc", color); el.hidden = false; el.className = ""; void el.offsetWidth; el.className = "go"; clearTimeout(showBanner.h); showBanner.h = setTimeout(() => (el.hidden = true), 2300); }
+let hudKey = "";
+function updateHud() {
+  if (state !== "play") return; const key = maxRow + "," + coins; if (key === hudKey) return; hudKey = key;
+  $("sVal").textContent = maxRow; $("sSub").textContent = maxRow >= save.best && save.best > 0 && maxRow > 0 ? "New best" : "Lanes"; $("cVal").textContent = coins;
+}
+function showOnly(id) { for (const o of ["menu", "pauseMenu", "result"]) $(o).hidden = o !== id; if (id) { $("banner").hidden = true; bannerQ.length = 0; } }
+function toMenu() { paused = false; showOnly("menu"); $("hud").hidden = true; $("pauseBtn").hidden = true; $("hint").hidden = true; menuScene(); refreshMenu(); if (window.ArcadeSound) window.ArcadeSound.pause(false); }
+function setPaused(on) {
+  if (state !== "play") return; paused = on; $("pauseMenu").hidden = !on; pd = null;
+  if (window.ArcadeSound) window.ArcadeSound.pause(on);
+  if (on) { $("pauseStats").innerHTML = [["Lanes", maxRow], ["Coins", coins], ["District", DISTRICTS[districtOf(maxRow)].name], ["Best", save.best]].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join("");
+    setTimeout(() => $("resume").focus({ preventScroll: true }), 30); }
+}
+const SHAPES = {   // the hangar's little drone icons, as SVG masks
+  4: "M12 9h6v6h-6zM3 3h6v6H3zm18 0h6v6h-6zM3 15h6v6H3zm18 0h6v6h-6zM8 8l5 3-1 1-5-3zm14 0-5 3 1 1 5-3zM8 16l5-3-1-1-5 3zm14 0-5-3 1-1 5 3z",
+  3: "M12 9h6v6h-6zM12 0h6v6h-6zM2 16h6v6H2zm20 0h6v6h-6zM14 5h2v5h-2zM8 17l5-3 1 1-5 3zm14 0-5-3-1 1 5 3z",
+  6: "M12 9h6v6h-6zM12 0h6v5h-6zm0 19h6v5h-6zM1 3h6v6H1zm22 0h6v6h-6zM1 15h6v6H1zm22 0h6v6h-6z",
+  8: "M11 8h8v8h-8zM12 0h6v5h-6zm0 19h6v5h-6zM0 9h5v6H0zm25 0h5v6h-5zM3 2h5v5H3zm19 0h5v5h-5zM3 17h5v5H3zm19 0h5v5h-5z",
+};
+const shapeUrl = (n) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'><path d='${SHAPES[n]}'/></svg>`)}")`;
+function refreshMenu() {
+  $("bestLine").hidden = !save.games; if (save.games) $("bestLine").textContent = `Best ${save.best} lanes · ${save.coins} coins`;
+  $("how").innerHTML = (TOUCH ? `<b>Tap</b> to hop forward, <b>swipe</b> left, right or back to dodge.` : `<b>Up</b> (or W, or Space) hops forward, <b>left</b> and <b>right</b> dodge, <b>down</b> steps back. Tapping and swiping work too.`)
+    + ` Cross roads between the cars, wait for the <b>trains</b> that ring before they come, ride the <b>barges</b> over canals and cross <b>laser fences</b> while your part is dark. Don't dawdle: the signal creeps up from below. <b>Coins</b> buy new drones.`;
+  $("drones").innerHTML = DRONES.map((d) => { const own = save.owned.includes(d.id), on = droneOf().id === d.id, afford = !own && save.coins >= d.cost;
+    return `<li><button class="dr${own ? "" : afford ? " buy" : " locked"}" data-drone="${d.id}" aria-pressed="${on}" style="--dc:${css(d.c)};--shape:${shapeUrl(d.arms)}" aria-label="${d.name} drone${own ? "" : afford ? `, buy for ${d.cost} coins` : `, costs ${d.cost} coins`}"><i></i>${own ? d.name : d.cost}</button></li>`; }).join("");
+}
+
+// ---------- the view: straight down on the lanes; the drone's nine columns sit in the middle, the lanes run off both sides ----------
+const g = canvas.getContext("2d");
+let W = 0, H = 0, DPR = 1; const view = { s: 40, rows: 16 };
+function layout() {
+  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  view.s = Math.min(W / 9.6, H / 12.5); view.rows = H / view.s;
+}
+const SX = (x) => W / 2 + (x - (COLS - 1) / 2) * view.s, SY = (r) => H - (r - camR + 0.5) * view.s;
+const P2 = (x, r) => (window.CW3D && window.CW3D.ok ? window.CW3D.toScreen(x, r) : { x: SX(x), y: SY(r) });
+const DCOL = [LIME, MAG, CY, RED, GOLD];
+function rr(x, y, w, h, rad) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, rad) : g.rect(x, y, w, h); }
+function drawRow(row) {
+  const s = view.s, y = SY(row.r) - s / 2, x0 = 0, dc = DCOL[districtOf(row.r)];
+  if (row.type === "pad") {
+    g.fillStyle = row.r % 2 ? "#170c30" : "#1a0e36"; g.fillRect(x0, y, W, s);
+    g.strokeStyle = "rgba(255,255,255,.05)"; g.lineWidth = 1; g.beginPath();
+    for (let c = -EXT; c <= COLS + EXT; c++) { const xx = SX(c - 0.5); g.moveTo(xx, y); g.lineTo(xx, y + s); } g.stroke();
+    const prev = rows.get(row.r - 1), next = rows.get(row.r + 1);
+    g.fillStyle = css(dc, 0.5); if (!prev || prev.type !== "pad") g.fillRect(0, y + s - 2, W, 2); if (!next || next.type !== "pad") g.fillRect(0, y, W, 2);
+    for (const c of row.blocks) drawBlock(c, row);
+    if (row.deco === 1) for (const c of [-2, COLS + 1]) drawLamp(c, row.r, dc);
+  } else if (row.type === "road") {
+    g.fillStyle = "#0c0a1c"; g.fillRect(x0, y, W, s);
+    const prev = rows.get(row.r - 1);
+    if (prev && prev.type === "road") { g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = Math.max(1, s * 0.04); g.setLineDash([s * 0.45, s * 0.45]); g.lineDashOffset = 0; g.beginPath(); g.moveTo(0, y + s); g.lineTo(W, y + s); g.stroke(); g.setLineDash([]); }
+    else { g.fillStyle = "rgba(255,210,63,.45)"; g.fillRect(0, y + s - 2, W, 2); }
+    const next = rows.get(row.r + 1); if (!next || next.type !== "road") { g.fillStyle = "rgba(255,210,63,.45)"; g.fillRect(0, y, W, 2); }
+    for (const o of row.movers) drawCar(o, row);
+  } else if (row.type === "rail") {
+    g.fillStyle = "#120a1e"; g.fillRect(x0, y, W, s);
+    g.fillStyle = "rgba(90,70,110,.55)"; for (let c = -EXT * 2; c <= (COLS + EXT) * 2; c++) g.fillRect(SX(c / 2 - 0.08), y + s * 0.14, s * 0.14, s * 0.72);
+    g.strokeStyle = "rgba(200,190,230,.75)"; g.lineWidth = Math.max(1.5, s * 0.05); g.beginPath(); g.moveTo(0, y + s * 0.3); g.lineTo(W, y + s * 0.3); g.moveTo(0, y + s * 0.7); g.lineTo(W, y + s * 0.7); g.stroke();
+    const on = row.warn > 0 || row.train, blink = on && Math.floor(t * 6) % 2 === 0;
+    for (const c of [-0.95, COLS - 0.05]) { const xx = SX(c), yy = y + s * 0.5; g.fillStyle = "#2a1c40"; g.fillRect(xx - s * 0.06, yy - s * 0.42, s * 0.12, s * 0.84);
+      g.fillStyle = blink ? "#ff2e4d" : on ? "#5a1020" : "#301028"; g.beginPath(); g.arc(xx, yy - s * 0.18, s * 0.13, 0, TAU); g.fill();
+      if (blink) { const gr = g.createRadialGradient(xx, yy - s * 0.18, 0, xx, yy - s * 0.18, s * 0.9); gr.addColorStop(0, "rgba(255,46,77,.55)"); gr.addColorStop(1, "rgba(255,46,77,0)"); g.fillStyle = gr; g.fillRect(xx - s, yy - s * 1.1, s * 2, s * 2); } }
+    if (row.warn > 0 && !row.train) { g.fillStyle = `rgba(255,46,77,${0.08 + 0.08 * Math.sin(t * 20)})`; g.fillRect(0, y, W, s); }
+    if (row.train) drawTrain(row);
+  } else if (row.type === "canal") {
+    const gr = g.createLinearGradient(0, y, 0, y + s); gr.addColorStop(0, "#04163a"); gr.addColorStop(1, "#082652"); g.fillStyle = gr; g.fillRect(x0, y, W, s);
+    g.strokeStyle = "rgba(0,229,255,.18)"; g.lineWidth = 1.5; g.beginPath();
+    for (let i = 0; i < 3; i++) { const yy = y + s * (0.25 + i * 0.25); for (let xx = -40; xx < W + 40; xx += s * 1.1) { const ox = ((t * 18 * row.dir * (i % 2 ? 1 : 0.6)) % (s * 1.1)); g.moveTo(xx + ox, yy); g.quadraticCurveTo(xx + ox + s * 0.25, yy - s * 0.06, xx + ox + s * 0.5, yy); } } g.stroke();
+    for (const o of row.movers) drawBarge(o, row);
+  } else if (row.type === "laser") {
+    g.fillStyle = "#12061f"; g.fillRect(x0, y, W, s);
+    g.fillStyle = "rgba(255,43,214,.08)"; g.fillRect(0, y + s * 0.42, W, s * 0.16);
+    for (let c = 0; c < COLS; c++) {
+      const st = laserState(row, c), xa = SX(c - 0.5), xb = SX(c + 0.5), yy = y + s / 2;
+      if (st === 2) { g.fillStyle = "rgba(255,43,214,.22)"; g.fillRect(xa, y + s * 0.18, xb - xa, s * 0.64); g.shadowColor = "#ff2bd6"; g.shadowBlur = 14; g.fillStyle = "#ffd6f6"; g.fillRect(xa, yy - s * 0.05, xb - xa, s * 0.1); g.shadowBlur = 0; }
+      else if (st === 1 && Math.floor(t * 18) % 2 === 0) { g.fillStyle = "rgba(255,43,214,.75)"; g.fillRect(xa, yy - 1, xb - xa, 2); }
+      else { g.fillStyle = "rgba(255,43,214,.22)"; for (let k = 0; k < 4; k++) g.fillRect(xa + (k + 0.3) * (xb - xa) / 4, yy - 1, (xb - xa) / 10, 2); }
+      if (c === 0 || row.groups[c] !== row.groups[c - 1]) drawPost(c - 0.5, row);
+    }
+    drawPost(COLS - 0.5, row);
+    g.fillStyle = "rgba(255,43,214,.06)"; g.fillRect(0, y, SX(-0.5), s); g.fillRect(SX(COLS - 0.5), y, W, s);
+  }
+  for (const c of row.coins) drawCoin(c, row.r);
+}
+function drawPost(cx, row) { const s = view.s, xx = SX(cx), yy = SY(row.r); g.fillStyle = "#3a1650"; rr(xx - s * 0.08, yy - s * 0.32, s * 0.16, s * 0.64, s * 0.05); g.fill(); g.fillStyle = "#ff2bd6"; g.fillRect(xx - s * 0.04, yy - s * 0.04, s * 0.08, s * 0.08); }
+function drawLamp(c, r, dc) { const s = view.s, xx = SX(c), yy = SY(r); const gr = g.createRadialGradient(xx, yy, 0, xx, yy, s * 1.3); gr.addColorStop(0, css(dc, 0.35)); gr.addColorStop(1, css(dc, 0)); g.fillStyle = gr; g.fillRect(xx - s * 1.3, yy - s * 1.3, s * 2.6, s * 2.6); g.fillStyle = css(dc); g.beginPath(); g.arc(xx, yy, s * 0.09, 0, TAU); g.fill(); }
+function drawBlock(c, row) {
+  const s = view.s, xx = SX(c), yy = SY(row.r), k = (c * 7 + row.r * 3) % 3;
+  g.fillStyle = "#24133e"; rr(xx - s * 0.4, yy - s * 0.4, s * 0.8, s * 0.8, s * 0.1); g.fill();
+  g.strokeStyle = k === 0 ? "#00e5ff" : k === 1 ? "#ffd23f" : "#b46bff"; g.lineWidth = Math.max(1.5, s * 0.05); g.stroke();
+  if (k === 0) { g.strokeStyle = "rgba(0,229,255,.6)"; g.beginPath(); g.arc(xx, yy, s * 0.24, 0, TAU); g.moveTo(xx - s * 0.24, yy); g.lineTo(xx + s * 0.24, yy); g.stroke(); }   // a rooftop fan
+  else if (k === 1) { g.fillStyle = "rgba(255,210,63,.55)"; for (let i = 0; i < 3; i++) g.fillRect(xx - s * 0.26, yy - s * 0.24 + i * s * 0.18, s * 0.52, s * 0.08); }   // a vending machine
+  else { g.fillStyle = "rgba(180,107,255,.5)"; g.beginPath(); g.moveTo(xx, yy - s * 0.25); g.lineTo(xx + s * 0.22, yy + s * 0.18); g.lineTo(xx - s * 0.22, yy + s * 0.18); g.fill(); }   // a cone of crates
+}
+function drawCar(o, row) {
+  const s = view.s, xa = SX(o.x - 0.5), w = o.len * s, yy = SY(row.r), h = s * (o.k === "bus" ? 0.72 : 0.62), d = row.dir;
+  if (xa > W + 20 || xa + w < -20) return;
+  const front = d > 0 ? xa + w : xa;
+  const beam = g.createLinearGradient(front, 0, front + d * s * 1.8, 0); beam.addColorStop(0, "rgba(255,250,220,.28)"); beam.addColorStop(1, "rgba(255,250,220,0)");
+  g.fillStyle = beam; g.beginPath(); g.moveTo(front, yy - h * 0.35); g.lineTo(front + d * s * 1.8, yy - h * 0.7); g.lineTo(front + d * s * 1.8, yy + h * 0.7); g.lineTo(front, yy + h * 0.35); g.fill();
+  g.fillStyle = css(mix(o.c, [10, 4, 30], 0.72)); rr(xa + 2, yy - h / 2, w - 4, h, s * 0.14); g.fill();
+  g.shadowColor = css(o.c); g.shadowBlur = 10; g.strokeStyle = css(o.c); g.lineWidth = Math.max(1.5, s * 0.05); g.stroke(); g.shadowBlur = 0;
+  g.fillStyle = "rgba(160,220,255,.35)";
+  if (o.k === "bus") for (let i = 0.35; i < o.len - 0.3; i += 0.45) g.fillRect(xa + i * s, yy - h * 0.3, s * 0.3, h * 0.6);
+  else { const wx = d > 0 ? xa + w * 0.56 : xa + w * 0.18; g.fillRect(wx, yy - h * 0.32, w * 0.24, h * 0.64); }
+  g.fillStyle = "#fffbe0"; g.fillRect(front - (d > 0 ? s * 0.08 : 0), yy - h * 0.38, s * 0.08, h * 0.2); g.fillRect(front - (d > 0 ? s * 0.08 : 0), yy + h * 0.18, s * 0.08, h * 0.2);
+  const back = d > 0 ? xa + 2 : xa + w - 2 - s * 0.06; g.fillStyle = "#ff2e4d"; g.fillRect(back, yy - h * 0.38, s * 0.06, h * 0.18); g.fillRect(back, yy + h * 0.2, s * 0.06, h * 0.18);
+}
+function drawTrain(row) {
+  const s = view.s, tr = row.train, yy = SY(row.r), h = s * 0.8, car = 3.6;
+  for (let i = 0; i < tr.len; i += car) {
+    const xa = SX(tr.x + i - 0.5) + 2, w = Math.min(car, tr.len - i) * s - 4; if (xa > W || xa + w < 0) continue;
+    g.fillStyle = "#1c1238"; rr(xa, yy - h / 2, w, h, s * 0.12); g.fill(); g.strokeStyle = css(tr.c); g.lineWidth = Math.max(2, s * 0.06); g.shadowColor = css(tr.c); g.shadowBlur = 12; g.stroke(); g.shadowBlur = 0;
+    g.fillStyle = css(tr.c, 0.75); g.fillRect(xa + 4, yy - 2, w - 8, 4);
+    g.fillStyle = "rgba(255,240,200,.55)"; for (let k = 0.3; k < w / s - 0.3; k += 0.55) g.fillRect(xa + k * s, yy - h * 0.34, s * 0.32, h * 0.2);
+  }
+  const head = row.dir > 0 ? SX(tr.x + tr.len - 0.5) : SX(tr.x - 0.5), gr = g.createRadialGradient(head, yy, 0, head, yy, s * 2.5);
+  gr.addColorStop(0, "rgba(255,255,230,.5)"); gr.addColorStop(1, "rgba(255,255,230,0)"); g.fillStyle = gr; g.fillRect(head - s * 2.5, yy - s * 2.5, s * 5, s * 5);
+}
+function drawBarge(o, row) {
+  const s = view.s, xa = SX(o.x - 0.5), w = o.len * s, yy = SY(row.r), h = s * 0.7;
+  if (xa > W + 20 || xa + w < -20) return;
+  g.fillStyle = "#2a1a3c"; rr(xa + 2, yy - h / 2, w - 4, h, s * 0.2); g.fill(); g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1.5; g.stroke();
+  const n = Math.max(1, Math.floor(o.len / 0.9));
+  for (let i = 0; i < n; i++) { const cx = xa + 6 + i * (w - 12) / n, cw = (w - 12) / n - 4; g.fillStyle = css(mix(o.c, [20, 10, 40], 0.55)); g.fillRect(cx, yy - h * 0.3, cw, h * 0.6); g.strokeStyle = css(o.c, 0.9); g.lineWidth = 1.2; g.strokeRect(cx, yy - h * 0.3, cw, h * 0.6); }
+  g.fillStyle = "rgba(0,229,255,.25)"; g.fillRect(xa + 4, yy + h / 2 - 1, w - 8, 2);
+}
+function drawCoin(c, r) {
+  const s = view.s, xx = SX(c), yy = SY(r) - Math.sin(t * 3 + c) * s * 0.05, sq = Math.abs(Math.cos(t * 2.4 + c * 0.7));
+  const gr = g.createRadialGradient(xx, yy, 0, xx, yy, s * 0.5); gr.addColorStop(0, "rgba(255,210,63,.4)"); gr.addColorStop(1, "rgba(255,210,63,0)"); g.fillStyle = gr; g.fillRect(xx - s / 2, yy - s / 2, s, s);
+  g.fillStyle = "#ffd23f"; g.beginPath(); g.ellipse(xx, yy, s * 0.2 * Math.max(0.15, sq), s * 0.2, 0, 0, TAU); g.fill(); g.fillStyle = "#fff6c0"; g.beginPath(); g.ellipse(xx, yy, s * 0.09 * Math.max(0.15, sq), s * 0.09, 0, 0, TAU); g.fill();
+}
+// the drone's spot on the ground and its height, mid-hop or riding a barge
+function dronePose() {
+  const d = drone, k = d.hopT < 1 ? 1 - Math.pow(1 - d.hopT, 2) : 1;
+  return { x: lerp(d.fx, d.x, k), r: lerp(d.fr, d.r, k), z: d.hopT < 1 ? Math.sin(Math.PI * d.hopT) * 0.42 : 0.08 + Math.sin(t * 5) * 0.03 };
+}
+function drawDrone(p, dr, sc = 1) {
+  const s = view.s * sc, xx = SX(p.x), yy = SY(p.r), lift = p.z * view.s;
+  g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(xx, yy + s * 0.12, s * (0.34 - p.z * 0.2), s * (0.2 - p.z * 0.1), 0, 0, TAU); g.fill();
+  const cy = yy - lift, R = s * 0.3, c = dr.c, n = dr.arms, rot = drone.face * 0.18 + (drone.bump > 0 ? Math.sin(drone.bump * 60) * 0.12 : 0);
+  g.save(); g.translate(xx, cy); g.rotate(rot);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, s * 0.8); gr.addColorStop(0, css(c, 0.35)); gr.addColorStop(1, css(c, 0)); g.fillStyle = gr; g.fillRect(-s * 0.8, -s * 0.8, s * 1.6, s * 1.6);
+  g.fillStyle = "#ff7a1a"; g.fillRect(-s * 0.1, s * 0.06, s * 0.2, s * 0.16); g.strokeStyle = "#ffd6a0"; g.lineWidth = 1; g.strokeRect(-s * 0.1, s * 0.06, s * 0.2, s * 0.16);   // the parcel
+  g.strokeStyle = css(mix(c, [40, 40, 60], 0.3)); g.lineWidth = Math.max(2, s * 0.06);
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + Math.PI / n + (i / n) * TAU; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * R, Math.sin(a) * R); g.stroke(); }
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + Math.PI / n + (i / n) * TAU, rx = Math.cos(a) * R, ry = Math.sin(a) * R, pr = s * (n > 4 ? 0.1 : 0.13);
+    g.fillStyle = css(c, 0.18); g.beginPath(); g.arc(rx, ry, pr, 0, TAU); g.fill();
+    g.strokeStyle = css(c, 0.9); g.lineWidth = 1.2; g.beginPath(); const sp = t * 40 + i;
+    g.moveTo(rx + Math.cos(sp) * pr, ry + Math.sin(sp) * pr); g.lineTo(rx - Math.cos(sp) * pr, ry - Math.sin(sp) * pr); g.stroke();
+  }
+  g.fillStyle = css(mix(c, [12, 6, 30], 0.6)); rr(-s * 0.14, -s * 0.14, s * 0.28, s * 0.28, s * 0.07); g.fill();
+  g.shadowColor = css(c); g.shadowBlur = 12; g.strokeStyle = css(c); g.lineWidth = Math.max(1.5, s * 0.045); g.stroke(); g.shadowBlur = 0;
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(0, -s * 0.04, s * 0.04, 0, TAU); g.fill();
+  g.restore();
+}
+function drawOverlay(g2) {
+  for (const sp of sparks) { const p = P2(sp.x, sp.r), a = clamp(sp.life / sp.max, 0, 1); g2.fillStyle = css(sp.c, a); g2.fillRect(p.x - 2, p.y - sp.z * view.s * 0.6 - 2, 4, 4); }
+  for (const pp of pops) { const p = P2(pp.x, pp.r); g2.font = `700 ${Math.round(view.s * 0.42)}px Audiowide, sans-serif`; g2.textAlign = "center"; g2.fillStyle = css(pp.c, 1 - pp.t); g2.fillText(pp.txt, p.x, p.y - view.s * (0.5 + pp.t * 0.8)); }
+  // the signal creeping up from below: static that thickens as it nears the drone
+  if (state === "play" && started) {
+    const near = drone.alive ? clamp(1 - (drone.r - camR) / 3.2, 0, 1) : 0, hgt = view.s * 1.5;
+    const gr = g2.createLinearGradient(0, H, 0, H - hgt); gr.addColorStop(0, `rgba(${near > 0.5 ? "255,46,77" : "120,60,200"},${0.35 + near * 0.4})`); gr.addColorStop(1, "rgba(40,10,80,0)");
+    g2.fillStyle = gr; g2.fillRect(0, H - hgt, W, hgt);
+    g2.fillStyle = `rgba(255,255,255,${0.05 + near * 0.12})`; for (let i = 0; i < 40; i++) g2.fillRect(Math.random() * W, H - Math.random() * hgt * Math.random(), 2 + Math.random() * 18, 1);
+  }
+}
+function drawFlash(g2) { if (flash > 0) { g2.fillStyle = `rgba(255,255,255,${flash * (CALM() ? 0.15 : 0.5)})`; g2.fillRect(0, 0, W, H); } }
+const D3 = () => (window.CW3D && window.CW3D.ok ? window.CW3D : null);
+function draw() {
+  if (D3()) { g.clearRect(0, 0, W, H); window.CW3D.render(frameDt); drawOverlay(g); drawFlash(g); return; }
+  g.save(); if (shake > 0 && !CALM()) g.translate((Math.random() - 0.5) * shake * 14, (Math.random() - 0.5) * shake * 14);
+  g.fillStyle = "#06021a"; g.fillRect(-20, -20, W + 40, H + 40);
+  const r0 = Math.floor(camR) - 1, r1 = Math.ceil(camR + view.rows) + 1;
+  for (let r = r0; r <= r1; r++) { const row = rows.get(r); if (row) drawRow(row); }
+  // the drone's own nine columns are lit; the lanes beyond them fade into the city
+  const xa = SX(-0.5), xb = SX(COLS - 0.5), fade = Math.min(view.s * 2.4, xa);
+  if (xa > 0) { let gr = g.createLinearGradient(xa - fade, 0, xa, 0); gr.addColorStop(0, "rgba(6,2,26,.72)"); gr.addColorStop(1, "rgba(6,2,26,0)"); g.fillStyle = gr; g.fillRect(xa - fade, 0, fade, H); g.fillStyle = "rgba(6,2,26,.72)"; g.fillRect(0, 0, xa - fade, H);
+    gr = g.createLinearGradient(xb, 0, xb + fade, 0); gr.addColorStop(0, "rgba(6,2,26,0)"); gr.addColorStop(1, "rgba(6,2,26,.72)"); g.fillStyle = gr; g.fillRect(xb, 0, fade, H); g.fillStyle = "rgba(6,2,26,.72)"; g.fillRect(xb + fade, 0, W, H); }
+  g.strokeStyle = "rgba(182,255,0,.16)"; g.lineWidth = 1; g.beginPath(); g.moveTo(xa, 0); g.lineTo(xa, H); g.moveTo(xb, 0); g.lineTo(xb, H); g.stroke();
+  if (drone.alive) drawDrone(dronePose(), droneOf());
+  drawOverlay(g); g.restore(); drawFlash(g);
+}
+
+// ---------- sound ----------
+let AC = null, bus = null; const lastS = {};
+function audioInit() { if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); bus = AC.createGain(); bus.gain.value = 0.4; bus.connect(AC.destination); } catch (e) { AC = null; } }
+const sfxOn = () => !window.ArcadeSound || window.ArcadeSound.sfx;
+const ok = (k, gap) => { if (!AC || AC.state !== "running" || !sfxOn() || state === "menu") return false; const n = AC.currentTime; if (gap && lastS[k] && n - lastS[k] < gap) return false; lastS[k] = n; return true; };
+function tone(f, d, { type = "sine", g: gn0 = 0.2, at = 0, slide = 0, a = 0.004 } = {}) { const t0 = AC.currentTime + at, o = AC.createOscillator(), gn = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t0 + d); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(gn0, t0 + a); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(gn); gn.connect(bus); o.start(t0); o.stop(t0 + d + 0.05); }
+let noiseBuf = null;
+function nbuf() { if (!noiseBuf) { const n = AC.sampleRate; noiseBuf = AC.createBuffer(1, n, n); const ch = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; } return noiseBuf; }
+function noise(d, { g: gn0 = 0.2, f0 = 2000, f1 = 200, at = 0, q = 0.8, type = "lowpass" } = {}) { const t0 = AC.currentTime + at, src = AC.createBufferSource(), bq = AC.createBiquadFilter(), gn = AC.createGain(); src.buffer = nbuf(); bq.type = type; bq.Q.value = q; bq.frequency.setValueAtTime(f0, t0); bq.frequency.exponentialRampToValueAtTime(f1, t0 + d); gn.gain.setValueAtTime(gn0, t0); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d); src.connect(bq); bq.connect(gn); gn.connect(bus); src.start(t0, Math.random() * 0.5, d + 0.05); }
+const near = (r) => drone && Math.abs(r - drone.r) < view.rows * 0.7;
+const sfx = {
+  hop(dr) { if (ok("hop", 0.03)) tone(dr > 0 ? 520 : dr < 0 ? 380 : 450, 0.08, { type: "triangle", g: 0.06, slide: 1.5 }); },
+  bump() { if (ok("bump", 0.15)) tone(140, 0.1, { type: "square", g: 0.04, slide: 0.7 }); },
+  coin() { if (ok("coin", 0.04)) { tone(1318.5, 0.09, { type: "square", g: 0.035 }); tone(1975.5, 0.18, { type: "square", g: 0.035, at: 0.06 }); } },
+  barge() { if (ok("barge", 0.1)) noise(0.12, { g: 0.05, f0: 900, f1: 300 }); },
+  bell(r) { if (near(r) && ok("bell" + r, 0.5)) for (let i = 0; i < 3; i++) { tone(1760, 0.16, { type: "triangle", g: 0.05, at: i * 0.32 }); tone(1480, 0.16, { type: "triangle", g: 0.04, at: i * 0.32 + 0.16 }); } },
+  train(r) { if (near(r) && ok("train", 0.3)) { noise(1.1, { g: 0.12, f0: 300, f1: 2400, type: "bandpass", q: 0.7 }); tone(311, 0.7, { type: "sawtooth", g: 0.04, slide: 0.8 }); tone(392, 0.7, { type: "sawtooth", g: 0.03, slide: 0.8 }); } },
+  district() { if (ok("district", 1)) [0, 4, 7, 12].forEach((n, i) => tone(523.25 * Math.pow(2, n / 12), 0.3, { type: "triangle", g: 0.06, at: i * 0.07 })); },
+  die(k) { if (!ok("die", 0.5)) return;
+    if (k === "splash") { noise(0.6, { g: 0.2, f0: 2500, f1: 200 }); tone(300, 0.4, { g: 0.06, slide: 0.4 }); }
+    else if (k === "zap") { tone(90, 0.4, { type: "sawtooth", g: 0.1 }); noise(0.35, { g: 0.12, f0: 8000, f1: 3000, type: "highpass" }); }
+    else if (k === "lost") { tone(880, 0.6, { type: "sine", g: 0.06, slide: 0.2 }); noise(0.6, { g: 0.06, f0: 5000, f1: 1000, type: "bandpass", q: 2 }); }
+    else { noise(0.5, { g: 0.24, f0: 3000, f1: 120 }); tone(110, 0.35, { type: "square", g: 0.08, slide: 0.5 }); } },
+  over(best) { if (ok("over", 0.8)) [0, best ? 4 : 3, 7, best ? 12 : 10].forEach((n, i) => tone(392 * Math.pow(2, n / 12), 0.5, { type: "triangle", g: 0.06, at: i * 0.12 })); },
+};
+
+// ---------- buttons ----------
+$("playBtn").addEventListener("click", start);
+$("drones").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-drone]"); if (!b) return; const d = DRONES.find((x) => x.id === b.dataset.drone);
+  if (!save.owned.includes(d.id)) { if (save.coins < d.cost) return; save.coins -= d.cost; save.owned.push(d.id); }
+  save.drone = d.id; persist(); refreshMenu(); const nb = document.querySelector(`[data-drone="${d.id}"]`); if (nb) nb.focus({ preventScroll: true });
+});
+$("pauseBtn").addEventListener("click", () => setPaused(true));
+$("resume").addEventListener("click", () => setPaused(false));
+$("restart").addEventListener("click", () => { paused = false; $("pauseMenu").hidden = true; start(); });
+$("toMenu").addEventListener("click", () => { paused = false; $("pauseMenu").hidden = true; toMenu(); });
+$("again").addEventListener("click", start);
+$("resMenu").addEventListener("click", toMenu);
+document.addEventListener("visibilitychange", () => { if (document.hidden && !paused && state === "play") setPaused(true); });
+addEventListener("arcademusicpanel", (e) => { if (e.detail.open && !paused && state === "play") setPaused(true); });
+addEventListener("resize", layout);
+if (window.ArcadeSound) window.ArcadeSound.style("garage");   // this game's soundtrack: garage house
+
+// ---------- the loop ----------
+let last = performance.now(), simOn = false;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(1 / 30, Math.max(0, (now - last) / 1000)); last = now; frameDt = dt;
+  if (!simOn) update(dt);
+  draw();
+}
+layout(); menuScene(); refreshMenu();
+requestAnimationFrame(frame);
+window.CWS = { COLS, EXT, SPAN, view, DISTRICTS, DRONES, districtOf, laserState, dronePose, droneOf, SX, SY,
+  get rows() { return rows; }, get drone() { return drone; }, get camR() { return camR; }, get sparks() { return sparks; }, get state() { return state; }, get started() { return started; },
+  get t() { return t; }, get flash() { return flash; }, get shake() { return shake; }, get W() { return W; }, get H() { return H; } };
+if (DEBUG) window.__CW = { save, start, toMenu, setPaused, layout, draw, step, update, tryMove, endRun, hazardAt, ghostPilot, reset,
+  get state() { return state; }, get drone() { return drone; }, get rows() { return rows; }, get maxRow() { return maxRow; }, get coins() { return coins; }, get camR() { return camR; }, set camR(v) { camR = v; },
+  get death() { return death; }, get started() { return started; }, sim(on) { simOn = on; }, run(sec) { for (let i = 0; i < Math.round(sec * 60); i++) update(1 / 60); } };
+if (DEBUG && /debug-shot/.test(location.hash)) {   // a still for the cover: one of each kind of lane, a train going by, the drone mid-hop
+  simOn = true; start(); $("hint").hidden = true;
+  const plan = ["pad", "pad", "road", "road", "pad", "rail", "pad", "canal", "canal", "pad", "laser", "laser", "pad", "road", "road", "pad", "rail", "pad", "road", "road", "pad", "canal", "pad", "pad"];
+  seed = 4242; rows = new Map(); run = null; plan.forEach((ty, r) => makeRow(r, ty)); genTop = plan.length - 1;
+  rows.get(1).coins = [2, 6]; rows.get(4).coins = [7]; rows.get(4).blocks = [1]; rows.get(9).coins = [3, 4]; rows.get(12).coins = [6];
+  for (let i = 0; i < 60 * 3; i++) { t += 1 / 60; stepRows(1 / 60); }
+  rows.get(5).train = { len: 15, x: -3, c: MAG }; rows.get(5).dir = 1; rows.get(5).warn = 0; rows.get(16).warn = 0.8; rows.get(16).train = null;
+  Object.assign(drone, { fx: 4, fr: 3, x: 4, r: 4, hopT: 0.55, alive: true }); maxRow = 3; coins = 12; hops = 9; camR = 4 - view.rows * 0.3;
+  addEventListener("resize", () => { camR = 4 - view.rows * 0.3; });
+  hudKey = ""; updateHud();
+}
+</script>
+<script>window.ArcadePad = { a: "Space", menu: ".cta, .dr, [data-gfx]" };   // controller: the stick or D-pad hops (up, left, right, back), A hops forward, Start pauses</script>
+<script>
+if (window.NAGFX && window.NAGFX.is3D) import("./js/hd.js").then((m) => { window.CW3D = m.attach(window.CWS); }).catch((e) => { console.warn("3D mode unavailable:", e); window.NAGFX.fallback(String((e && e.message) || e)); });
+if (window.NAGFX) { window.NAGFX.mountRow("#menu"); window.NAGFX.mountRow("#pauseMenu"); }
+</script>
