@@ -66,10 +66,10 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 /* the drone hangar: every drone, locked ones show their price in coins */
 .drones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0; padding: 0; list-style: none; }
 .dr { width: 54px; height: 60px; border-radius: 14px; border: 0; padding: 5px 0 0; cursor: pointer; display: grid; justify-items: center; align-content: start; gap: 4px; color: #fff; background: rgba(10,4,34,.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); font: 800 9px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; }
-.dr i { width: 30px; height: 26px; display: block; background: var(--dc); filter: drop-shadow(0 0 5px var(--dc)); -webkit-mask: var(--shape) center/contain no-repeat; mask: var(--shape) center/contain no-repeat; }
+.dr svg { width: 30px; height: 24px; display: block; fill: var(--dc); filter: drop-shadow(0 0 4px var(--dc)); }
 .dr[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #d8ff8a, 0 0 14px rgba(182,255,0,.45); background: rgba(30,50,20,.8); }
 .dr.buy { box-shadow: inset 0 0 0 2px rgba(255,210,63,.75); }
-.dr.locked { cursor: default; opacity: .45; } .dr.locked i { filter: grayscale(.8) brightness(.6); }
+.dr.locked { cursor: default; opacity: .45; } .dr.locked svg { filter: grayscale(.8) brightness(.6); }
 .drwrap { display: grid; gap: 8px; justify-items: center; }
 .drwrap h3 { margin: 0; font: 800 11px var(--body); letter-spacing: .24em; text-transform: uppercase; color: rgba(244,255,230,.72); }
 .result h2, #pauseMenu h2 { margin: 0; font: 400 clamp(26px, 7vw, 46px) var(--display); color: #fff; text-shadow: 0 0 12px var(--accent), 0 0 30px var(--cyan); text-wrap: balance; }
@@ -1129,19 +1129,18 @@ function setPaused(on) {
   if (on) { $("pauseStats").innerHTML = [["Lanes", maxRow], ["Coins", coins], ["District", DISTRICTS[districtOf(maxRow)].name], ["Best", save.best]].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join("");
     setTimeout(() => $("resume").focus({ preventScroll: true }), 30); }
 }
-const SHAPES = {   // the hangar's little drone icons, as SVG masks
+const SHAPES = {   // the hangar's little drone icons (SVG paths)
   4: "M12 9h6v6h-6zM3 3h6v6H3zm18 0h6v6h-6zM3 15h6v6H3zm18 0h6v6h-6zM8 8l5 3-1 1-5-3zm14 0-5 3 1 1 5-3zM8 16l5-3-1-1-5 3zm14 0-5-3 1-1 5 3z",
   3: "M12 9h6v6h-6zM12 0h6v6h-6zM2 16h6v6H2zm20 0h6v6h-6zM14 5h2v5h-2zM8 17l5-3 1 1-5 3zm14 0-5-3-1 1 5 3z",
   6: "M12 9h6v6h-6zM12 0h6v5h-6zm0 19h6v5h-6zM1 3h6v6H1zm22 0h6v6h-6zM1 15h6v6H1zm22 0h6v6h-6z",
   8: "M11 8h8v8h-8zM12 0h6v5h-6zm0 19h6v5h-6zM0 9h5v6H0zm25 0h5v6h-5zM3 2h5v5H3zm19 0h5v5h-5zM3 17h5v5H3zm19 0h5v5h-5z",
 };
-const shapeUrl = (n) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'><path d='${SHAPES[n]}'/></svg>`)}")`;
 function refreshMenu() {
   $("bestLine").hidden = !save.games; if (save.games) $("bestLine").textContent = `Best ${save.best} lanes · ${save.coins} coins`;
   $("how").innerHTML = (TOUCH ? `<b>Tap</b> to hop forward, <b>swipe</b> left, right or back to dodge.` : `<b>Up</b> (or W, or Space) hops forward, <b>left</b> and <b>right</b> dodge, <b>down</b> steps back. Tapping and swiping work too.`)
     + ` Cross roads between the cars, wait for the <b>trains</b> that ring before they come, ride the <b>barges</b> over canals and cross <b>laser fences</b> while your part is dark. Don't dawdle: the signal creeps up from below. <b>Coins</b> buy new drones.`;
   $("drones").innerHTML = DRONES.map((d) => { const own = save.owned.includes(d.id), on = droneOf().id === d.id, afford = !own && save.coins >= d.cost;
-    return `<li><button class="dr${own ? "" : afford ? " buy" : " locked"}" data-drone="${d.id}" aria-pressed="${on}" style="--dc:${css(d.c)};--shape:${shapeUrl(d.arms).replace(/"/g, "&quot;")}" aria-label="${d.name} drone${own ? "" : afford ? `, buy for ${d.cost} coins` : `, costs ${d.cost} coins`}"><i></i>${own ? d.name : d.cost}</button></li>`; }).join("");
+    return `<li><button class="dr${own ? "" : afford ? " buy" : " locked"}" data-drone="${d.id}" aria-pressed="${on}" style="--dc:${css(d.c)}" aria-label="${d.name} drone${own ? "" : afford ? `, buy for ${d.cost} coins` : `, costs ${d.cost} coins`}"><svg viewBox="0 0 30 24" aria-hidden="true"><path d="${SHAPES[d.arms]}"/></svg>${own ? d.name : d.cost}</button></li>`; }).join("");
 }
 
 // ---------- the view: straight down on the lanes; the drone's nine columns sit in the middle, the lanes run off both sides ----------
