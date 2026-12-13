@@ -1,6 +1,6 @@
 # Night Arcade
 
-Twenty-three original neon browser games. They run on phones and computers with nothing to install.
+Twenty-four original neon browser games. They run on phones and computers with nothing to install.
 
 **Play:** https://hackerx17.github.io/Night_Arcade/
 
@@ -9,6 +9,7 @@ Twenty-three original neon browser games. They run on phones and computers with 
 | Game | What it is | Folder |
 | --- | --- | --- |
 | Redline Nights | Street racer in 3D: free-roam a neon city at night, win sprints, circuits, drift battles and speed traps, run from the police (heat, roadblocks, spike strips, a helicopter) and beat the Redline Ten for their cars. Tilt, touch, keyboard or gamepad. | [`redline-nights/`](redline-nights/) |
+| Neon Swish | Rooftop basketball against the clock: drag up to shoot from spot to spot on a neon rooftop at night. Every basket adds time to the clock, threes and swishes score more, a bank shot off the glass gets a bonus, three in a row puts the ball on fire for double points, and every sixth shot brings a gold money ball. As you score, the hoop starts sliding, moves deeper, bobs and circles, and the aiming guide gets shorter. Free shoot has no clock. Six balls to unlock. Original and 3D (a wet rooftop that mirrors the hoop and the city). | [`neon-swish/`](neon-swish/) |
 | Cascade Bloom | A one-tap chain reaction on a night garden pond: each level you get a single tap, which opens a bloom of light, and every drifting spark it touches bursts into a bloom of its own and sets off the next. Wait for the sparks to drift close, then set off the chain; catch the goal to clear the level and more for three stars. Thirty levels in three gardens bring swift sparks, wide sparks with blooms twice the size and split sparks that burst into flying shards. Original and 3D (flowers of light rising out of the water). | [`cascade-bloom/`](cascade-bloom/) |
 | Lumen Spire | Stack a glowing tower into the night: a crane swings each new floor over the top, and whatever hangs over the edge when you drop it is sliced off. Perfect drops keep the full floor, light the whole tower up and, in a row, grow it back. Above the rooftops the wind rises and sways the tower; climb past the clouds and the aurora to the edge of space and low orbit, and your best height is saved. In 3D the floors are solid lit glass over a real city, under a gold lattice crane. | [`lumen-spire/`](lumen-spire/) |
 | Afterglow Links | Glow-in-the-dark mini golf on islands floating over the city at night: eighteen holes (the front nine, the back nine or all eighteen) with jump ramps over the gaps between islands, portals that keep the ball's speed, spinners, sliding blocks, bumpers, slopes, a hill, sticky gel, magnets and a black hole, and open edges where a ball falls into the night for a stroke. Up to four players take turns on one screen, with a scorecard after every hole and your best round on each course saved. In 3D the islands are solid slabs over a lit city, the hill a real dome and the magnets real wells. | [`afterglow-links/`](afterglow-links/) |
