@@ -1141,7 +1141,7 @@ function refreshMenu() {
   $("how").innerHTML = (TOUCH ? `<b>Tap</b> to hop forward, <b>swipe</b> left, right or back to dodge.` : `<b>Up</b> (or W, or Space) hops forward, <b>left</b> and <b>right</b> dodge, <b>down</b> steps back. Tapping and swiping work too.`)
     + ` Cross roads between the cars, wait for the <b>trains</b> that ring before they come, ride the <b>barges</b> over canals and cross <b>laser fences</b> while your part is dark. Don't dawdle: the signal creeps up from below. <b>Coins</b> buy new drones.`;
   $("drones").innerHTML = DRONES.map((d) => { const own = save.owned.includes(d.id), on = droneOf().id === d.id, afford = !own && save.coins >= d.cost;
-    return `<li><button class="dr${own ? "" : afford ? " buy" : " locked"}" data-drone="${d.id}" aria-pressed="${on}" style="--dc:${css(d.c)};--shape:${shapeUrl(d.arms)}" aria-label="${d.name} drone${own ? "" : afford ? `, buy for ${d.cost} coins` : `, costs ${d.cost} coins`}"><i></i>${own ? d.name : d.cost}</button></li>`; }).join("");
+    return `<li><button class="dr${own ? "" : afford ? " buy" : " locked"}" data-drone="${d.id}" aria-pressed="${on}" style="--dc:${css(d.c)};--shape:${shapeUrl(d.arms).replace(/"/g, "&quot;")}" aria-label="${d.name} drone${own ? "" : afford ? `, buy for ${d.cost} coins` : `, costs ${d.cost} coins`}"><i></i>${own ? d.name : d.cost}</button></li>`; }).join("");
 }
 
 // ---------- the view: straight down on the lanes; the drone's nine columns sit in the middle, the lanes run off both sides ----------
