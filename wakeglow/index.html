@@ -962,7 +962,8 @@ const WG = (() => {
         i: i0, lap: -1, s: K.s[i0], prog: K.s[i0] - K.L, lat: o, z: 0, vz: 0, air: 0, boost: 0, boosting: false, soak: 0, clean: 0, wall: 0, wake: [], wakeT: 0, inWake: 0,
         done: false, time: 0, lapT: 0, best: 0, laps: [], place: k + 1, lane: (R() - 0.5) * 0.5, laneT: 0, soaks: 0, ramps: 0, hits: 0, soakCd: {}, finishT: 0 });
     }
-    return { K, boats, t: -3, laps: K.T.laps, level: opts.level || "normal", solo, over: false, R, order: boats.slice().sort((a, b) => b.prog - a.prog), events: [] };
+    const order = boats.slice().sort((a, b) => b.prog - a.prog); order.forEach((b, i) => { b.place = i + 1; });
+    return { K, boats, t: -3, laps: K.T.laps, level: opts.level || "normal", solo, over: false, R, order, events: [] };
   }
   const me = (G) => G.boats[0];
 
