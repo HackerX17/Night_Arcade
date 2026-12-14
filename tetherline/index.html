@@ -99,7 +99,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Tetherline: a figure swings on a tether of light between glowing anchors over the rooftops of a night city, far above the street."></canvas>
+<canvas id="c" role="img" aria-label="Tetherline: a figure swings on a tether of light between glowing anchors over the rooftops of a night city, far above the street."></canvas>
 <div id="hud" hidden>
   <div id="bBox" class="pill"><small id="bTop">Best</small><b id="bVal">0</b></div>
   <div id="sBox" class="pill"><b id="score" aria-label="Score">0</b><small id="sSub"></small></div>
@@ -1162,7 +1162,9 @@ function controls() {
   $("hint").hidden = !first;
   if (first) $("hint").textContent = S.att ? "Let go when the tether turns gold" : TOUCH ? "Hold anywhere to fire the tether" : "Hold Space, Up or the mouse to fire the tether";
 }
-function showOnly(id) { for (const o of ["menu", "pauseMenu", "result"]) $(o).hidden = o !== id; if (id) { $("banner").hidden = true; bannerQ.length = 0; } }
+function showOnly(id) { for (const o of ["menu", "pauseMenu", "result"]) $(o).hidden = o !== id; if (id) { $("banner").hidden = true; bannerQ.length = 0;
+  // keyboard and screen-reader users land on the first button of the screen that just opened
+  const b = $(id).querySelector(".cta"); if (b && !$(id).contains(document.activeElement)) try { b.focus({ preventScroll: true }); } catch (e) { } } }
 function toMenu() { paused = false; state = "menu"; showOnly("menu"); $("hud").hidden = true; $("pauseBtn").hidden = true; held = false; demoStart(); controls(); refreshMenu(); if (window.ArcadeSound) window.ArcadeSound.pause(false); }
 function setPaused(on) {
   if (mode !== "run" || state !== "run") return; paused = on; $("pauseMenu").hidden = !on; held = false; pointers.clear(); controls();
