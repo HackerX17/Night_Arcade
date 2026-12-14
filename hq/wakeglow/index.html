@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script src="./js/sfx.js?v=e4224445"></script>
+<script src="./js/sfx.js?v=fe1b3f44"></script>
 <script type="importmap">{ "imports": { "three": "../kit/three.module.min.js" } }</script>
 <title>Wakeglow HQ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -120,6 +120,20 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 @media (hover: hover) { .mode:hover, .pick:hover { border-color: rgba(63,240,255,.6); } }
 @media not ((min-aspect-ratio: 5/4) and (max-height: 820px)) { #menu .ctarow { position: sticky; bottom: calc(-22px - env(safe-area-inset-bottom, 0px)); z-index: 3; margin: 0 -16px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(rgba(5,6,15,0), rgba(5,6,15,.94) 38%); } }
 @media (min-aspect-ratio: 5/4) and (max-height: 820px) { #menu #hqLbl { grid-area: 6 / 2; align-self: end; } #menu #hqRow { grid-area: 7 / 2; align-self: start; } #menu .how { grid-area: 5 / 2 / 6 / 3; } #menu > .music { grid-area: 8 / 2; } }
+#hqRow .pick { min-width: 30%; } #hqRow .pick[hidden] { display: none; }
+#result .ctarow { position: sticky; bottom: calc(-22px - env(safe-area-inset-bottom, 0px)); z-index: 3; margin: 0 -16px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(rgba(5,6,15,0), rgba(5,6,15,.94) 38%); }
+#bBox { transform-origin: 0 0; } #bBox.up { animation: placeUp .75s ease-out; } #bBox.dn { animation: placeDn .75s ease-out; }
+@keyframes placeUp { 0% { transform: scale(1.2); box-shadow: 0 0 0 2px #7dffb0, 0 0 24px rgba(125,255,176,.75); } 100% { transform: none; box-shadow: 0 0 0 0 rgba(125,255,176,0); } }
+@keyframes placeDn { 0% { box-shadow: 0 0 0 2px #ff9a8a, 0 0 16px rgba(255,130,120,.6); } 100% { box-shadow: 0 0 0 0 rgba(255,130,120,0); } }
+@media (prefers-reduced-motion: reduce) { #bBox.up { animation-name: placeDn; } }
+.board .shp { display: inline-block; width: 12px; height: 12px; margin-right: 7px; vertical-align: -1px; }
+body.bigtext #bTop, body.bigtext #boostBox span { font-size: 13px; } body.bigtext #bVal { font-size: 29px; } body.bigtext #bVal small { font-size: 14px; } body.bigtext #bVal sup { font-size: 15px; }
+body.bigtext #score { font-size: 29px; } body.bigtext #sSub { font-size: 14px; } body.bigtext #spd { font-size: 22px; } body.bigtext #bBox { max-width: 40vw; }
+body.bigtext .how { font-size: 17px; } body.bigtext .mode small, body.bigtext .pick small { font-size: 14px; } body.bigtext .optlbl, body.bigtext .board th { font-size: 13px; } body.bigtext .board, body.bigtext .note { font-size: 17px; } body.bigtext #banner span { font-size: clamp(15px, 4vw, 19px); }
+body.hicon .pill, body.hicon .how, body.hicon .mode, body.hicon .pick, body.hicon .board td { background: #03040a; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: #fff; }
+body.hicon .pill { border: 2px solid #fff; } body.hicon .mode[aria-pressed="true"], body.hicon .pick[aria-pressed="true"] { border: 3px solid #3ff0ff; }
+body.hicon .mode small, body.hicon .pick small, body.hicon #bTop, body.hicon #sSub, body.hicon .optlbl, body.hicon .board th, body.hicon #boostBox span, body.hicon .how, body.hicon .note { color: #fff; opacity: 1; }
+body.hicon #boostBar { background: #000; box-shadow: inset 0 0 0 2px #fff; } body.hicon .board tr.me td { background: #0b3a4a; }
 </style>
 </head>
 <body>
@@ -162,9 +176,9 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
     <button class="pick" data-help="1">Steering help<small>Eases you round bends</small></button>
     <button class="pick" data-tilt="1" hidden>Tilt<small>Steer by tilting</small></button>
   </div>
-  <p class="optlbl" id="hqLbl">Picture</p>
-  <div class="opts" role="group" aria-label="Picture" id="hqRow">
-    <button class="pick" data-q="1">Quality<small id="qSmall">Automatic</small></button><button class="pick" data-fx="1">Effects<small id="fxSmall">Full</small></button><button class="pick" data-shake="1">Camera shake<small id="shakeSmall">On</small></button>
+  <p class="optlbl" id="hqLbl">Picture and reading</p>
+  <div class="opts" role="group" aria-label="Picture and reading" id="hqRow">
+    <button class="pick only3d" data-q="1">Quality<small id="qSmall">Automatic</small></button><button class="pick only3d" data-fx="1">Effects<small id="fxSmall">Full</small></button><button class="pick only3d" data-shake="1">Camera shake<small id="shakeSmall">On</small></button><button class="pick" data-big="1">Text size<small id="bigSmall">Normal</small></button><button class="pick" data-hc="1">Contrast<small id="hcSmall">Normal</small></button>
   </div>
   <div class="ctarow"><button class="cta" id="playBtn">Start the race</button></div>
   <p class="sub" id="bestLine" hidden></p>
@@ -1131,7 +1145,7 @@ const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 // ---------- saved progress ----------
 const KEY = "wakeglow.hq.v1";
-const blank = () => ({ best: {}, trial: {}, cupBest: 0, level: "easy", view: "chase", tilt: false, help: true, races: 0, wins: 0, quality: "auto", fx: "full", shake: true });
+const blank = () => ({ best: {}, trial: {}, cupBest: 0, level: "easy", view: "chase", tilt: false, help: true, races: 0, wins: 0, quality: "auto", fx: "full", shake: true, big: false, hc: false });
 const save = (() => { try { return Object.assign(blank(), JSON.parse(store.get(KEY) || store.get("wakeglow.v1")) || {}); } catch (e) { return blank(); } })();
 const persist = () => store.set(KEY, JSON.stringify(save));
 
@@ -1297,7 +1311,7 @@ function finish() {
     const isPb = !rec.place || P.place < rec.place || (P.place === rec.place && P.time < rec.time); if (isPb) { rec.place = P.place; rec.time = +P.time.toFixed(2); }
     if (mode === "cup") WG.cupAdd(cup, G), cup.pts = Object.assign({}, cup.pts);
     const rows = G.boats.slice().sort((a, b) => a.place - b.place);
-    $("resBoard").innerHTML = `<tr><th></th><th>Skipper</th><th class="n">Time</th>${mode === "cup" ? '<th class="n">Cup</th>' : ""}</tr>` + rows.map((b) => `<tr${b.ai ? "" : ' class="me"'}><td>${b.place}</td><td><i style="background:${rgb(b.col)}"></i>${b.name}</td><td class="n">${b.est ? "about " : ""}${WG.fmt(b.time)}</td>${mode === "cup" ? `<td class="n">${cup.pts[b.k]}</td>` : ""}</tr>`).join("");
+    $("resBoard").innerHTML = `<tr><th></th><th>Skipper</th><th class="n">Time</th>${mode === "cup" ? '<th class="n">Cup</th>' : ""}</tr>` + rows.map((b) => `<tr${b.ai ? "" : ' class="me"'}><td>${b.place}</td><td>${shapeSvg(b)}${b.name}</td><td class="n">${b.est ? "about " : ""}${WG.fmt(b.time)}</td>${mode === "cup" ? `<td class="n">${cup.pts[b.k]}</td>` : ""}</tr>`).join("");
     title = P.place === 1 ? "Winner" : P.place <= 3 ? "On the podium" : "Finished";
     sub = `${T.name} · best lap ${WG.fmt(P.best)}`;
     if (mode === "cup") {
@@ -1328,8 +1342,9 @@ function hud() {
   $("boostFill").style.width = `${Math.round(P.boost * 100)}%`; const bb = $("boostBox"); bb.classList.toggle("on", P.boosting); bb.classList.toggle("ready", P.boost > WG.RULES.boostMin && !P.boosting);
   $("spd").textContent = Math.round(P.spd * 2.6);
   const btn = $("boostBtn"); btn.classList.toggle("empty", P.boost <= WG.RULES.boostMin && !P.boosting); btn.setAttribute("aria-label", `Boost (hold). Meter ${Math.round(P.boost * 100)}% full.`);
-  if (P.place !== lastPlace && G.t > 2 && !P.done && mode !== "trial") { if (lastPlace && P.place < lastPlace) sfx.pass(); lastPlace = P.place; } else if (!lastPlace) lastPlace = P.place;
+  if (P.place !== lastPlace && G.t > 2 && !P.done && mode !== "trial") { if (lastPlace) { placePulse(P.place < lastPlace); if (P.place < lastPlace) sfx.pass(); } lastPlace = P.place; } else if (!lastPlace) lastPlace = P.place;
 }
+function placePulse(up) { const el = $("bBox"); el.classList.remove("up", "dn"); void el.offsetWidth; el.classList.add(up ? "up" : "dn"); clearTimeout(placePulse.t); placePulse.t = setTimeout(() => el.classList.remove("up", "dn"), 800); }
 const say = (txt) => { $("srStat").textContent = ""; setTimeout(() => ($("srStat").textContent = txt), 30); };
 
 // ---------- banners and screens ----------
@@ -1354,7 +1369,10 @@ function refreshMenu() {
   $("qSmall").textContent = QN[save.quality] + (R3 && save.quality === "auto" && window.WG3D.tier ? ` · now ${QN[window.WG3D.tier()]}` : "");
   $("fxSmall").textContent = save.fx === "full" ? "Full" : "Softer"; document.querySelector("[data-fx]").setAttribute("aria-pressed", String(save.fx === "full"));
   $("shakeSmall").textContent = CALM() ? "Off (reduced motion)" : save.shake ? "On" : "Off"; document.querySelector("[data-shake]").setAttribute("aria-pressed", String(!!save.shake && !CALM()));
-  $("hqRow").hidden = $("hqLbl").hidden = !R3;
+  for (const b of document.querySelectorAll("#hqRow .only3d")) b.hidden = !R3;
+  $("bigSmall").textContent = save.big ? "Large" : "Normal"; document.querySelector("[data-big]").setAttribute("aria-pressed", String(!!save.big));
+  $("hcSmall").textContent = save.hc ? "High" : "Normal"; document.querySelector("[data-hc]").setAttribute("aria-pressed", String(!!save.hc));
+  document.body.classList.toggle("bigtext", !!save.big); document.body.classList.toggle("hicon", !!save.hc);
   $("playBtn").textContent = cupM ? (cup && !cup.done && cup.race > 0 ? `Continue the cup: race ${cup.race + 1}` : "Start the Night Cup") : mode === "trial" ? "Start the trial" : "Start the race";
   const parts = []; if (save.wins) parts.push(`${save.wins} win${save.wins > 1 ? "s" : ""}`); if (save.cupBest) parts.push(`best cup ${ORD(save.cupBest)}`);
   $("bestLine").hidden = !parts.length; $("bestLine").textContent = parts.join(" · ");
@@ -1370,6 +1388,8 @@ const prefs = () => { if (window.WG3D && window.WG3D.prefs) window.WG3D.prefs({ 
 document.querySelector("[data-q]").addEventListener("click", () => { const L = ["auto", "high", "medium", "low"]; save.quality = L[(L.indexOf(save.quality) + 1) % 4]; persist(); prefs(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
 document.querySelector("[data-fx]").addEventListener("click", () => { save.fx = save.fx === "full" ? "soft" : "full"; persist(); prefs(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
 document.querySelector("[data-shake]").addEventListener("click", () => { save.shake = !save.shake; persist(); prefs(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
+document.querySelector("[data-big]").addEventListener("click", () => { save.big = !save.big; persist(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
+document.querySelector("[data-hc]").addEventListener("click", () => { save.hc = !save.hc; persist(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
 $("playBtn").addEventListener("click", () => begin(mode, mode === "cup" ? (cup && !cup.done ? "" : "new") : trackId));
 $("pauseBtn").addEventListener("click", () => setPaused(true));
 $("resume").addEventListener("click", () => setPaused(false));
@@ -1463,22 +1483,32 @@ function drawOverlay() {
   if (D3() && G && !demo && (state === "run" || state === "pause")) nameTags();
   if (G && K && !demo && (state === "run" || state === "pause")) {
     const sz = clamp(Math.min(VW, VH) * 0.26, 88, 140), X = VW - sz - 12, Y = 64, m = K.mm, sc = (sz - 16) * m.s, ox = X + 8 + ((sz - 16) - m.w * sc) / 2, oy = Y + 8 + ((sz - 16) - m.h * sc) / 2;
-    g.fillStyle = "rgba(2,4,10,.55)"; g.beginPath(); g.roundRect ? g.roundRect(X, Y, sz, sz, 12) : g.rect(X, Y, sz, sz); g.fill();
+    g.fillStyle = save.hc ? "rgba(0,0,0,.92)" : "rgba(2,4,10,.55)"; g.beginPath(); g.roundRect ? g.roundRect(X, Y, sz, sz, 12) : g.rect(X, Y, sz, sz); g.fill(); if (save.hc) { g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke(); }
     g.save(); g.translate(ox, oy); g.scale(sc, sc); g.translate(-m.x0, -m.y0); g.strokeStyle = rgb(K.T.col, 0.7); g.lineWidth = 3 / sc; g.stroke(K.mid); g.restore();
     const dot = (b, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(ox + (b.x - m.x0) * sc, oy + (b.y - m.y0) * sc, r, 0, TAU); g.fill(); };
-    for (const b of G.boats) if (b.ai) dot(b, 3, rgb(b.col)); const gp = ghostPos(); if (gp) dot(gp, 3, "rgba(235,240,255,.5)"); const P = WG.me(G); dot(P, 5, "#fff"); dot(P, 3, rgb(P.col));
+    for (const b of G.boats) if (b.ai) { const px = ox + (b.x - m.x0) * sc, py = oy + (b.y - m.y0) * sc; g.fillStyle = save.hc ? "#fff" : "rgba(0,0,0,.65)"; shapePath(g, px, py, 4.8, b.k); g.fill(); g.fillStyle = rgb(b.col); shapePath(g, px, py, 3.5, b.k); g.fill(); } const gp = ghostPos(); if (gp) dot(gp, 3, "rgba(235,240,255,.5)"); const P = WG.me(G); dot(P, 5, "#fff"); dot(P, 3, rgb(P.col));
   }
   if (tch.id !== null && state === "run") { g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 2; g.beginPath(); g.arc(tch.x0, tch.y0, 34, 0, TAU); g.stroke(); g.fillStyle = "rgba(110,231,255,.5)"; g.beginPath(); g.arc(tch.x0 + tch.steer * 34, tch.y0, 14, 0, TAU); g.fill(); }
 }
 
+// a shape for each boat, so nobody has to tell boats apart by colour alone
+function shapePath(c, x, y, r, k) { c.beginPath(); const s = k % 6;
+  if (s === 0) c.arc(x, y, r, 0, TAU);
+  else if (s === 1) { c.moveTo(x, y - r * 1.15); c.lineTo(x + r * 1.05, y + r * 0.75); c.lineTo(x - r * 1.05, y + r * 0.75); c.closePath(); }
+  else if (s === 2) c.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+  else if (s === 3) { c.moveTo(x, y - r * 1.2); c.lineTo(x + r * 1.2, y); c.lineTo(x, y + r * 1.2); c.lineTo(x - r * 1.2, y); c.closePath(); }
+  else if (s === 4) { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.5 : r * 1.25; if (i) c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); else c.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); }
+  else { const w = r * 0.42; c.rect(x - r * 1.1, y - w, r * 2.2, w * 2); c.rect(x - w, y - r * 1.1, w * 2, r * 2.2); } }
+const SHP = ['<circle cx="6" cy="6" r="5"/>', '<path d="M6 .6 11.4 10.6H.6z"/>', '<rect x="1.2" y="1.2" width="9.6" height="9.6"/>', '<path d="M6 0 12 6 6 12 0 6z"/>', '<path d="M6 0l1.6 4 4.3.3-3.3 2.8 1 4.2L6 9 2.4 11.3l1-4.2L.1 4.3l4.3-.3z"/>', '<path d="M4.2 0h3.6v4.2H12v3.6H7.8V12H4.2V7.8H0V4.2h4.2z"/>'];
+const shapeSvg = (b) => `<svg class="shp" viewBox="0 0 12 12" aria-hidden="true" fill="${rgb(b.col)}">${SHP[b.k % 6]}</svg>`;
 // rival names in 3D, so nobody has to tell boats apart by colour alone
 function nameTags() {
-  g.font = "800 12px Jost, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "bottom";
+  g.font = `800 ${save.big ? 15 : 12}px Jost, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "bottom";
   for (let k = 0; k < G.boats.length; k++) { const b = G.boats[k]; if (!b.ai) continue; const p = window.WG3D.screenOf(k, 1.9); if (!p || p[2] > 1 || p[2] < 0) continue;
     const [sx, sy] = p, d = Math.hypot(b.x - WG.me(G).x, b.y - WG.me(G).y); if (d > 70 || sx < -40 || sy < -40 || sx > VW + 40 || sy > VH + 40) continue;
-    const a = clamp(1.25 - d / 60, 0.25, 1); g.globalAlpha = a; const w = g.measureText(b.name).width + 14;
-    g.fillStyle = "rgba(5,6,15,.72)"; g.beginPath(); g.roundRect ? g.roundRect(sx - w / 2, sy - 20, w, 18, 9) : g.rect(sx - w / 2, sy - 20, w, 18); g.fill();
-    g.fillStyle = rgb(b.col); g.fillRect(sx - w / 2 + 6, sy - 6, w - 12, 2); g.fillStyle = "#eef2ff"; g.fillText(b.name, sx, sy - 6); }
+    const a = clamp(1.25 - d / 60, 0.25, 1), fs = save.big ? 15 : 12, h = fs + 8; g.globalAlpha = save.hc ? Math.max(a, 0.85) : a; const w = g.measureText(b.name).width + 16 + fs;
+    g.fillStyle = save.hc ? "rgba(0,0,0,.94)" : "rgba(5,6,15,.72)"; g.beginPath(); g.roundRect ? g.roundRect(sx - w / 2, sy - h - 2, w, h, h / 2) : g.rect(sx - w / 2, sy - h - 2, w, h); g.fill(); if (save.hc) { g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke(); }
+    g.fillStyle = rgb(b.col); shapePath(g, sx - w / 2 + 8 + fs * 0.35, sy - 2 - h / 2, fs * 0.34, b.k); g.fill(); g.fillRect(sx - w / 2 + 6, sy - 6, w - 12, 2); g.fillStyle = "#eef2ff"; g.fillText(b.name, sx + fs * 0.45, sy - 6); }
   g.globalAlpha = 1; g.textBaseline = "alphabetic";
 }
 
@@ -1491,7 +1521,7 @@ const sfx = {
   wall(h) { if (t - wallT < 0.3) return; wallT = t; SW("hq-hit", 0.3 + h * 0.5, 0.95 + Math.random() * 0.1); }, buoy() { SW("hq-clang", 0.55, 0.96 + Math.random() * 0.08); },
   ramp() { SW("whoosh-short", 0.6); }, land() { SW("hq-splash", 0.75, 0.92 + Math.random() * 0.16); }, bump() { if (t - bumpT < 0.4) return; bumpT = t; SW("click-soft-tap", 0.4, 0.7); },
   soak() { SW("swipe", 0.6); setTimeout(() => SW("coin-collect", 0.35), 120); }, soaked() { SW("warning-buzz", 0.25); },
-  boost() { SW("hq-boost", 0.5); }, lap(final) { SW(final ? "notification-ding" : "success-subtle-ping", 0.55); }, pass() { SW("xp-up", 0.3); },
+  boost() { SW("hq-boost", 0.5); }, lap(final) { SW(final ? "notification-ding" : "success-subtle-ping", 0.55); }, pass() { SW("hq-pass", 0.55, 0.97 + Math.random() * 0.06); },
   finish(p) { if (p === 1) { SW("achievement", 0.6); setTimeout(() => SW("level-up", 0.45), 300); } else SW(p <= 3 ? "achievement" : "select-item", 0.5); }, cupWin() { SW("level-up", 0.55); },
 };
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".cta, #pauseBtn")) SW("click-soft-tap", 0.5); });
@@ -1510,19 +1540,24 @@ function frame(now) {
 }
 // engine and water: two loops that follow your speed (quiet on the menu and when sound is off)
 const engLoop = window.NASFX && window.NASFX.loop ? window.NASFX.loop("hq-engine") : null, waterLoop = window.NASFX && window.NASFX.loop ? window.NASFX.loop("hq-water") : null;
+const AMB = { Lake: "hq-amb-lake", Harbour: "hq-amb-harbour", Canals: "hq-amb-canals" }, ambL = {}, rivLoop = engLoop ? window.NASFX.loop("hq-engine") : null;
 function engineSound() {
-  if (!engLoop) return; const P = G && state === "run" && !demo ? WG.me(G) : null;
-  if (!P || P.done) { engLoop.set(0, 1); waterLoop.set(0, 1); return; }
+  if (!engLoop) return; const P = G && state === "run" && !demo ? WG.me(G) : null, ven = P && K ? K.T.venue : null;
+  for (const v in AMB) { if (!ambL[v] && v === ven) ambL[v] = window.NASFX.loop(AMB[v]); if (ambL[v]) ambL[v].set(v === ven ? 0.55 : 0, 1); }
+  if (!P || P.done) { engLoop.set(0, 1); waterLoop.set(0, 1); rivLoop.set(0, 1); return; }
+  let nb = null, nd = 45; for (const b of G.boats) if (b.ai) { const d = Math.hypot(b.x - P.x, b.y - P.y); if (d < nd) { nd = d; nb = b; } }
+  if (nb) { const ux = (nb.x - P.x) / (nd || 1), uy = (nb.y - P.y) / (nd || 1), cl = (Math.cos(P.va) * P.spd - Math.cos(nb.va) * nb.spd) * ux + (Math.sin(P.va) * P.spd - Math.sin(nb.va) * nb.spd) * uy, k = 1 - nd / 45;
+    rivLoop.set(k * k * 0.32, (0.78 + clamp(nb.spd / WG.BOAT.top, 0, 1.3) * 0.6) * clamp(1 + cl / 90, 0.82, 1.2)); } else rivLoop.set(0, 1);
   const v = clamp(P.spd / WG.BOAT.top, 0, 1.3), air = P.air > 0;
   engLoop.set(0.22 + v * 0.3 + (P.boosting ? 0.12 : 0), 0.7 + v * 0.75 + (P.boosting ? 0.12 : 0) + (air ? 0.18 : 0));
   waterLoop.set(air ? 0 : 0.08 + v * 0.3, 0.85 + v * 0.3);
 }
 layout(); tiltOn = false; refreshMenu(); requestAnimationFrame(frame);
-window.WGS = { get alpha() { return alpha; }, get shake() { return shake; }, get save() { return save; }, get mode() { return mode; }, WG, parts, toScreen, get G() { return G; }, get K() { return K; }, get cam() { return cam; }, get t() { return t; }, get state() { return state; }, get flash() { return flash; }, get demo() { return demo; }, get view() { return save.view; }, get ghost() { return ghostPos(); }, course };
+window.WGS = { pop(gn, r) { SW("hq-pop", gn, r); }, get alpha() { return alpha; }, get shake() { return shake; }, get save() { return save; }, get mode() { return mode; }, WG, parts, toScreen, get G() { return G; }, get K() { return K; }, get cam() { return cam; }, get t() { return t; }, get state() { return state; }, get flash() { return flash; }, get demo() { return demo; }, get view() { return save.view; }, get ghost() { return ghostPos(); }, course };
 if (DEBUG) window.__WGD = { WG, step, begin, finish, toMenu, setPaused, input, keys, tch, save, course, set simOn(v) { simOn = v; }, get G() { return G; }, get state() { return state; }, get mode() { return mode; }, get cup() { return cup; }, get trackId() { return trackId; } };
 </script>
 <script>
-import("./js/hq.js?v=dcb8c109").then((m) => { window.WG3D = m.attach(window.WGS); prefs(); refreshMenu(); }).catch((e) => {
+import("./js/hq.js?v=15538a5c").then((m) => { window.WG3D = m.attach(window.WGS); prefs(); refreshMenu(); }).catch((e) => {
   console.info("HQ 3D unavailable here, playing the flat look:", e && e.message);
   const n = document.createElement("div"); n.textContent = "HQ graphics need WebGL 2, so this device plays the flat look."; n.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;padding:10px 16px;border-radius:999px;background:rgba(5,6,15,.9);border:1px solid rgba(238,242,255,.2);font:600 13px Jost,system-ui,sans-serif;color:#eef2ff"; document.body.appendChild(n); setTimeout(() => n.remove(), 5000);
 });

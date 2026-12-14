@@ -541,7 +541,7 @@ export function attach(S) {
       }
       pending.length = 0;
       for (let q = fw.length - 1; q >= 0; q--) if (t >= fw[q].at) { const f0 = fw[q]; fw.splice(q, 1); const p = WGme(G), ang = (S.WG.me(G).a || 0) + (Math.random() - 0.5) * 2.2, rr = 28 + Math.random() * 22;
-        firework(p.x + Math.cos(ang) * rr, p.y + Math.sin(ang) * rr, 16 + Math.random() * 14, f0.col); }
+        firework(p.x + Math.cos(ang) * rr, p.y + Math.sin(ang) * rr, 16 + Math.random() * 14, f0.col); if (S.pop) S.pop(0.75 - (rr - 28) / 50, 0.85 + Math.random() * 0.3); }
       // ghost
       const gp = S.ghost; ghost.visible = !!gp; if (gp) { ghost.position.set(gp.x, 0.1, gp.y); ghost.rotation.set(0, -gp.a, 0); }
 
