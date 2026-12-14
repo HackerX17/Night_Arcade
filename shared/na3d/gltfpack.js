@@ -34,7 +34,12 @@ class InMemoryImages {
 export async function loadPackedGLTF(url, GLTFLoader) {
   const abs = new URL(url, location.href).href, res = await fetch(abs);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  const json = await res.json();
+  const raw = await res.arrayBuffer();
+  if (raw.byteLength >= 12 && new DataView(raw).getUint32(0, true) === 0x46546c67) {   // already a GLB (binary glTF): parse it in memory
+    const loader = new GLTFLoader(); loader.register((parser) => new InMemoryImages(parser));
+    return loader.parseAsync(raw, new URL('.', abs).href);
+  }
+  const json = JSON.parse(new TextDecoder().decode(raw));
   if (!(json.buffers || []).length || !json.buffers.every((b) => isData(b.uri))) return new GLTFLoader().loadAsync(abs);
   const parts = []; let off = 0;
   const push = (u8) => { const at = off; parts.push(u8); off += u8.length; const pad = (4 - (off % 4)) % 4; if (pad) { parts.push(new Uint8Array(pad)); off += pad; } return at; };
