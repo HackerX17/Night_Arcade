@@ -497,6 +497,8 @@ export function attach(S) {
         v.g.position.set(x, 0.1 + h * 0.9 + hop * 0.06 + bob + (air ? 0 : (swF + swB) * 0.5), z); v.g.rotation.set(0, -a, 0);
         v.body.rotation.set(v.roll, 0, v.pitch + hop * 0.02);
         v.fl.visible = b.boosting; if (b.boosting) { const fk = 0.9 + Math.random() * 0.3; v.fl.material.uniforms.k.value = fk; v.fl.children[0].material.uniforms.k.value = fk * 0.8; v.fl.scale.set(1 + Math.random() * 0.12, 1, 1);
+          if (b === me && !air && (b.draft || 0) > 0.35 && Math.random() < dt * 28 * fx) { const sd = (Math.random() - 0.5) * 5, up = 0.6 + Math.random() * 1.6, fw_ = 2 + Math.random() * 6;   // slipstream: thin air streaks rushing past
+            emit(x + Math.cos(a) * fw_ - Math.sin(a) * sd, up, z + Math.sin(a) * fw_ + Math.cos(a) * sd, Math.cos(a) * b.spd * 0.3, 0, Math.sin(a) * b.spd * 0.3, 0.3, 0.12, 0.55, 0.65, 1.0); }
           if (b === me && !air && Math.random() < dt * 40 * fx) { const bx = x - Math.cos(a) * 3.2, bz = z - Math.sin(a) * 3.2, sd = (Math.random() - 0.5) * 2; const c = lin(b.col, 2.2);
             emit(bx, 0.5, bz, -Math.cos(a) * 6 - Math.sin(a) * sd + Math.cos(a) * b.spd * 0.8, 1.5 + Math.random() * 2.5, -Math.sin(a) * 6 + Math.cos(a) * sd + Math.sin(a) * b.spd * 0.8, 0.35 + Math.random() * 0.25, 0.22, lerp(1.6, c.r, 0.4), lerp(1.2, c.g, 0.4), lerp(0.7, c.b, 0.4)); } }
         v.glowMat.color.copy(lin(b.col, b.boosting ? 3.4 : 2.6));

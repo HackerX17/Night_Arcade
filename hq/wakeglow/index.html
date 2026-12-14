@@ -122,6 +122,8 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 @media (min-aspect-ratio: 5/4) and (max-height: 820px) { #menu #hqLbl { grid-area: 6 / 2; align-self: end; } #menu #hqRow { grid-area: 7 / 2; align-self: start; } #menu .how { grid-area: 5 / 2 / 6 / 3; } #menu > .music { grid-area: 8 / 2; } }
 #hqRow .pick { min-width: 30%; } #hqRow .pick[hidden] { display: none; }
 #result .ctarow { position: sticky; bottom: calc(-22px - env(safe-area-inset-bottom, 0px)); z-index: 3; margin: 0 -16px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(rgba(5,6,15,0), rgba(5,6,15,.94) 38%); }
+#boostBox.draft { box-shadow: 0 0 0 2px rgba(159,180,255,.75), 0 0 16px rgba(159,180,255,.5); } #boostBox.gain #boostFill { animation: gain .55s ease-out; }
+@keyframes gain { 0% { filter: brightness(2.4); } 100% { filter: none; } }
 #bBox { transform-origin: 0 0; } #bBox.up { animation: placeUp .75s ease-out; } #bBox.dn { animation: placeDn .75s ease-out; }
 @keyframes placeUp { 0% { transform: scale(1.2); box-shadow: 0 0 0 2px #7dffb0, 0 0 24px rgba(125,255,176,.75); } 100% { transform: none; box-shadow: 0 0 0 0 rgba(125,255,176,0); } }
 @keyframes placeDn { 0% { box-shadow: 0 0 0 2px #ff9a8a, 0 0 16px rgba(255,130,120,.6); } 100% { box-shadow: 0 0 0 0 rgba(255,130,120,0); } }
@@ -178,7 +180,7 @@ body.hicon #boostBar { background: #000; box-shadow: inset 0 0 0 2px #fff; } bod
   </div>
   <p class="optlbl" id="hqLbl">Picture and reading</p>
   <div class="opts" role="group" aria-label="Picture and reading" id="hqRow">
-    <button class="pick only3d" data-q="1">Quality<small id="qSmall">Automatic</small></button><button class="pick only3d" data-fx="1">Effects<small id="fxSmall">Full</small></button><button class="pick only3d" data-shake="1">Camera shake<small id="shakeSmall">On</small></button><button class="pick" data-big="1">Text size<small id="bigSmall">Normal</small></button><button class="pick" data-hc="1">Contrast<small id="hcSmall">Normal</small></button>
+    <button class="pick only3d" data-q="1">Quality<small id="qSmall">Automatic</small></button><button class="pick only3d" data-fx="1">Effects<small id="fxSmall">Full</small></button><button class="pick only3d" data-shake="1">Camera shake<small id="shakeSmall">On</small></button><button class="pick" data-big="1">Text size<small id="bigSmall">Normal</small></button><button class="pick" data-hc="1">Contrast<small id="hcSmall">Normal</small></button><button class="pick" data-vib="1" hidden>Vibration<small id="vibSmall">On</small></button>
   </div>
   <div class="ctarow"><button class="cta" id="playBtn">Start the race</button></div>
   <p class="sub" id="bestLine" hidden></p>
@@ -936,7 +938,7 @@ const WG = (() => {
   const wrapA = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
   // the boats: top speed, how fast they reach it, how sharply they turn and how much they slide
   const BOAT = { top: 38, accel: 0.75, turn: 2.35, turnTop: 1.45, grip: 3.6, len: 4.2, rad: 1.7, boost: 1.34 };
-  const RULES = { wallKeep: 0.8, wallSlow: 0.84, buoyR: 1.3, buoySlow: 0.72, rampMin: 14, soakT: 1.1, soakSlow: 0.74, wakeSlow: 0.05, cleanT: 2.0, cleanFill: 0.07, rampFill: 0.16, soakFill: 0.2, boostUse: 0.4, boostMin: 0.12 };
+  const RULES = { wallKeep: 0.8, wallSlow: 0.84, buoyR: 1.3, buoySlow: 0.72, rampMin: 14, soakT: 1.1, soakSlow: 0.74, wakeSlow: 0.05, cleanT: 2.0, cleanFill: 0.07, rampFill: 0.16, soakFill: 0.2, boostUse: 0.4, boostMin: 0.12, skimFill: 0.07, draftTop: 0.07 };
   const SKIPPERS = [
     { name: "You", col: [110, 231, 255] }, { name: "Vesper", col: [255, 80, 200] }, { name: "Kade", col: [255, 180, 60] },
     { name: "Juno", col: [150, 255, 120] }, { name: "Orrin", col: [190, 140, 255] }, { name: "Mara", col: [255, 120, 100] }];
@@ -1014,6 +1016,16 @@ const WG = (() => {
         const fb = [Math.cos(b.a), Math.sin(b.a)], rx = a.x - b.x, ry = a.y - b.y, along = rx * fb[0] + ry * fb[1], across = Math.abs(rx * -fb[1] + ry * fb[0]);
         const cut = Math.abs(ca * -fb[1] + sa * fb[0]);   // how much a is crossing b's path rather than running alongside
         if (along > 1.5 && along < 9 && across < 3.2 && cut > 0.38) { b.soak = RULES.soakT; a.soakCd[b.k] = G.t + 2.5; a.boost = Math.min(1, a.boost + RULES.soakFill); a.soaks++; ev.push({ k: "soak", by: a, on: b }); } } }
+    // close pass: overtake a rival a hand's width away without touching and your boost tops up
+    for (const a of bs) { if (a.air > 0 || a.spd < 20 || a.done) continue; const cds = a.skimCd || (a.skimCd = {});
+      for (const b of bs) { if (a === b || b.air > 0 || a.spd < b.spd + 1.5 || (cds[b.k] || 0) > G.t) continue; const d = Math.hypot(b.x - a.x, b.y - a.y);
+        if (d < BOAT.rad * 2 + 0.15 || d > BOAT.rad * 2 + 1.7) continue; cds[b.k] = G.t + 3; a.boost = Math.min(1, a.boost + RULES.skimFill); if (!a.ai) ev.push({ k: "skim", on: b }); } }
+    // slipstream: tucked in 4 to 18 m behind a rival, in line with them
+    for (const a of bs) { let dr = 0; if (a.air <= 0 && a.spd > 16 && !a.done) { const ca = Math.cos(a.va), sa = Math.sin(a.va);
+        for (const b of bs) { if (a === b || b.air > 0 || b.spd < 14) continue; const rx = b.x - a.x, ry = b.y - a.y, al = rx * ca + ry * sa, ac = Math.abs(-rx * sa + ry * ca);
+          if (al > 4 && al < 18 && ac < 2.4) dr = Math.max(dr, (1 - (al - 4) / 14) * (1 - ac / 2.4 * 0.6)); } }
+      a.draft = (a.draft || 0) + (dr - (a.draft || 0)) * Math.min(1, dt * 4);
+      if (!a.ai) { if (!a.inDraft && a.draft > 0.35) { a.inDraft = true; ev.push({ k: "draft" }); } else if (a.inDraft && a.draft < 0.2) a.inDraft = false; } }
     // places: by laps done and distance round
     G.order = bs.slice().sort((a, b) => (b.done && a.done ? a.finishT - b.finishT : b.done - a.done || b.prog - a.prog));
     G.order.forEach((b, i) => { if (!b.done) b.place = i + 1; });
@@ -1038,7 +1050,7 @@ const WG = (() => {
     // speed: always throttling unless braking; boost and soaking change the top speed
     b.boosting = !!inp.boost && b.air <= 0 && (b.boosting ? b.boost > 0 : b.boost > RULES.boostMin);
     if (b.boosting) { b.boost = Math.max(0, b.boost - RULES.boostUse * dt); if (b.boost <= 0) b.boosting = false; }
-    let top = BOAT.top * b.skill * (b.boosting ? BOAT.boost : 1) * (b.soak > 0 ? RULES.soakSlow : 1) * (1 - b.inWake * RULES.wakeSlow * 3);
+    let top = BOAT.top * b.skill * (b.boosting ? BOAT.boost : 1) * (b.soak > 0 ? RULES.soakSlow : 1) * (1 - b.inWake * RULES.wakeSlow * 3 * (1 - 0.8 * (b.draft || 0))) * (1 + RULES.draftTop * (b.draft || 0));
     if (b.ai && !b.done) top *= rubber(G, b);
     if (inp.brake) top *= 0.35;
     b.spd += (top - b.spd) * (b.spd < top ? BOAT.accel * (b.boosting ? 1.6 : 1) : 1.4) * dt;
@@ -1067,7 +1079,8 @@ const WG = (() => {
     for (const u of K.buoys) { const ux = b.x - u.x, uy = b.y - u.y, d = Math.hypot(ux, uy), r = RULES.buoyR + BOAT.rad * 0.8; if (d < r && d > 1e-3 && b.air <= 0) { const nx = ux / d, ny = uy / d; b.x = u.x + nx * r; b.y = u.y + ny * r;
         let vx = Math.cos(b.va) * b.spd, vy = Math.sin(b.va) * b.spd; const vn = vx * nx + vy * ny;
         if (vn < 0) { vx -= 1.6 * vn * nx; vy -= 1.6 * vn * ny; b.va = Math.atan2(vy, vx); b.spd = Math.hypot(vx, vy); }
-        if (G.t - (b.buoyT || -9) > 0.6) { b.buoyT = G.t; b.spd *= RULES.buoySlow; b.clean = 0; b.hits++; if (isMe) ev.push({ k: "buoy" }); } } }
+        if (G.t - (b.buoyT || -9) > 0.6) { b.buoyT = G.t; b.spd *= RULES.buoySlow; b.clean = 0; b.hits++; if (isMe) ev.push({ k: "buoy" }); } }
+      else if (d >= r && d < r + 1.4 && b.air <= 0 && b.spd > 20 && G.t - (b.buoyT || -9) > 1 && G.t - (b.skimB || -9) > 1.2) { b.skimB = G.t; b.boost = Math.min(1, b.boost + RULES.skimFill * 0.75); if (isMe) ev.push({ k: "skim", buoy: true }); } }
     // ramps: run over one at speed to launch
     if (b.air <= 0) for (const r of K.ramps) { const ds = Math.abs(K.s[i] - r.s); if (ds < 2 && Math.abs(b.lat - r.o * K.w / 2) < r.w / 2 && b.spd > RULES.rampMin && G.t - (b.rampT || -9) > 1) { b.rampT = G.t; b.air = 0.35 + b.spd / 60; b.vz = 30 * b.air / 2; b.ramps++; if (isMe) ev.push({ k: "ramp" }); } }
     // a clean line fills the boost: no banks, no buoys
@@ -1145,7 +1158,7 @@ const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 // ---------- saved progress ----------
 const KEY = "wakeglow.hq.v1";
-const blank = () => ({ best: {}, trial: {}, cupBest: 0, level: "easy", view: "chase", tilt: false, help: true, races: 0, wins: 0, quality: "auto", fx: "full", shake: true, big: false, hc: false });
+const blank = () => ({ best: {}, trial: {}, cupBest: 0, level: "easy", view: "chase", tilt: false, help: true, races: 0, wins: 0, quality: "auto", fx: "full", shake: true, big: false, hc: false, vib: true });
 const save = (() => { try { return Object.assign(blank(), JSON.parse(store.get(KEY) || store.get("wakeglow.v1")) || {}); } catch (e) { return blank(); } })();
 const persist = () => store.set(KEY, JSON.stringify(save));
 
@@ -1240,7 +1253,7 @@ async function askTilt() {
 function begin(m, id) {
   mode = m; if (m === "cup") { if (!cup || cup.done || id === "new") cup = { race: 0, pts: {}, results: [], done: false }; trackId = CUP[cup.race]; } else if (id && id !== "new") trackId = id;
   K = course(trackId); G = WG.fresh(K, { seed: (Math.random() * 2 ** 32) >>> 0, level: save.level, solo: m === "trial" });
-  demo = false; endT = 0; lastPlace = 0; wrongT = 0; parts.length = 0; lastLap = 0; ghostRec = []; ghostT = 0;
+  demo = false; endT = 0; lastPlace = 0; skimTold = false; wrongT = 0; parts.length = 0; lastLap = 0; ghostRec = []; ghostT = 0;
   const tr = save.trial[trackId]; ghost = m === "trial" && tr && tr.ghost ? tr.ghost : null;
   if (tiltOn) tiltZero = null;
   state = "run"; showOnly(null); setPlayUI(true); snapCam(); hud(); sfx.start();
@@ -1268,16 +1281,20 @@ function step(dt) {
   flash = Math.max(0, flash - dt * 2.5); shake = Math.max(0, shake - dt * 3); bannerTick(dt);
 }
 function countdown(n) { if (n > 0) { banner(String(n), "#6ee7ff"); sfx.count(); } else { banner("GO", "#8dffc2"); sfx.go(); } }
+let skimTold = false;
+const buzz = (p) => { if (save.vib && TOUCH && navigator.vibrate && !demo) try { navigator.vibrate(p); } catch (e) { } };
 function onEvent(e) {
   const P = WG.me(G); if (window.WG3D && window.WG3D.event) window.WG3D.event(e, P);
-  if (e.k === "wall") { sfx.wall(e.hit); shake = Math.min(1, shake + e.hit * 0.6); splash(P.x, P.y, [160, 210, 255], 6 + e.hit * 10); }
-  else if (e.k === "buoy") { sfx.buoy(); shake = Math.min(1, shake + 0.4); splash(P.x, P.y, [255, 120, 120], 8); }
+  if (e.k === "wall") { sfx.wall(e.hit); buzz(20 + e.hit * 40); shake = Math.min(1, shake + e.hit * 0.6); splash(P.x, P.y, [160, 210, 255], 6 + e.hit * 10); }
+  else if (e.k === "buoy") { sfx.buoy(); buzz(35); shake = Math.min(1, shake + 0.4); splash(P.x, P.y, [255, 120, 120], 8); }
   else if (e.k === "ramp") { sfx.ramp(); banner("Air!", "#ffd23f"); }
-  else if (e.k === "land") { sfx.land(); splash(P.x, P.y, [200, 240, 255], 18); }
-  else if (e.k === "bump") sfx.bump();
-  else if (e.k === "soak") { splash(e.on.x, e.on.y, [150, 230, 255], 16); if (e.by === P) { sfx.soak(); banner("Soaked " + e.on.name, rgb(e.on.col), "+ boost"); } else if (e.on === P) { sfx.soaked(); flash = 0.35; say(`${e.by.name} soaked you.`); } }
+  else if (e.k === "land") { sfx.land(); buzz(30); splash(P.x, P.y, [200, 240, 255], 18); }
+  else if (e.k === "bump") { sfx.bump(); buzz(15); }
+  else if (e.k === "skim") { sfx.skim(); buzz(12); const bb = $("boostBox"); bb.classList.remove("gain"); void bb.offsetWidth; bb.classList.add("gain"); if (!skimTold) { skimTold = true; banner("Close pass", e.on ? rgb(e.on.col) : "#ffd23f", "+ boost"); } }
+  else if (e.k === "draft") sfx.draft();
+  else if (e.k === "soak") { splash(e.on.x, e.on.y, [150, 230, 255], 16); if (e.by === P) { sfx.soak(); buzz(20); banner("Soaked " + e.on.name, rgb(e.on.col), "+ boost"); } else if (e.on === P) { sfx.soaked(); buzz([30, 40, 30]); flash = 0.35; say(`${e.by.name} soaked you.`); } }
   else if (e.k === "lap") {
-    if (e.last) { sfx.finish(P.place); banner(P.place === 1 ? "1st place!" : `${ORD(P.place)} place`, P.place <= 3 ? "#ffd23f" : "#6ee7ff", `Finished in ${WG.fmt(P.time)}`); say(`Finished ${ORD(P.place)} in ${WG.fmt(P.time)}.`); return; }
+    if (e.last) { sfx.finish(P.place); if (P.place <= 3) buzz([40, 60, 80]); banner(P.place === 1 ? "1st place!" : `${ORD(P.place)} place`, P.place <= 3 ? "#ffd23f" : "#6ee7ff", `Finished in ${WG.fmt(P.time)}`); say(`Finished ${ORD(P.place)} in ${WG.fmt(P.time)}.`); return; }
     sfx.lap(e.final); const best = P.best === e.lt;
     banner(e.final ? "Final lap" : `Lap ${P.lap + 1} of ${G.laps}`, e.final ? "#ff4fb8" : "#6ee7ff", `${WG.fmt(e.lt)}${best && P.lap > 1 ? " · best lap" : ""}`);
     say(`Lap ${P.lap + 1} of ${G.laps}. You're ${ORD(P.place)}. Last lap ${WG.fmt(e.lt)}.`);
@@ -1339,7 +1356,7 @@ function hud() {
   else { $("bTop").textContent = "Place"; $("bVal").innerHTML = `${P.place}<sup>${ORD(P.place).slice(-2)}</sup><small>of ${G.boats.length}</small>`; }
   $("score").textContent = WG.fmt(Math.max(0, P.time));
   $("sSub").textContent = P.done ? "Finished" : `Lap ${clamp(P.lap + 1, 1, G.laps)} of ${G.laps}${P.lapT > 0 && P.lap >= 0 ? ` · ${WG.fmt(P.lapT)}` : ""}`;
-  $("boostFill").style.width = `${Math.round(P.boost * 100)}%`; const bb = $("boostBox"); bb.classList.toggle("on", P.boosting); bb.classList.toggle("ready", P.boost > WG.RULES.boostMin && !P.boosting);
+  $("boostFill").style.width = `${Math.round(P.boost * 100)}%`; const bb = $("boostBox"); bb.classList.toggle("on", P.boosting); const dr = (P.draft || 0) > 0.3 && !P.boosting; bb.classList.toggle("draft", dr); bb.firstElementChild.textContent = dr ? "Slipstream" : "Boost"; bb.classList.toggle("ready", P.boost > WG.RULES.boostMin && !P.boosting);
   $("spd").textContent = Math.round(P.spd * 2.6);
   const btn = $("boostBtn"); btn.classList.toggle("empty", P.boost <= WG.RULES.boostMin && !P.boosting); btn.setAttribute("aria-label", `Boost (hold). Meter ${Math.round(P.boost * 100)}% full.`);
   if (P.place !== lastPlace && G.t > 2 && !P.done && mode !== "trial") { if (lastPlace) { placePulse(P.place < lastPlace); if (P.place < lastPlace) sfx.pass(); } lastPlace = P.place; } else if (!lastPlace) lastPlace = P.place;
@@ -1372,11 +1389,12 @@ function refreshMenu() {
   for (const b of document.querySelectorAll("#hqRow .only3d")) b.hidden = !R3;
   $("bigSmall").textContent = save.big ? "Large" : "Normal"; document.querySelector("[data-big]").setAttribute("aria-pressed", String(!!save.big));
   $("hcSmall").textContent = save.hc ? "High" : "Normal"; document.querySelector("[data-hc]").setAttribute("aria-pressed", String(!!save.hc));
+  const vb = document.querySelector("[data-vib]"); vb.hidden = !(TOUCH && navigator.vibrate); vb.setAttribute("aria-pressed", String(!!save.vib)); $("vibSmall").textContent = save.vib ? "On" : "Off";
   document.body.classList.toggle("bigtext", !!save.big); document.body.classList.toggle("hicon", !!save.hc);
   $("playBtn").textContent = cupM ? (cup && !cup.done && cup.race > 0 ? `Continue the cup: race ${cup.race + 1}` : "Start the Night Cup") : mode === "trial" ? "Start the trial" : "Start the race";
   const parts = []; if (save.wins) parts.push(`${save.wins} win${save.wins > 1 ? "s" : ""}`); if (save.cupBest) parts.push(`best cup ${ORD(save.cupBest)}`);
   $("bestLine").hidden = !parts.length; $("bestLine").textContent = parts.join(" · ");
-  $("how").innerHTML = `Your boat throttles by itself. ${TOUCH ? "<b>Drag</b> left or right anywhere on the left of the screen to steer (or turn on <b>Tilt</b>), hold <b>Boost</b> on straights and <b>Brake</b> before tight bends." : "<b>Steer</b> with the arrow keys or A and D, hold <b>Space</b> to boost and <b>Down</b> or S to brake. A controller works too: stick to steer, A to boost, B to brake."} Banks and buoys cost speed. Keep a <b>clean line</b> to fill the boost meter. Hit a <b>ramp</b> at speed to fly, and cut across a rival's bow to <b>soak</b> them: they slow down and you get boost. ${TOUCH ? "" : "<b>Esc</b> pauses."}`;
+  $("how").innerHTML = `Your boat throttles by itself. ${TOUCH ? "<b>Drag</b> left or right anywhere on the left of the screen to steer (or turn on <b>Tilt</b>), hold <b>Boost</b> on straights and <b>Brake</b> before tight bends." : "<b>Steer</b> with the arrow keys or A and D, hold <b>Space</b> to boost and <b>Down</b> or S to brake. A controller works too: stick to steer, A to boost, B to brake."} Banks and buoys cost speed. Keep a <b>clean line</b> to fill the boost meter. Hit a <b>ramp</b> at speed to fly, and cut across a rival's bow to <b>soak</b> them: they slow down and you get boost. Pass a rival or a buoy close without touching for a little more, and tuck in behind a rival to ride their <b>slipstream</b>. ${TOUCH ? "" : "<b>Esc</b> pauses."}`;
 }
 document.querySelectorAll(".mode").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; refreshMenu(); SW("click-soft-tap", 0.4, 1.3); }));
 $("trackRow").addEventListener("click", (e) => { const b = e.target.closest("[data-track]"); if (!b) return; trackId = b.dataset.track; demo = false; refreshMenu(); SW("select-item", 0.4); });
@@ -1389,6 +1407,7 @@ document.querySelector("[data-q]").addEventListener("click", () => { const L = [
 document.querySelector("[data-fx]").addEventListener("click", () => { save.fx = save.fx === "full" ? "soft" : "full"; persist(); prefs(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
 document.querySelector("[data-shake]").addEventListener("click", () => { save.shake = !save.shake; persist(); prefs(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
 document.querySelector("[data-big]").addEventListener("click", () => { save.big = !save.big; persist(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
+document.querySelector("[data-vib]").addEventListener("click", () => { save.vib = !save.vib; persist(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); if (save.vib && navigator.vibrate) try { navigator.vibrate(30); } catch (e) { } });
 document.querySelector("[data-hc]").addEventListener("click", () => { save.hc = !save.hc; persist(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
 $("playBtn").addEventListener("click", () => begin(mode, mode === "cup" ? (cup && !cup.done ? "" : "new") : trackId));
 $("pauseBtn").addEventListener("click", () => setPaused(true));
@@ -1521,7 +1540,7 @@ const sfx = {
   wall(h) { if (t - wallT < 0.3) return; wallT = t; SW("hq-hit", 0.3 + h * 0.5, 0.95 + Math.random() * 0.1); }, buoy() { SW("hq-clang", 0.55, 0.96 + Math.random() * 0.08); },
   ramp() { SW("whoosh-short", 0.6); }, land() { SW("hq-splash", 0.75, 0.92 + Math.random() * 0.16); }, bump() { if (t - bumpT < 0.4) return; bumpT = t; SW("click-soft-tap", 0.4, 0.7); },
   soak() { SW("swipe", 0.6); setTimeout(() => SW("coin-collect", 0.35), 120); }, soaked() { SW("warning-buzz", 0.25); },
-  boost() { SW("hq-boost", 0.5); }, lap(final) { SW(final ? "notification-ding" : "success-subtle-ping", 0.55); }, pass() { SW("hq-pass", 0.55, 0.97 + Math.random() * 0.06); },
+  boost() { SW("hq-boost", 0.5); }, lap(final) { SW(final ? "notification-ding" : "success-subtle-ping", 0.55); }, pass() { SW("hq-pass", 0.55, 0.97 + Math.random() * 0.06); }, skim() { SW("coin-collect", 0.3, 1.25 + Math.random() * 0.1); }, draft() { SW("whoosh-short", 0.28, 0.75); },
   finish(p) { if (p === 1) { SW("achievement", 0.6); setTimeout(() => SW("level-up", 0.45), 300); } else SW(p <= 3 ? "achievement" : "select-item", 0.5); }, cupWin() { SW("level-up", 0.55); },
 };
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".cta, #pauseBtn")) SW("click-soft-tap", 0.5); });
@@ -1557,7 +1576,7 @@ window.WGS = { pop(gn, r) { SW("hq-pop", gn, r); }, get alpha() { return alpha; 
 if (DEBUG) window.__WGD = { WG, step, begin, finish, toMenu, setPaused, input, keys, tch, save, course, set simOn(v) { simOn = v; }, get G() { return G; }, get state() { return state; }, get mode() { return mode; }, get cup() { return cup; }, get trackId() { return trackId; } };
 </script>
 <script>
-import("./js/hq.js?v=15538a5c").then((m) => { window.WG3D = m.attach(window.WGS); prefs(); refreshMenu(); }).catch((e) => {
+import("./js/hq.js?v=36ce8568").then((m) => { window.WG3D = m.attach(window.WGS); prefs(); refreshMenu(); }).catch((e) => {
   console.info("HQ 3D unavailable here, playing the flat look:", e && e.message);
   const n = document.createElement("div"); n.textContent = "HQ graphics need WebGL 2, so this device plays the flat look."; n.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;padding:10px 16px;border-radius:999px;background:rgba(5,6,15,.9);border:1px solid rgba(238,242,255,.2);font:600 13px Jost,system-ui,sans-serif;color:#eef2ff"; document.body.appendChild(n); setTimeout(() => n.remove(), 5000);
 });
