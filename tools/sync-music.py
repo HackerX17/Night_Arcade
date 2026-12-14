@@ -20,7 +20,7 @@ PAGES = ["index.html", "sandblade/index.html", "skyline-leap/index.html", "sandb
          "puck-nova/index.html", "firewall-nights/index.html",
          "tilt-city/index.html", "afterglow-links/index.html",
          "lumen-spire/index.html", "skyline-leap/polarity/index.html",
-         "cascade-bloom/index.html", "neon-swish/index.html", "crosswire/index.html", "beam-weaver/index.html", "ion-tunnel/index.html", "shadow-courier/index.html", "slingstar/index.html", "volt-rider/index.html", "tetherline/index.html"]
+         "cascade-bloom/index.html", "neon-swish/index.html", "crosswire/index.html", "beam-weaver/index.html", "ion-tunnel/index.html", "shadow-courier/index.html", "slingstar/index.html", "volt-rider/index.html", "tetherline/index.html", "blackout-grid/index.html"]
 BLOCK = re.compile(r"<!-- arcade-music:start.*?<!-- arcade-music:end -->\n?", re.S)
 
 for rel in PAGES:
