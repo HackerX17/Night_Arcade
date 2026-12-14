@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Night Arcade</title>
-<meta name="description" content="Thirty-two free neon browser games: a circuit puzzle that lights up a city, a grapple swing over night rooftops, a motorbike trials ride over rooftop scaffolding, a gravity puzzle with a comet in deep space, a stealth delivery through a city at night, a race round the inside of a glowing tube, a laser-beam colour puzzle, a street racer, a lane-hopping drone run through a neon city, a rooftop basketball shootout, a one-tap chain reaction in a night garden, a tower to stack into the night sky, glow-in-the-dark mini golf, a neon pinball table, a tower defence on a circuit board, two-player air hockey, a survive-the-swarm arena, a rhythm game that grows a neon garden, a merge puzzle in a jar of stars, a glowing reef to grow up in, a space shooter, a block breaker, runners, flyers and more. Tap a game to play on your phone or computer.">
+<meta name="description" content="Thirty-three free neon browser games: a light-trail territory arena, a circuit puzzle that lights up a city, a grapple swing over night rooftops, a motorbike trials ride over rooftop scaffolding, a gravity puzzle with a comet in deep space, a stealth delivery through a city at night, a race round the inside of a glowing tube, a laser-beam colour puzzle, a street racer, a lane-hopping drone run through a neon city, a rooftop basketball shootout, a one-tap chain reaction in a night garden, a tower to stack into the night sky, glow-in-the-dark mini golf, a neon pinball table, a tower defence on a circuit board, two-player air hockey, a survive-the-swarm arena, a rhythm game that grows a neon garden, a merge puzzle in a jar of stars, a glowing reef to grow up in, a space shooter, a block breaker, runners, flyers and more. Tap a game to play on your phone or computer.">
 <meta name="theme-color" content="#0a0420">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Night Arcade">
-<meta property="og:description" content="Thirty-two free neon games for your phone or computer: a circuit puzzle that lights up a city, a grapple swing over night rooftops, a motorbike trials ride over rooftop scaffolding, a gravity puzzle with a comet in deep space, a stealth delivery through a city at night, a race round the inside of a glowing tube, a laser-beam colour puzzle, a street racer, a lane-hopping drone run through a neon city, a rooftop basketball shootout, a one-tap chain reaction in a night garden, a tower to stack into the night sky, glow-in-the-dark mini golf, a neon pinball table, a tower defence on a circuit board, two-player air hockey, a survive-the-swarm arena, a rhythm game that grows a neon garden, a merge puzzle in a jar of stars, a glowing reef to grow up in, a space shooter, a block breaker, runners, flyers and more.">
+<meta property="og:description" content="Thirty-three free neon games for your phone or computer: a light-trail territory arena, a circuit puzzle that lights up a city, a grapple swing over night rooftops, a motorbike trials ride over rooftop scaffolding, a gravity puzzle with a comet in deep space, a stealth delivery through a city at night, a race round the inside of a glowing tube, a laser-beam colour puzzle, a street racer, a lane-hopping drone run through a neon city, a rooftop basketball shootout, a one-tap chain reaction in a night garden, a tower to stack into the night sky, glow-in-the-dark mini golf, a neon pinball table, a tower defence on a circuit board, two-player air hockey, a survive-the-swarm arena, a rhythm game that grows a neon garden, a merge puzzle in a jar of stars, a glowing reef to grow up in, a space shooter, a block breaker, runners, flyers and more.">
 <meta property="og:image" content="https://hackerx17.github.io/Night_Arcade/shared/covers/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -112,7 +112,7 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
 <a class="skip" href="#games">Skip to the games</a>
 <main>
   <h1 translate="no">Night Arcade</h1>
-  <p class="lede">32 free games that run right in your browser, on a phone or a computer, with touch, a keyboard or a game controller. Tap one to play. Tip: on a phone, use “Add to Home Screen” to keep your favourite like an app.</p>
+  <p class="lede">33 free games that run right in your browser, on a phone or a computer, with touch, a keyboard or a game controller. Tap one to play. Tip: on a phone, use “Add to Home Screen” to keep your favourite like an app.</p>
   <div class="bar">
     <button class="music" id="musicBtn" type="button" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v10.6A4 4 0 1 0 11 17V7h8V3z"/></svg>Music &amp; sound</button>
     <span>Play your own songs while you game. They stay on your device.</span>
@@ -148,6 +148,13 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
       <p>Free-roam a neon city at night in eight original cars. Win sprints, circuits, drift battles and speed traps, then run from the police when your heat climbs: roadblocks, spike strips and a helicopter. Beat the Redline Ten one by one to win their cars.</p>
       <span class="how">Drag or tilt your phone to steer, or use a keyboard or controller.</span>
       <a class="play" href="redline-nights/">Play</a>
+    </article>
+    <article class="card" style="--accent:#6efff0">
+      <img class="shot" src="shared/covers/turf.webp" width="640" height="360" alt="Light bikes trailing glowing walls across a grid city at night, each claiming ground in its own colour, in Lumen Turf" loading="lazy" decoding="async">
+      <div class="top"><span class="tag">Territory arena · 3D</span><span class="new">New</span></div><h3 translate="no">Lumen Turf</h3>
+      <p>Ride out of your turf trailing light, loop back, and everything inside the loop is yours. Cut a rival's trail to knock them out, and head home when your own trail pulses red. Timed matches against named bots who each ride their own way, a big city and a daily city everyone shares.</p>
+      <span class="how">Swipe or use the arrows to turn. You never stop.</span>
+      <a class="play" href="lumen-turf/">Play</a>
     </article>
     <article class="card" style="--accent:#ffd66b">
       <img class="shot" src="shared/covers/blackout.webp" width="640" height="360" alt="A model district at night seen from above, with gold power cables running from a power plant to little houses whose windows glow, in Blackout Grid" loading="lazy" decoding="async">
@@ -377,7 +384,7 @@ addEventListener("arcademusic", (e) => { const b = document.getElementById("musi
 // Graphics for every game: sets the shared choice and clears each game's own, so every game opens in that look
 // (a game's own switch on its title screen still changes just that game afterwards)
 (() => {
-  const IDS = ["blackout", "tether", "volt", "sling", "courier", "ion", "beam", "cross", "swish", "bloom", "spire", "links", "tilt", "firewall", "puck", "light", "jar", "strobe", "reef", "redline", "iron", "pulse", "void", "siege", "viper", "glow", "prism", "nova", "chopper", "skyline", "sandblade", "legion"];
+  const IDS = ["turf", "blackout", "tether", "volt", "sling", "courier", "ion", "beam", "cross", "swish", "bloom", "spire", "links", "tilt", "firewall", "puck", "light", "jar", "strobe", "reef", "redline", "iron", "pulse", "void", "siege", "viper", "glow", "prism", "nova", "chopper", "skyline", "sandblade", "legion"];
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const btns = [...document.querySelectorAll(".gfx-hub button")], note = document.getElementById("gfxNote");
   const show = () => {
