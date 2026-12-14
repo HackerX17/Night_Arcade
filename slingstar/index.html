@@ -97,7 +97,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
   #menu { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 460px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
   #menu::before, #menu::after { display: none; }
   #menu > * { justify-self: center; }
-  #menu .logo { grid-area: 1 / 1; } #menu .tag { grid-area: 2 / 1; } #menu #playBtn { grid-area: 3 / 1; } #menu #dailyBtn { grid-area: 4 / 1; } #menu #bestLine { grid-area: 5 / 1; } #menu > .music { grid-area: 6 / 1; } #menu .how { grid-area: 7 / 1; }
+  #menu .logo { grid-area: 1 / 1; font-size: clamp(30px, 8vh, 50px); } #menu .tag { grid-area: 2 / 1; } #menu #playBtn { grid-area: 3 / 1; } #menu #dailyBtn { grid-area: 4 / 1; } #menu #bestLine { grid-area: 5 / 1; } #menu > .music { grid-area: 6 / 1; } #menu .how { grid-area: 7 / 1; }
   #menu .llist { grid-area: 1 / 2 / 7 / 3; align-self: center; } #menu .gfx-row { grid-area: 7 / 2 / 8 / 3; align-self: start; }
 }
 @media (max-height: 420px) { #menu .tag { display: none; } #menu .how { font-size: 12px; line-height: 1.38; padding: 8px 12px; } }
@@ -931,7 +931,7 @@ const END = { crash: ["Crashed", "It hit a planet"], burn: ["Burned up", "Too cl
 
 // ---------- save ----------
 const save = Object.assign({ unlocked: 1, stars: {}, throws: 0, cleared: 0, daily: {} }, (() => { try { return JSON.parse(store.get("slingstar-save")) || {}; } catch (e) { return {}; } })());
-const persist = () => store.set("slingstar-save", JSON.stringify(save));
+const persist = () => { if (!/debug-shot=/.test(location.hash)) store.set("slingstar-save", JSON.stringify(save)); };
 const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const dailyIndex = () => { let h = 2166136261; for (const ch of dayKey()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % LEVELS.daily.length; };
 
