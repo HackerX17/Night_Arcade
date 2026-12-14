@@ -129,8 +129,11 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
   // refresh is being missed. That way a browser or phone capped at 30 Hz is not mistaken for a slow GPU. The scale steps
   // down when frames run long and back up when there is room; at the floor for long enough it drops a tier (never
   // automatically above where it started).
-  const gl = renderer.getContext(), tq = gl.getExtension("EXT_disjoint_timer_query_webgl2");
-  let qObj = null, qBusy = false, qOn = false;
+  const gl = renderer.getContext(); let tq = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  let qObj = null, qBusy = false, qOn = false, lost = false;
+  // if the graphics driver resets, wait for the context to come back; three.js uploads everything again on the next frame
+  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost = true; qObj = null; qBusy = qOn = false; });
+  cv.addEventListener("webglcontextrestored", () => { lost = false; qObj = null; qBusy = false; tq = gl.getExtension("EXT_disjoint_timer_query_webgl2"); pw = 0; alloc(); api.onRestore && api.onRestore(); });
   const auto = { ema: 16.7, gpu: -1, gpuEma: 0, min: 1e9, minPrev: 1e9, minT: 0, t: 0, slow: 0, maxTier: ORDER.indexOf(T.name), log: [], timer: !!tq };
   function pollGpu() {
     if (!tq || !qBusy) return;
@@ -156,6 +159,7 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
   function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qscene, ocam); }
   let time = 0;
   function render(scene, camera, dt = 1 / 60) {
+    if (lost || gl.isContextLost()) return;
     time = (time + dt) % 1000; params.time.value = time;
     pollGpu(); qOn = false; if (tq && !qBusy) { qObj = qObj || gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, qObj); qOn = true; }
     renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
@@ -170,7 +174,7 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
   const api = {
     renderer, canvas: cv, params, render, setSize, setTier, adapt, copy: copyM,
     get tier() { return T; }, get scale() { return scale; }, set scale(v) { scale = Math.max(0.3, Math.min(1, v)); alloc(); },
-    get size() { return [pw, ph]; }, get dpr() { return dprUsed; }, auto, onTier: null, get lockTier() { return lockTier; }, set lockTier(v) { lockTier = !!v; },
+    get size() { return [pw, ph]; }, get dpr() { return dprUsed; }, auto, onTier: null, onRestore: null, get lost() { return lost; }, get lockTier() { return lockTier; }, set lockTier(v) { lockTier = !!v; },
     // compile every shader in a scene ahead of time (behind the countdown), so the first frames never stall
     warm(scene, camera) { try { renderer.compile(scene, camera); } catch (e) { /* older drivers: compiles on first draw instead */ } },
   };

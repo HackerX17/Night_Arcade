@@ -5,7 +5,7 @@
 // Look: deep blue-black water that mirrors the sky, the moon and the lights along the banks; wakes as white foam with a
 // thin glowing core in each racer's colour (so stacked wakes can never wash out to white); boats with clear-coat paint.
 // Lighting stays in the art direction's range: ACES tone mapping, exposure 1.0, soft bloom on what is lit.
-import { THREE, view as makeView, env, PAL, TIERS, startTier, CALM, TOUCH, rng, normalTexture, noiseTexture, glowTexture, windowsTexture, stoneTexture, textTexture, spring, merge } from "../../kit/hq.js?v=ebbb6e45";
+import { THREE, view as makeView, env, PAL, TIERS, startTier, CALM, TOUCH, rng, normalTexture, noiseTexture, glowTexture, windowsTexture, stoneTexture, textTexture, spring, merge } from "../../kit/hq.js?v=4646e2b2";
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
 const wrapA = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -90,18 +90,24 @@ export function attach(S) {
   function canvasTex(c, srgb = false) { const t = new THREE.CanvasTexture(c); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 
   // the water: normal-mapped ripples, Fresnel reflection of the sky and moon, the bank lights stretched toward you
+  // ripples: up to 24 points along the wakes (x, z, age, strength), shared by every water
+  const WK = Array.from({ length: 24 }, () => new THREE.Vector4(0, 0, 99, 0)), WKN = { value: 24 };
   function waterMat(C, lightTex, mbox) {
     return new THREE.ShaderMaterial({ fog: false,
       uniforms: { time: G0.time, nrm: { value: T_NRM }, lights: { value: lightTex }, mbox: { value: mbox }, moonDir: { value: MOON }, fogC: { value: FOG }, fogD: { value: scene.fog.density },
-        tint: { value: lin(C.T.col, 0.012) }, ripple: { value: 1 }, rim: { value: C.T.venue === "Canals" ? 0.3 : C.T.venue === "Harbour" ? 0.13 : 0.15 } },
+        tint: { value: lin(C.T.col, 0.012) }, ripple: { value: 1 }, wk: { value: WK }, wkN: WKN, rim: { value: C.T.venue === "Canals" ? 0.3 : C.T.venue === "Harbour" ? 0.13 : 0.15 } },
       vertexShader: "varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: `uniform float time, fogD, ripple, rim; uniform sampler2D nrm, lights; uniform vec4 mbox; uniform vec3 fogC, tint; varying vec3 vW;` + SKY_GLSL + `
+      fragmentShader: `uniform float time, fogD, ripple, rim; uniform vec4 wk[24]; uniform int wkN; uniform sampler2D nrm, lights; uniform vec4 mbox; uniform vec3 fogC, tint; varying vec3 vW;` + SKY_GLSL + `
         vec3 L(vec2 p){ vec3 c = texture2D(lights, (p - mbox.xy) / mbox.zw).rgb; return c * c * 3.0; }
         void main(){
           vec2 p = vW.xz;
           vec3 a = texture2D(nrm, p * 0.031 + vec2(time * 0.011, time * 0.006)).rgb * 2.0 - 1.0;
           vec3 b = texture2D(nrm, p * 0.083 - vec2(time * 0.017, -time * 0.013)).rgb * 2.0 - 1.0;
           vec2 dn = (a.xy * 0.6 + b.xy * 0.4) * 0.32 * ripple;
+          vec2 rp = vec2(0.0);   // rings spreading out from each wake point
+          for (int i = 0; i < 24; i++) { if (i >= wkN) break; vec4 w = wk[i]; vec2 d = p - w.xy; float r = length(d) + 1e-3;
+            float x = r - (1.0 + w.z * 6.0); float band = exp(-x * x * 0.55); rp += d / r * sin(x * 2.6) * band * w.w * exp(-w.z * 1.1); }
+          dn += rp * 0.3 * ripple;
           vec3 n = normalize(vec3(dn.x, 1.0, dn.y));
           vec3 toC = cameraPosition - vW; float dist = length(toC); vec3 v = toC / dist;
           vec3 r = reflect(-v, n); r.y = abs(r.y);
@@ -113,7 +119,7 @@ export function attach(S) {
           vec2 q = p + dn * 6.0;
           vec3 lt = L(q) * 0.42 + L(q + back * 1.6) * 0.28 + L(q + back * 3.4) * 0.18 + L(q + back * 5.6) * 0.12;
           vec3 col = vec3(0.0025, 0.005, 0.011) + tint;
-          col = mix(col, refl, fres) + lt * (0.35 + 0.65 * fres);
+          col = mix(col, refl, fres) + lt * (0.35 + 0.65 * fres) + vec3(0.010, 0.016, 0.024) * min(length(rp), 1.5);
           col = mix(col, fogC, 1.0 - exp(-fogD * fogD * dist * dist));
           gl_FragColor = vec4(col, 1.0);
         }` });
@@ -377,7 +383,8 @@ export function attach(S) {
   const flameGeo = new THREE.ConeGeometry(0.26, 2.4, 14, 1, true).rotateZ(Math.PI / 2).translate(-3.8, 0.05, 0);
   const flameM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { time: G0.time, col: { value: new THREE.Color() }, k: { value: 0 } },
     vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform float time, k; uniform vec3 col; varying vec3 vP; void main(){ float u = clamp((vP.x + 2.6) / -2.4, 0.0, 1.0); float f = (1.0 - u) * (1.0 - u) * (0.75 + 0.25 * sin(time * 60.0 + vP.x * 9.0)); gl_FragColor = vec4(mix(vec3(1.6, 1.25, 0.6), col, u) * f * k, 1.0); }" });
+    fragmentShader: "uniform float time, k; uniform vec3 col; varying vec3 vP; void main(){ float u = clamp((vP.x + 2.6) / -2.4, 0.0, 1.0); float dia = 0.78 + 0.22 * sin(u * 34.0 - time * 50.0); float f = (1.0 - u) * (1.0 - u) * (0.8 + 0.2 * sin(time * 60.0 + vP.x * 9.0)) * dia; gl_FragColor = vec4(mix(vec3(1.7, 1.3, 0.7), col, smoothstep(0.0, 0.7, u)) * f * k, 1.0); }" });
+  const coreGeo = new THREE.ConeGeometry(0.13, 1.3, 12, 1, true).rotateZ(Math.PI / 2).translate(-3.25, 0.05, 0);
   const shadowM = new THREE.MeshBasicMaterial({ map: T_GLOW, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false });
   const poolM = () => new THREE.MeshBasicMaterial({ map: T_GLOW, color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
   const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -388,6 +395,7 @@ export function attach(S) {
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     add(new THREE.Mesh(HULL, paint), body); add(new THREE.Mesh(GLASS, glassM), body); add(new THREE.Mesh(TRIM, trimM), body); add(new THREE.Mesh(GLOWG, glowMat), body);
     const fl = add(new THREE.Mesh(flameGeo, flameM.clone()), body); fl.material.uniforms.time = G0.time; fl.visible = false;
+    const flc = add(new THREE.Mesh(coreGeo, flameM.clone()), fl); flc.material.uniforms.time = G0.time; flc.material.uniforms.col.value.setRGB(2.2, 2.3, 2.6); flc.position.x = 0;
     const pool = add(new THREE.Mesh(plane, poolM())); pool.scale.set(9, 1, 6); pool.renderOrder = 3;
     const shadow = add(new THREE.Mesh(plane, shadowM.clone())); shadow.scale.set(5.5, 1, 3.2); shadow.renderOrder = 3; shadow.visible = false;
     return { g, body, paint, glowMat, fl, pool, shadow, col: null, roll: 0, pitch: 0, hop: spring(90, 13), lastAir: 0, wasAir: false };
@@ -450,14 +458,22 @@ export function attach(S) {
   function event(e) { pending.push(e); }
 
   // ---------- each frame ----------
-  let t = 0, lastG = null, rumble = 0;
+  let t = 0, lastG = null, rumble = 0, camAir = 0, doneT = -1;
+  const smooth = (e) => e * e * (3 - 2 * e);
+  // the finish: fireworks over the water around you
+  const fw = [], FWC = [[255, 210, 74], [63, 240, 255], [255, 63, 164], [140, 255, 190], [190, 150, 255]];
+  function firework(x, z, h, col) { const c = lin(col, 2.4), n = Math.round(70 * Math.max(0.5, fxK()));
+    for (let k = 0; k < n; k++) { const u = Math.random() * 2 - 1, th = Math.random() * TAU, r = Math.sqrt(1 - u * u), sp_ = 9 + Math.random() * 4;
+      emit(x, h, z, r * Math.cos(th) * sp_, u * sp_ + 3, r * Math.sin(th) * sp_, 1.1 + Math.random() * 0.6, 0.55 + Math.random() * 0.3, c.r, c.g, c.b); }
+    lapGlow = Math.max(lapGlow, 0.5); }
   const ip = (a, b, k) => (a === undefined ? b : a + (b - a) * k);
   function render(dt) {
     size(); t += dt; G0.t = t; G0.time.value = t; calmU.value = CALM() ? 1 : 0;
     const G = S.G, C = S.K, calm = CALM(), al = clamp(S.alpha ?? 1, 0, 1), fx = fxK();
-    if (C) { const b = course(C); if (b.fresh) { b.fresh = false; V.warm(scene, camera); } }
+    if (C) { const b = course(C); if (b.fresh) { b.fresh = false; warmAll(); } }
     if (cur) for (const m of cur.buoys) { m.position.y = 0.2 + (calm ? 0 : Math.sin(t * 1.6 + m.userData.seed) * 0.08); m.rotation.z = calm ? 0 : Math.sin(t * 1.1 + m.userData.seed) * 0.05; }
-    if (G !== lastG) { lastG = G; for (const u of boats) { u.v.wasAir = false; } pending.length = 0; }
+    if (G !== lastG) { lastG = G; for (const u of boats) { u.v.wasAir = false; } pending.length = 0; for (const w of WK) w.set(0, 0, 99, 0); fw.length = 0; }
+    WKN.value = V.tier.name === "high" ? 24 : V.tier.name === "medium" ? 16 : 8;
     let P = null;
     if (G) {
       while (boats.length < G.boats.length) boats.push({ v: boatVis(), w: wakeVis(), em: 0 });
@@ -471,13 +487,18 @@ export function attach(S) {
         if (v.wasAir && !air) { v.hop.kick(-2.4 - sN); ring(x, z, 6 + sN * 4, 0.9); burst(x, z, b === me ? 46 : 18, 7, 6, null, 1.0); if (b === me && !calm && pref.shake) kick.kick(-5); }
         v.wasAir = air;
         const hop = v.hop.step(dt);
-        const wantPitch = air ? clamp(b.vz * 0.025, -0.22, 0.28) : 0.035 + sN * 0.045 + (b.boosting ? 0.03 : 0);
+        const acc = dt > 0 ? (b.spd - (v.lastSpd ?? b.spd)) / dt : 0; v.lastSpd = b.spd; v.acc = lerp(v.acc || 0, acc, 1 - Math.exp(-dt * 5));
+        const sw = (px, pz) => calm ? 0 : Math.sin(px * 0.11 + t * 0.9) * Math.cos(pz * 0.083 - t * 0.7) * 0.09 + Math.sin((px + pz) * 0.23 + t * 1.7) * 0.03;
+        const ca_ = Math.cos(a), sa_ = Math.sin(a), swF = sw(x + ca_ * 2, z + sa_ * 2), swB = sw(x - ca_ * 2, z - sa_ * 2), swL = sw(x + sa_ * 0.9, z - ca_ * 0.9), swR = sw(x - sa_ * 0.9, z + ca_ * 0.9);
+        const wantPitch = air ? clamp(b.vz * 0.025, -0.22, 0.28) : 0.035 + sN * 0.045 + (b.boosting ? 0.03 : 0) + clamp(v.acc * 0.006, -0.04, 0.07) + (swF - swB) * 0.35;
         v.pitch = lerp(v.pitch, wantPitch, 1 - Math.exp(-dt * (air ? 4 : 7)));
-        v.roll = lerp(v.roll, -b.steer * clamp(b.spd / 22, 0, 1) * 0.26, 1 - Math.exp(-dt * 6));
+        v.roll = lerp(v.roll, -b.steer * clamp(b.spd / 22, 0, 1) * 0.26 + (air ? 0 : (swL - swR) * 0.5), 1 - Math.exp(-dt * 6));
         const bob = calm ? 0 : Math.sin(t * 9 + k * 1.9) * 0.025 * (0.4 + sN) + Math.sin(t * 2.3 + k) * 0.03;
-        v.g.position.set(x, 0.1 + h * 0.9 + hop * 0.06 + bob, z); v.g.rotation.set(0, -a, 0);
+        v.g.position.set(x, 0.1 + h * 0.9 + hop * 0.06 + bob + (air ? 0 : (swF + swB) * 0.5), z); v.g.rotation.set(0, -a, 0);
         v.body.rotation.set(v.roll, 0, v.pitch + hop * 0.02);
-        v.fl.visible = b.boosting; if (b.boosting) v.fl.material.uniforms.k.value = 0.9 + Math.random() * 0.3;
+        v.fl.visible = b.boosting; if (b.boosting) { const fk = 0.9 + Math.random() * 0.3; v.fl.material.uniforms.k.value = fk; v.fl.children[0].material.uniforms.k.value = fk * 0.8; v.fl.scale.set(1 + Math.random() * 0.12, 1, 1);
+          if (b === me && !air && Math.random() < dt * 40 * fx) { const bx = x - Math.cos(a) * 3.2, bz = z - Math.sin(a) * 3.2, sd = (Math.random() - 0.5) * 2; const c = lin(b.col, 2.2);
+            emit(bx, 0.5, bz, -Math.cos(a) * 6 - Math.sin(a) * sd + Math.cos(a) * b.spd * 0.8, 1.5 + Math.random() * 2.5, -Math.sin(a) * 6 + Math.cos(a) * sd + Math.sin(a) * b.spd * 0.8, 0.35 + Math.random() * 0.25, 0.22, lerp(1.6, c.r, 0.4), lerp(1.2, c.g, 0.4), lerp(0.7, c.b, 0.4)); } }
         v.glowMat.color.copy(lin(b.col, b.boosting ? 3.4 : 2.6));
         v.pool.position.set(x - Math.cos(a) * 1.2, 0.04, z - Math.sin(a) * 1.2); v.pool.rotation.y = -a; v.pool.material.opacity = air ? 0.1 : 0.22 + (b.boosting ? 0.12 : 0);
         v.shadow.visible = air; if (air) { const hs = 1 + h * 0.18; v.shadow.position.set(x, 0.05, z); v.shadow.rotation.y = -a; v.shadow.scale.set(5.5 * hs, 1, 3.2 * hs); v.shadow.material.opacity = clamp(0.55 - h * 0.08, 0.15, 0.55); }
@@ -495,6 +516,10 @@ export function attach(S) {
         for (let i = W.length - 1; i >= W.length - n; i--) { const p = W[i], q = W[Math.max(0, i - 1)], pa = Math.atan2(p.y - q.y, p.x - q.x) || a; tail(p.x, p.y, i === 0 ? a : pa, G.t - p.t, p.w, p.air); }
         for (; j < MAXW; j++) { F.pos.fill(0, j * 6, j * 6 + 6); F.clr.fill(0, j * 8, j * 8 + 8); Co.pos.fill(0, j * 6, j * 6 + 6); Co.clr.fill(0, j * 8, j * 8 + 8); }
         for (const R of [F, Co]) { const at = R.m.geometry.attributes; at.position.needsUpdate = at.color.needsUpdate = true; if (R === F) at.uv.needsUpdate = true; }
+        // ripple points for the water: four ages along this boat's wake
+        if (k < 6) { const AG = [0.12, 0.45, 0.95, 1.6], str = b.air > 0 ? 0 : clamp(b.spd / S.WG.BOAT.top, 0.15, 1.2); let jj = 0;
+          for (let i = W.length - 1; i >= 0 && jj < 4; i--) { const p = W[i], age = G.t - p.t; if (age >= AG[jj]) { WK[k * 4 + jj].set(p.x, p.y, age, p.air ? 0 : str); jj++; } }
+          for (; jj < 4; jj++) WK[k * 4 + jj].set(0, 0, 99, 0); }
         // spray: a rooster tail behind each boat at speed, bigger when boosting
         if (!air && b.spd > 10) {
           const near = Math.hypot(x - camPos.x, z - camPos.z) < 70, rate = (b === me ? 130 : near ? 40 : 0) * fx * (sN * sN) * (b.boosting ? 1.8 : 1);
@@ -511,9 +536,12 @@ export function attach(S) {
         else if (e.k === "buoy") { burst(x, z, 18, 5, 4, [255, 120, 130], 0.8); ring(x, z, 4, 0.6, [255, 90, 110]); }
         else if (e.k === "ramp") burst(x, z, 16, 3, 7);
         else if (e.k === "soak") { const o = e.on; burst(o.x, o.y, 34, 7, 6, o.col, 0.75); ring(o.x, o.y, 5, 0.7, e.by.col); }
-        else if (e.k === "lap") { lapGlow = e.final ? 1 : 0.6; }
+        else if (e.k === "lap") { lapGlow = e.final || e.last ? 1 : 0.6;
+          if (e.last && !calm) { const nb = e.b && e.b.place <= 3 ? 12 : 7; for (let q = 0; q < nb; q++) fw.push({ at: t + 0.3 + q * 0.32 + Math.random() * 0.15, col: q === 0 ? (e.b ? e.b.col : FWC[0]) : FWC[(Math.random() * FWC.length) | 0] }); } }
       }
       pending.length = 0;
+      for (let q = fw.length - 1; q >= 0; q--) if (t >= fw[q].at) { const f0 = fw[q]; fw.splice(q, 1); const p = WGme(G), ang = (S.WG.me(G).a || 0) + (Math.random() - 0.5) * 2.2, rr = 28 + Math.random() * 22;
+        firework(p.x + Math.cos(ang) * rr, p.y + Math.sin(ang) * rr, 16 + Math.random() * 14, f0.col); }
       // ghost
       const gp = S.ghost; ghost.visible = !!gp; if (gp) { ghost.position.set(gp.x, 0.1, gp.y); ghost.rotation.set(0, -gp.a, 0); }
 
@@ -525,8 +553,14 @@ export function attach(S) {
       const n = C.n, ia = ((f.i | 0) + 9 + Math.round(sN * 6)) % n, lx = C.x[ia], lz = C.y[ia];
       const back = (port ? 12.5 : 9.6) + sN * 2.6, hgt = (port ? 5.6 : 3.7) + sN * 0.9 + fh * 0.55;
       if (map) { wantP.set(fx_, 46, fz_ + 26); wantL.set(fx_, 0, fz_); }
-      else { wantP.set(fx_ - Math.cos(ca) * back, hgt, fz_ - Math.sin(ca) * back);
-        const fwdX = fx_ + Math.cos(ca) * 10, fwdZ = fz_ + Math.sin(ca) * 10; wantL.set(lerp(fwdX, lx, 0.3), 0.9 + fh * 0.4, lerp(fwdZ, lz, 0.3)); }
+      else {
+        camAir = lerp(camAir, f.air > 0 ? clamp(0.4 + fh * 0.25, 0, 1) : 0, 1 - Math.exp(-dt * (f.air > 0 ? 5 : 2.5)));
+        const open_ = !S.demo && !calm && G.t < 0 ? smooth(clamp(-G.t / 3, 0, 1)) : 0;
+        if (f.done && !S.demo) { if (doneT < 0) doneT = t; } else doneT = -1;
+        const fin_ = doneT >= 0 && !calm ? smooth(clamp((t - doneT) / 1.6, 0, 1)) : 0;
+        const oa = ca + open_ * Math.PI * 0.82 + fin_ * (0.9 + (t - doneT) * 0.22), ob = back + camAir * 2.4 + open_ * 3.5 + fin_ * 1.2, oh = hgt + camAir * 1.4 + open_ * 0.6 - fin_ * 1.0;
+        wantP.set(fx_ - Math.cos(oa) * ob, oh, fz_ - Math.sin(oa) * ob);
+        const fwdX = fx_ + Math.cos(ca) * 10, fwdZ = fz_ + Math.sin(ca) * 10, lk = Math.max(open_, fin_); wantL.set(lerp(lerp(fwdX, lx, 0.3), fx_, lk), 0.9 + fh * (0.4 + camAir * 0.4), lerp(lerp(fwdZ, lz, 0.3), fz_, lk)); }
       if (!camInit) { camPos.copy(wantP); camLook.copy(wantL); camInit = true; } else { const k = 1 - Math.exp(-dt * 7); camPos.lerp(wantP, k); camLook.lerp(wantL, 1 - Math.exp(-dt * 9)); }
       const ky = kick.step(dt) * 0.08;
       let sx = 0, sy = 0; const sh = calm || !pref.shake ? 0 : (S.shake || 0);
@@ -561,6 +595,14 @@ export function attach(S) {
     if (o.quality) { if (TIERS[o.quality]) { V.lockTier = true; V.setTier(o.quality); } else { V.lockTier = !!new URLSearchParams(location.search).get("q"); } }
   }
   V.onTier = () => { /* a lower tier keeps its scenery; effects follow V.tier.fx each frame */ };
+  // build all six boats up front and compile every shader, the hidden ones included (boost flames, shadows, rings, ghost),
+  // so neither the race start nor the first boost stalls
+  while (boats.length < 6) { const u = { v: boatVis(), w: wakeVis(), em: 0 }; u.v.g.position.set(0, -500, 0); boats.push(u); }
+  function warmAll() {
+    const hid = [ghost, ...RINGS.map((r) => r.m), ...boats.flatMap((u) => [u.v.fl, u.v.shadow])].filter((o) => !o.visible);
+    for (const o of hid) o.visible = true; V.warm(scene, camera); for (const o of hid) o.visible = false;
+  }
+  V.onRestore = () => { for (const b of built.values()) b.fresh = true; };
   size();
   if (S.K) course(S.K);
   return { ok: true, render, scene, camera, screenOf, event, prefs, adapt: (ms) => V.adapt(ms), tier: () => V.tier.name, view: V, get ready() { return true; }, get built() { return cur && cur.C; } };
