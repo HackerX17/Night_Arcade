@@ -1,0 +1,1286 @@
+<meta charset="utf-8">
+<script src="../shared/gfx.js" data-game="sling"></script>
+<script src="../shared/sfx.js"></script>
+<script type="importmap">{ "imports": { "three": "../shared/na3d/three.module.min.js" } }</script>
+<title>Slingstar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#03030c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Jost:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one canvas draws the star field; HTML holds the level, the stardust count, the aim controls and the screens. */
+:root {
+  --bg: #03030c; --cream: #eef4ff; --accent: #4fd2ff; --gold: #ffd23f; --mag: #ff4fb8; --mint: #5affbe; --violet: #9a6bff;
+  --display: "Audiowide", "Arial Black", system-ui, sans-serif;
+  --body: "Jost", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--bg); color: var(--cream); font-family: var(--body); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+.hbtns { position: fixed; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+body:has(.overlay:not([hidden])) .hbtns { display: none; }
+.iconbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(238,244,255,.5); background: rgba(3,3,12,.7); color: var(--cream); cursor: pointer; display: inline-grid; place-items: center; padding: 0; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.iconbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.iconbtn:focus-visible, .cta:focus-visible, .lvl:focus-visible, .tc:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+/* HUD: the level on the left, the stardust in the middle */
+#hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.pill { border-radius: 16px; background: rgba(3,3,12,.66); border: 1px solid rgba(255,255,255,.13); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#lBox { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 8px); padding: 6px 12px 7px; max-width: 34vw; box-sizing: border-box; }
+#lNum { display: block; font: 400 18px/1.1 var(--display); color: #dff6ff; text-shadow: 0 0 8px rgba(79,210,255,.7); white-space: nowrap; }
+#lName { display: block; font: 800 9.5px var(--body); letter-spacing: .16em; text-transform: uppercase; color: rgba(238,244,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dBox { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); padding: 7px 14px 7px; text-align: center; }
+#dStars { display: flex; justify-content: center; gap: 6px; } #dStars .st { width: 16px; height: 16px; }
+#dBox small { display: block; margin-top: 3px; font: 800 9px var(--body); letter-spacing: .18em; text-transform: uppercase; color: rgba(238,244,255,.62); white-space: nowrap; }
+/* aim controls for touch: turn, power and launch */
+#tcRow { position: fixed; z-index: 6; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; }
+.tc { min-width: 48px; height: 48px; border-radius: 14px; border: 1px solid rgba(79,210,255,.55); background: rgba(6,14,34,.72); color: #e6f7ff; font: 800 13px var(--body); letter-spacing: .08em; cursor: pointer; touch-action: none; padding: 0 10px; display: inline-grid; place-items: center; }
+.tc svg { width: 18px; height: 18px; fill: currentColor; }
+.tc:active { background: rgba(79,210,255,.35); }
+.tc.go { min-width: 92px; border-color: rgba(255,210,63,.8); color: #fff3cc; text-transform: uppercase; letter-spacing: .14em; }
+.tc.ff { min-width: 92px; }
+#hint { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: rgba(3,3,12,.74); border: 1px solid rgba(79,210,255,.6); font: 800 12px var(--body); letter-spacing: .14em; text-transform: uppercase; color: #e4f6ff; pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+#banner { --bc: #4fd2ff; position: fixed; z-index: 6; left: 50%; top: var(--by, 34%); transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 8px; max-width: 94vw; text-align: center; pointer-events: none; }
+#banner b { font: 400 clamp(26px, 7.4vw, 50px)/1.05 var(--display); letter-spacing: .04em; color: #fff; text-shadow: 0 0 12px var(--bc), 0 0 36px var(--bc); white-space: nowrap; }
+#banner span { font: 800 clamp(12px, 3.3vw, 16px)/1.25 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--cream); text-shadow: 0 0 6px rgba(0,0,0,.95), 0 0 14px var(--bc); max-width: 30ch; text-wrap: balance; }
+#banner span:empty { display: none; }
+#banner.go { animation: bannerIn 1.9s ease-out forwards; }
+@keyframes bannerIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.97); } }
+/* overlays */
+.overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 22px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 22px) max(16px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(ellipse at 50% 40%, rgba(10,20,50,.3), rgba(2,2,10,.86) 72%); overflow-y: auto; }
+.overlay::before, .overlay::after { content: ""; flex: 1 0 0; }
+.overlay.result { background: radial-gradient(ellipse at 50% 40%, rgba(12,24,64,.86), rgba(2,2,10,.94) 70%); }
+.logo { margin: 0; font: 400 clamp(36px, min(11vw, 9vh), 80px)/1 var(--display); letter-spacing: .05em; color: #e6f8ff; text-shadow: 0 0 6px var(--accent), 0 0 22px var(--accent), 0 0 48px rgba(79,210,255,.45); }
+.logo em { font-style: normal; color: #fff3cc; text-shadow: 0 0 6px var(--gold), 0 0 22px var(--gold), 0 0 46px rgba(255,210,63,.4); }
+.tag { margin: 0; max-width: 40ch; font-size: 16px; line-height: 1.45; opacity: .95; text-wrap: balance; }
+.cta { min-height: 44px; font: 800 16px var(--body); letter-spacing: .12em; text-transform: uppercase; color: #06122a; border: 0; border-radius: 999px; padding: 14px 40px; min-width: 210px; cursor: pointer;
+  background: linear-gradient(90deg, #4fd2ff, #b9a6ff 55%, #ffd23f); box-shadow: 0 0 18px rgba(79,210,255,.5), 0 0 34px rgba(255,210,63,.18), inset 0 1px 0 rgba(255,255,255,.4); }
+.cta.ghost { color: #fff; background: rgba(8,14,34,.62); box-shadow: inset 0 0 0 2px rgba(255,255,255,.32); font-size: 14px; padding: 11px 30px; }
+.cta.music { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .cta.music svg { width: 16px; height: 16px; fill: currentColor; }
+.cta:active, .lvl:active { transform: translateY(1px) scale(.98); }
+.ctarow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.sub { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.how { max-width: 52ch; font-size: 14px; line-height: 1.5; text-align: left; background: rgba(3,3,12,.6); border: 1px solid rgba(255,255,255,.12); padding: 10px 16px; border-radius: 16px; }
+.how b { color: #bfeeff; }
+/* the levels: four sectors of six */
+.llist { display: grid; gap: 10px; width: min(440px, 100%); }
+.sec { display: grid; gap: 5px; }
+.sec h3 { margin: 0; display: flex; justify-content: space-between; gap: 8px; font: 800 11px var(--body); letter-spacing: .2em; text-transform: uppercase; color: rgba(238,244,255,.78); }
+.sec h3 span { color: rgba(238,244,255,.5); letter-spacing: .1em; font-weight: 700; text-transform: none; }
+.lrow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.lvl { min-height: 50px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 4px 2px; border-radius: 12px; border: 0; cursor: pointer; color: var(--cream); background: rgba(8,14,34,.74); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); font-family: var(--body); }
+.lvl b { font: 400 13px var(--display); }
+.lvl:disabled { opacity: .36; cursor: default; }
+.lvl.cur { box-shadow: inset 0 0 0 2px rgba(79,210,255,.8); }
+.stars { display: inline-flex; gap: 2px; } .st { width: 9px; height: 9px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); background: rgba(255,255,255,.2); }
+.st.on { background: var(--gold); }
+.big3 { display: flex; justify-content: center; gap: 8px; } .big3 .st { width: 34px; height: 34px; } .big3 .st.on { filter: drop-shadow(0 0 6px rgba(255,210,63,.9)); }
+.result h2, #pauseMenu h2 { margin: 0; font: 400 clamp(26px, 7vw, 46px) var(--display); color: #fff; text-shadow: 0 0 12px var(--accent), 0 0 30px var(--accent); text-wrap: balance; }
+.note { max-width: 46ch; font-size: 13px; opacity: .88; margin: 0; line-height: 1.45; } .note.gold { color: var(--gold); opacity: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.note:empty { display: none; }
+.stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: min(340px, 100%); }
+.stats li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 7px 14px; border-radius: 12px; background: rgba(3,3,12,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); text-align: left; }
+.stats span { font: 700 14px var(--body); color: rgba(238,244,255,.84); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats b { font: 400 17px var(--display); color: #bfeeff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-height: 560px) {
+  .overlay { gap: 8px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  .logo { font-size: clamp(26px, 9vh, 42px); } .tag, .how { font-size: 13px; } .cta { padding: 10px 30px; font-size: 14px; } .lvl { min-height: 44px; }
+  .result h2, #pauseMenu h2 { font-size: clamp(24px, 7vh, 34px); } #banner b { font-size: clamp(24px, 8vh, 36px); }
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 760px) {
+  #menu { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 460px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
+  #menu::before, #menu::after { display: none; }
+  #menu > * { justify-self: center; }
+  #menu .logo { grid-area: 1 / 1; } #menu .tag { grid-area: 2 / 1; } #menu #playBtn { grid-area: 3 / 1; } #menu #dailyBtn { grid-area: 4 / 1; } #menu #bestLine { grid-area: 5 / 1; } #menu > .music { grid-area: 6 / 1; } #menu .how { grid-area: 7 / 1; }
+  #menu .llist { grid-area: 1 / 2 / 7 / 3; align-self: center; } #menu .gfx-row { grid-area: 7 / 2 / 8 / 3; align-self: start; }
+}
+@media (max-height: 420px) { #menu .tag { display: none; } #menu .how { font-size: 12px; line-height: 1.38; padding: 8px 12px; } }
+@media (prefers-reduced-motion: reduce) { .cta:active, .lvl:active { transform: none; } #banner.go { animation-duration: .01s; opacity: 0; } }
+</style>
+
+<canvas id="c" aria-label="Slingstar: a comet flung from a launch cradle curves past planets, suns and moons, through stardust and into a glowing wormhole."></canvas>
+<div id="hud" hidden>
+  <div id="lBox" class="pill"><b id="lNum">1-1</b><span id="lName"></span></div>
+  <div id="dBox" class="pill"><div id="dStars" class="stars" role="img" aria-label="Stardust"></div><small id="dSub">Throw 1</small></div>
+</div>
+<div id="tcRow" hidden>
+  <button class="tc" id="tcL" data-key="KeyQ" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+  <button class="tc" id="tcR" data-key="KeyE" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/></svg></button>
+  <button class="tc go" id="tcGo">Launch</button>
+  <button class="tc" id="tcM" data-key="ArrowDown" aria-label="Less power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v2H5z"/></svg></button>
+  <button class="tc" id="tcP" data-key="ArrowUp" aria-label="More power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+</div>
+<button class="tc ff" id="ffBtn" hidden style="position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom, 0px) + 10px)">Hold: fast</button>
+<div id="hint" hidden></div>
+<div id="banner" role="status" aria-live="polite" hidden><b></b><span></span></div>
+<div class="hbtns">
+  <button class="iconbtn" data-am-open aria-label="Music and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg></button>
+  <button class="iconbtn" id="retryBtn" aria-label="Throw again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+  <button class="iconbtn" id="pauseBtn" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg></button>
+</div>
+
+<div class="overlay" id="menu">
+  <h1 class="logo">SLING<em>STAR</em></h1>
+  <p class="tag">One throw. Let gravity bend your comet through the stardust and into the wormhole.</p>
+  <button class="cta" id="playBtn">Play</button>
+  <button class="cta ghost" id="dailyBtn">Daily orbit</button>
+  <p class="sub" id="bestLine" hidden></p>
+  <div class="llist" id="levels"></div>
+  <button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button>
+  <div class="how" id="how"></div>
+</div>
+<div class="overlay result" id="pauseMenu" hidden>
+  <h2>Paused</h2>
+  <button class="cta" id="resume">Resume</button>
+  <button class="cta ghost" id="toMenu">Main menu</button>
+  <ul class="stats" id="pauseStats"></ul>
+  <button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button>
+</div>
+<div class="overlay result" id="result" hidden>
+  <h2 id="resTitle">Through</h2>
+  <div class="big3 stars" id="resStars"></div>
+  <p class="note gold" id="resSub"></p>
+  <ul class="stats" id="resStats"></ul>
+  <p class="note" id="resTip"></p>
+  <div class="ctarow"><button class="cta" id="again">Next level</button><button class="cta ghost" id="retry">Try for all three</button><button class="cta ghost" id="resMenu">Main menu</button></div>
+</div>
+<!-- arcade-music:start · generated from shared/arcade-music.html by tools/sync-music.py; edit that file, then run the script -->
+<style>
+#am-root[hidden], #am-root .am-hide { display: none !important; }
+#am-root { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(4, 5, 10, .58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3f5fb; text-align: left;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); touch-action: none; }
+#am-root #am-sheet { width: min(520px, 100%); max-height: min(90vh, 700px); display: flex; flex-direction: column; gap: 12px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  background: #15171f; border: 1px solid rgba(255, 255, 255, .12); border-bottom: 0; border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .55); padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 600px) and (min-height: 520px) { #am-root { align-items: center; } #am-root #am-sheet { border-radius: 20px; border-bottom: 1px solid rgba(255, 255, 255, .12); } }
+/* phones on their side: two columns (player on the left, songs on the right) so everything fits the short screen */
+@media (min-width: 600px) and (max-height: 519px) {
+  #am-root { align-items: center; }
+  #am-root #am-sheet { width: min(780px, 100%); max-height: calc(100vh - 16px); border-radius: 18px; border-bottom: 1px solid rgba(255, 255, 255, .12);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; gap: 8px 18px; padding: 12px 16px; }
+  #am-root .am-head { grid-column: 1 / -1; }
+  #am-root .am-sound { grid-column: 1; grid-row: 2; }
+  #am-root .am-apps { grid-column: 1; grid-row: 3 / 5; align-self: start; }
+  #am-root .am-note { grid-column: 1; grid-row: 5; align-self: end; }
+  #am-root .am-files-h { grid-column: 2; grid-row: 2; }
+  #am-root .am-now { grid-column: 2; grid-row: 3; align-self: start; padding: 10px; gap: 8px; }
+  #am-root #am-list { grid-column: 2; grid-row: 4; min-height: 64px; max-height: none; }
+  #am-root .am-foot { grid-column: 2; grid-row: 5; }
+}
+#am-root * { box-sizing: border-box; }
+#am-root button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#am-root button:focus-visible, #am-root input:focus-visible + span, #am-root label:focus-within { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#am-root .am-head h2 { margin: 0; font: 700 20px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .01em; }
+#am-root .am-icon { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
+  display: inline-grid; place-items: center; padding: 0; flex: none; }
+#am-root .am-icon svg { width: 18px; height: 18px; fill: currentColor; }
+#am-root .am-icon[aria-pressed="true"] { background: #8fb8ff; color: #0b1020; border-color: #8fb8ff; }
+#am-root .am-note { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .66); }
+#am-root .am-now { flex: none; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+#am-root #am-np { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 21px; }
+#am-root #am-np small { display: block; font-weight: 500; font-size: 12px; color: rgba(243, 245, 251, .6); }
+#am-root .am-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+#am-root .am-bar i { display: block; height: 100%; width: 0; background: #8fb8ff; }
+#am-root .am-ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+#am-root .am-ctrls .am-big { width: 52px; height: 52px; background: #f3f5fb; color: #0b1020; border: 0; }
+#am-root .am-ctrls .am-big svg { width: 22px; height: 22px; }
+#am-root .am-vol { margin-left: auto; flex: 1 1 72px; max-width: 200px; display: flex; align-items: center; gap: 6px; color: rgba(243, 245, 251, .7); }
+#am-root .am-vol svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+#am-root .am-vol input { flex: 1; width: 100%; min-width: 0; margin: 0; accent-color: #8fb8ff; }
+#am-root #am-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  min-height: 104px; flex: 1 0 auto; max-height: 40vh; border-top: 1px solid rgba(255, 255, 255, .08); }
+#am-root #am-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+#am-root .am-track { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 11px 4px; display: flex; align-items: center; gap: 10px; }
+#am-root .am-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#am-root .am-track i { flex: none; width: 18px; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; color: rgba(243, 245, 251, .45); font-style: normal; font-size: 12px; }
+#am-root .am-track i b { width: 3px; background: #8fb8ff; border-radius: 1px; height: 30%; }
+#am-root .am-on .am-track { color: #b8d0ff; font-weight: 700; }
+#am-root .am-playing .am-track i b { animation: am-eq .9s ease-in-out infinite alternate; }
+#am-root .am-playing .am-track i b:nth-child(2) { animation-delay: -.3s; } #am-root .am-playing .am-track i b:nth-child(3) { animation-delay: -.6s; }
+@keyframes am-eq { from { height: 25%; } to { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { #am-root .am-playing .am-track i b { animation: none; height: 70%; } }
+#am-root .am-del { background: none; border: 0; width: 40px; height: 40px; border-radius: 50%; color: rgba(243, 245, 251, .5); }
+#am-root .am-del:hover { color: #ff9b8f; background: rgba(255, 255, 255, .06); }
+#am-root #am-list li.am-empty { display: block; padding: 14px 4px; color: rgba(243, 245, 251, .7); font-size: 14px; line-height: 1.45; }
+#am-root .am-empty b { color: #f3f5fb; }
+#am-root .am-ctrls .am-big.am-pulse { animation: am-pulse 1.1s ease-in-out infinite; }
+@keyframes am-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(143, 184, 255, .75); } 50% { box-shadow: 0 0 0 12px rgba(143, 184, 255, 0); } }
+#am-root .am-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#am-root .am-add { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 999px; background: #8fb8ff; color: #0b1020; font-weight: 700; cursor: pointer; }
+#am-root .am-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }   /* the tap lands on the real file input */
+#am-root #am-msg { font-size: 13px; color: rgba(243, 245, 251, .7); flex: 1; min-width: 140px; }
+#am-root .am-apps { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; flex: none; border-radius: 14px; background: linear-gradient(135deg, rgba(143, 184, 255, .18), rgba(255, 255, 255, .04)); border: 1px solid rgba(143, 184, 255, .32); }
+#am-root .am-apps h3, #am-root .am-files-h { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-appbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+#am-root .am-app { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 999px;
+  background: #f3f5fb; color: #0b1020; font-weight: 700; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+#am-root .am-app:first-child { background: #8fb8ff; }
+#am-root .am-app svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+#am-root .am-app:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-tip { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-sound { display: flex; flex-direction: column; gap: 10px; flex: none; }
+#am-root .am-sound h3 { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+#am-root .am-seg button { flex: 1 1 0; min-width: 0; border: 0; border-radius: 999px; padding: 9px 6px; background: none; font-weight: 700; color: rgba(243, 245, 251, .78); white-space: nowrap; }
+#am-root .am-seg button[aria-checked="true"] { background: #8fb8ff; color: #0b1020; }
+#am-root .am-gm { display: flex; align-items: center; gap: 12px; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-gm .am-vol { margin-left: auto; }
+#am-root .am-fx { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
+#am-root .am-switch { position: relative; width: 52px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .2); }
+#am-root .am-switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #f3f5fb; transition: transform .15s; }
+#am-root .am-switch[aria-checked="true"] { background: #8fb8ff; }
+#am-root .am-switch[aria-checked="true"] i { transform: translateX(22px); }
+/* your own music only shows when it's the music you picked */
+#am-root .am-notmine .am-apps, #am-root .am-notmine .am-files-h, #am-root .am-notmine .am-note, #am-root .am-notmine .am-now, #am-root .am-notmine #am-list, #am-root .am-notmine .am-foot { display: none; }
+.pad-focus { outline: 3px solid #00f0ff !important; outline-offset: 3px !important; box-shadow: 0 0 0 6px rgba(0, 240, 255, .25), 0 0 22px rgba(0, 240, 255, .55) !important; }
+</style>
+<div id="am-root" hidden role="dialog" aria-modal="true" aria-labelledby="am-title">
+  <div id="am-sheet">
+    <div class="am-head"><h2 id="am-title">Music &amp; sound</h2><button class="am-icon" id="am-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></div>
+    <section class="am-sound" aria-labelledby="am-sound-h">
+      <h3 id="am-sound-h">Music</h3>
+      <div class="am-seg" role="radiogroup" aria-labelledby="am-sound-h">
+        <button type="button" role="radio" data-src="game" aria-checked="true">Game music</button>
+        <button type="button" role="radio" data-src="my" aria-checked="false">My music</button>
+        <button type="button" role="radio" data-src="off" aria-checked="false">Off</button>
+      </div>
+      <div class="am-gm" id="am-gm"><span id="am-style"></span><label class="am-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-gvol" min="0" max="100" step="1" aria-label="Game music volume"></label></div>
+      <div class="am-fx"><span id="am-sfx-l">Sound effects</span><button type="button" class="am-switch" id="am-sfx" role="switch" aria-checked="true" aria-labelledby="am-sfx-l"><i></i></button></div>
+    </section>
+    <section class="am-apps" aria-labelledby="am-apps-h">
+      <h3 id="am-apps-h">Play from your music app</h3>
+      <div class="am-appbtns" id="am-apps"></div>
+      <p class="am-tip" id="am-tip">Start a song there, then come back: it keeps playing under the game.</p>
+    </section>
+    <h3 class="am-files-h">Or play music files</h3>
+    <p class="am-note">Songs saved as files on this device. They stay in this browser, never uploaded.</p>
+    <div class="am-now">
+      <div id="am-np">Nothing playing</div>
+      <div class="am-bar"><i id="am-prog"></i></div>
+      <div class="am-ctrls">
+        <button class="am-icon" id="am-prev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z"/></svg></button>
+        <button class="am-icon am-big" id="am-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path id="am-play-ico" d="M8 5v14l11-7z"/></svg></button>
+        <button class="am-icon" id="am-next" type="button" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+        <button class="am-icon" id="am-shuf" type="button" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M14.8 4H20v5.2l-1.9-1.9-3.4 3.4-1.4-1.4 3.4-3.4zM4 5.4 5.4 4 20 18.6V14h0l-1.9 1.9-3.3-3.3 1.4-1.4 3.3 3.3L20 14v6h-5.2l1.9-1.9L4 5.4zM9.9 13.5l1.4 1.4L5.4 20.8 4 19.4z"/></svg></button>
+        <label class="am-vol" id="am-volwrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-volume" min="0" max="100" step="1" aria-label="Music volume"></label>
+      </div>
+    </div>
+    <ul id="am-list" aria-label="Your songs"></ul>
+    <div class="am-foot"><label class="am-add" tabindex="0">+ Add music files<input type="file" id="am-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm" multiple></label><span id="am-msg" role="status" aria-live="polite"></span></div>
+  </div>
+</div>
+<script>
+// players who ask their system for reduced motion get gentle screen shake and flashes in every game
+window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+// My music: play your own songs while any arcade game runs. Songs live in IndexedDB (shared by every page on the same site),
+// settings in localStorage; when you move to another game, the music picks up again on your first tap there.
+(() => {
+  "use strict";
+  const KEY = "arcade-music", $ = (id) => document.getElementById(id);
+  const root = $("am-root"), list = $("am-list"), msgEl = $("am-msg"), playBtn = $("am-play"), playIco = $("am-play-ico");
+  const PLAY = "M8 5v14l11-7z", PAUSE = "M6 5h4v14H6zm8 0h4v14h-4z";
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const st = Object.assign({ volume: 0.8, shuffle: false, id: null, playing: false, time: 0 }, read());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage blocked */ } };
+  // Music & sound: which music plays (the game's own, yours, or none) and whether the games play their sound effects; shared by every game
+  const SKEY = "arcade-sound";
+  const scfg = Object.assign({ source: st.playing ? "my" : "game", sfx: true, vol: 0.7 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+  const ssave = () => { try { localStorage.setItem(SKEY, JSON.stringify(scfg)); } catch (e) { /* storage blocked */ } };
+  if (!["game", "my", "off"].includes(scfg.source)) { scfg.source = st.id ? "my" : "game"; ssave(); }   // repair a setting an older version could save wrongly
+  let db = null, tracks = [], cur = -1, opener = null, msgT = 0;
+  // ---------- storage ----------
+  const idb = (mode, fn) => dbReady.then(() => new Promise((res) => {
+    if (!db) return res(null);
+    try { const tx = db.transaction("tracks", mode), out = fn(tx.objectStore("tracks")); tx.oncomplete = () => res(out && "result" in out ? out.result : true); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); }
+  }));
+  const openDB = () => new Promise((res) => {
+    try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore("tracks", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null); }
+    catch (e) { res(null); }
+  });
+  const dbReady = openDB().then((d) => { db = d; });
+  // ---------- players ----------
+  // Songs play through an <audio> element. If a page won't stream a local file that way (some embedded views block it),
+  // the song is decoded and played with Web Audio instead.
+  class WebAudioPlayer extends EventTarget {
+    constructor() {
+      super(); const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+      this.buf = null; this.node = null; this.t0 = 0; this.off = 0; this.paused = true; this.ended = false; this.ready = Promise.resolve(); this.timer = 0;
+    }
+    get duration() { return this.buf ? this.buf.duration : NaN; }
+    get currentTime() { return this.paused || !this.buf ? this.off : Math.min(this.buf.duration, this.off + this.ctx.currentTime - this.t0); }
+    set currentTime(x) { const was = !this.paused; this.halt(); this.off = Math.max(0, +x || 0); if (was) this.run(); }
+    get volume() { return this.gain.gain.value; }
+    set volume(v) { this.gain.gain.value = v; }
+    load(blob) {
+      this.pause(); this.buf = null; this.off = 0; this.ended = false;
+      const my = this.ready = blob.arrayBuffer()
+        .then((data) => new Promise((res, rej) => this.ctx.decodeAudioData(data, res, rej)))
+        .then((buf) => { if (this.ready === my) { this.buf = buf; this.dispatchEvent(new Event("loadedmetadata")); } });
+      my.catch(() => { if (this.ready === my) this.dispatchEvent(new Event("error")); });
+      return my;
+    }
+    async play() {
+      await this.ready;
+      if (!this.buf) throw new DOMException("No song loaded", "NotSupportedError");
+      if (this.ctx.state !== "running") {
+        await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+        if (this.ctx.state !== "running") throw new DOMException("Sound needs a tap", "NotAllowedError");
+      }
+      if (!this.paused) return;
+      this.paused = false; this.ended = false; this.run(); this.dispatchEvent(new Event("play"));
+    }
+    pause() { if (this.paused) return; this.off = this.currentTime; this.halt(); this.paused = true; this.dispatchEvent(new Event("pause")); }
+    run() {
+      const n = this.ctx.createBufferSource(); n.buffer = this.buf; n.connect(this.gain);
+      n.onended = () => { if (n !== this.node) return; this.halt(); this.paused = true; this.off = 0; this.ended = true; this.dispatchEvent(new Event("pause")); this.dispatchEvent(new Event("ended")); };
+      this.t0 = this.ctx.currentTime; n.start(0, Math.min(this.off, Math.max(0, this.buf.duration - 0.05))); this.node = n;
+      clearInterval(this.timer); this.timer = setInterval(() => this.dispatchEvent(new Event("timeupdate")), 500);
+    }
+    halt() { clearInterval(this.timer); const n = this.node; this.node = null; if (n) { n.onended = null; try { n.stop(); } catch (e) { /* already stopped */ } } }
+  }
+  const el = new Audio(); el.preload = "auto";
+  let out = el, wa = null, quiet = false, leaving = false, unlocked = false, wantPlay = false;
+  const urls = new Map(), urlOf = (t) => { if (!urls.has(t.id)) urls.set(t.id, URL.createObjectURL(t.blob)); return urls.get(t.id); };
+  // ---------- music apps: a web page can't reach the phone's music library, but it can open the music app itself ----------
+  const UA = navigator.userAgent || "", IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), ANDROID = /Android/i.test(UA);
+  const intent = (path, scheme, pkg, fallback) => `intent://${path}#Intent;scheme=${scheme};package=${pkg};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+  const APPS = IOS ? [["Apple Music", "music://"], ["Spotify", "spotify://"], ["YouTube Music", "https://music.youtube.com/", 1]]
+    : ANDROID ? [["YouTube Music", intent("music.youtube.com/", "https", "com.google.android.apps.youtube.music", "https://music.youtube.com/")],
+      ["Spotify", intent("open", "spotify", "com.spotify.music", "https://open.spotify.com/")],
+      ["Apple Music", intent("music.apple.com/", "https", "com.apple.android.music", "https://music.apple.com/")]]
+    : [["Spotify", "https://open.spotify.com/", 1], ["Apple Music", "https://music.apple.com/", 1], ["YouTube Music", "https://music.youtube.com/", 1]];
+  const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>';
+  $("am-apps").innerHTML = APPS.map(([name, href, tab]) => `<a class="am-app" href="${href}"${tab ? ' target="_blank" rel="noopener"' : ""}>${NOTE}${name}</a>`).join("");
+  if (!IOS && !ANDROID) $("am-tip").textContent = "Opens the web player in a new tab. Start a song there, then come back here to play.";
+  // iPhone: until you play your own songs, the games' sounds mix with music from other apps instead of stopping it
+  const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* not supported */ } };
+  session("ambient");
+  // ---------- ui ----------
+  const say = (t, ms = 7000) => { msgEl.textContent = t; clearTimeout(msgT); if (t) msgT = setTimeout(() => { msgEl.textContent = ""; }, ms); };
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const isPlaying = () => !out.paused && !quiet && cur >= 0;
+  function render() {
+    const playing = isPlaying();
+    playIco.setAttribute("d", playing ? PAUSE : PLAY); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+    $("am-shuf").setAttribute("aria-pressed", String(st.shuffle));
+    const t = tracks[cur];
+    $("am-np").innerHTML = t ? `${esc(t.name)}<small>${playing ? "Playing" : "Paused"} · song ${cur + 1} of ${tracks.length}</small>` : tracks.length ? `Ready<small>${tracks.length} song${tracks.length === 1 ? "" : "s"} · press play</small>` : "Nothing playing<small>Add music files to play them here</small>";
+    if (!tracks.length) {
+      list.innerHTML = `<li class="am-empty"><b>No music files yet.</b> ${IOS ? "On iPhone, “Add music files” opens the Files app, so it only finds songs saved there as files (MP3 or M4A). Songs in Apple Music or Spotify are copy-protected and can’t be added to a game: play them with the buttons above instead." : ANDROID ? "“Add music files” lets you pick songs saved on your phone (MP3, M4A and more). Songs in Spotify or YouTube Music can’t be added to a game: play them with the buttons above instead." : "“Add music files” lets you pick songs from this computer, such as MP3 or M4A files."}</li>`;
+      return;
+    }
+    list.innerHTML = tracks.map((tr, i) => `<li class="${i === cur ? "am-on" : ""} ${i === cur && playing ? "am-playing" : ""}"><button class="am-track" type="button" data-i="${i}"><i aria-hidden="true">${i === cur ? "<b></b><b></b><b></b>" : i + 1}</i><span>${esc(tr.name)}</span></button><button class="am-del" type="button" data-del="${i}" aria-label="Remove ${esc(tr.name)}">✕</button></li>`).join("");
+  }
+  function emit() { window.dispatchEvent(new CustomEvent("arcademusic", { detail: { playing: isPlaying() } })); }
+  function media(t) {
+    if (!("mediaSession" in navigator)) return;
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: "My music", album: document.title }); } catch (e) { /* not supported */ }
+  }
+  // ---------- playback ----------
+  function loadTrack(t) { if (out === el) el.src = urlOf(t); else wa.load(t.blob); }
+  function start() {
+    quiet = false; wantPlay = true; session("playback");
+    if (cur >= 0 && out === el && (!el.getAttribute("src") || el.src === SILENCE)) loadTrack(tracks[cur]);   // never "play" an empty player
+    const p = out.play();
+    if (p && p.catch) p.catch((err) => {
+      if (err && err.name === "NotAllowedError") { playBtn.classList.add("am-pulse"); say("Tap ▶ to start the music.", 15000); }
+      render();
+    });
+  }
+  function playIndex(i, at = 0) {
+    if (!tracks.length) return;
+    cur = ((i % tracks.length) + tracks.length) % tracks.length; const t = tracks[cur];
+    quiet = false; loadTrack(t); out.volume = st.volume; st.id = t.id; st.time = at; save();
+    if (at > 0) out.addEventListener("loadedmetadata", () => { try { out.currentTime = Math.min(at, (out.duration || at) - 1); } catch (e) { /* not seekable */ } }, { once: true });
+    start(); media(t); render();
+  }
+  const pickNext = () => (st.shuffle && tracks.length > 1 ? (cur + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : cur + 1);
+  function toggle() {
+    if (!tracks.length) { say("Add some songs first."); return; }
+    if (cur < 0) return playIndex(0);
+    if (quiet) return playIndex(cur, st.time);
+    if (!out.paused) { wantPlay = false; return out.pause(); }
+    const loaded = out === el ? !!el.getAttribute("src") : !!wa.buf;
+    if (!loaded || (!out.currentTime && st.time > 1)) return playIndex(cur, st.time);   // pick up where you left off
+    start();
+  }
+  const next = () => tracks.length && playIndex(pickNext());
+  const prev = () => { if (!tracks.length) return; if (out.currentTime > 3) out.currentTime = 0; else playIndex(cur - 1); };
+  // the <audio> element couldn't play this song: decode it with Web Audio instead, and keep doing that if it works
+  function tryWebAudio() {
+    const t = tracks[cur]; if (!t || !(window.AudioContext || window.webkitAudioContext)) return false;
+    if (!wa) { try { wa = new WebAudioPlayer(); } catch (e) { return false; } hook(wa); }
+    wa.volume = st.volume;
+    wa.load(t.blob).then(() => { if (tracks[cur] !== t) return; el.removeAttribute("src"); out = wa; st.wa = true; save(); if (wantPlay) start(); render(); },
+      () => { if (tracks[cur] !== t) return; say(`Couldn't play “${t.name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900); });
+    return true;
+  }
+  let lastSave = 0;
+  function hook(p) {
+    p.addEventListener("play", (e) => { if (e.target !== out || quiet) return; if (scfg.source !== "my") setSource("my"); playBtn.classList.remove("am-pulse"); if (msgEl.textContent.startsWith("Tap ▶")) say(""); st.playing = true; save(); render(); emit(); });
+    p.addEventListener("pause", (e) => { if (e.target !== out || quiet || leaving) return; if (!out.ended) { st.playing = false; st.time = out.currentTime; save(); session(mrunning ? "playback" : "ambient"); } render(); emit(); });
+    p.addEventListener("ended", (e) => { if (e.target === out && !quiet) next(); });
+    p.addEventListener("timeupdate", (e) => {
+      if (e.target !== out || quiet) return;
+      if (out.duration) $("am-prog").style.width = `${(out.currentTime / out.duration) * 100}%`;
+      const now = Date.now(); if (now - lastSave > 3000) { lastSave = now; st.time = out.currentTime; save(); }
+    });
+    p.addEventListener("error", (e) => {
+      if (e.target !== out || quiet || cur < 0) return;
+      if (out === el && tryWebAudio()) return;
+      say(`Couldn't play “${tracks[cur].name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900);
+    });
+  }
+  hook(el);
+  if (st.wa && (window.AudioContext || window.webkitAudioContext)) try { wa = new WebAudioPlayer(); hook(wa); out = wa; } catch (e) { /* stay on <audio> */ }   // this site needed Web Audio last time
+  if ("mediaSession" in navigator) for (const [a, f] of [["play", toggle], ["pause", () => { wantPlay = false; out.pause(); }], ["nexttrack", next], ["previoustrack", prev]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* unsupported action */ } }
+  // Phones only let a page start sound during a tap. Tapping "Add music files" plays a moment of silence, which unlocks the player
+  // so the first song you pick can start by itself once the file picker closes.
+  const SILENCE = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+  function unlock() {
+    if (wa) try { wa.ctx.resume(); } catch (e) { /* fine */ }
+    if (unlocked || out !== el || !el.paused) return;
+    unlocked = true; quiet = true;
+    const restore = () => { if (!quiet) return; el.pause(); if (cur >= 0) el.src = urlOf(tracks[cur]); else el.removeAttribute("src"); };
+    try { el.src = SILENCE; const p = el.play(); if (p && p.then) p.then(restore, restore); else restore(); } catch (e) { restore(); }
+  }
+  // ---------- adding and removing songs ----------
+  const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4|aif|aiff|caf)$/i;
+  $("am-file").addEventListener("change", async (e) => {
+    const files = [...e.target.files].filter((f) => (f.type || "").startsWith("audio") || AUDIO_EXT.test(f.name)); e.target.value = "";
+    if (!files.length) { say("Those files don't look like music. Pick MP3, M4A or WAV files."); return; }
+    const first = tracks.length, n = files.length, plural = n === 1 ? "" : "s", now = Date.now();
+    const added = files.map((f, i) => ({ id: now.toString(36) + i + Math.random().toString(36).slice(2, 7), name: f.name.replace(/\.[^.]+$/, "") || "Untitled", blob: f, added: now + i }));
+    tracks.push(...added); say(`Added ${n} song${plural}.`);
+    if (cur < 0 || out.paused || quiet) playIndex(first); else render();   // start straight away; saving can take a moment
+    let kept = true;
+    for (const t of added) if (!(await idb("readwrite", (s) => s.put(t)))) kept = false;
+    if (!kept) say(`Added ${n} song${plural} for this visit; ${n === 1 ? "it" : "they"} couldn't be saved for next time.`);
+  });
+  list.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.i != null) { const i = +b.dataset.i; if (i === cur && !quiet) toggle(); else playIndex(i); return; }
+    if (b.dataset.del != null) {
+      const i = +b.dataset.del, t = tracks[i]; await idb("readwrite", (s) => s.delete(t.id));
+      if (urls.has(t.id)) { URL.revokeObjectURL(urls.get(t.id)); urls.delete(t.id); }
+      tracks.splice(i, 1);
+      if (i === cur) { const was = isPlaying(); wantPlay = false; out.pause(); if (out === el) el.removeAttribute("src"); cur = -1; st.id = null; save(); if (tracks.length && was) playIndex(i); }
+      else if (i < cur) cur--;
+      render(); emit();
+    }
+  });
+  $("am-apps").addEventListener("click", (e) => {
+    if (!e.target.closest("a")) return;
+    wantPlay = false; if (!out.paused) out.pause(); st.playing = false; save(); setSource("my");
+  });
+  // ---------- controls ----------
+  playBtn.addEventListener("click", toggle); $("am-next").addEventListener("click", next); $("am-prev").addEventListener("click", prev);
+  $("am-shuf").addEventListener("click", () => { st.shuffle = !st.shuffle; save(); render(); });
+  const vol = $("am-volume"); vol.value = Math.round(st.volume * 100);
+  vol.addEventListener("input", () => { st.volume = vol.value / 100; el.volume = st.volume; if (wa) wa.volume = st.volume; save(); });
+  el.volume = 0.5; if (el.volume !== 0.5) $("am-volwrap").classList.add("am-hide");   // iPhones fix media volume to the hardware buttons
+  el.volume = st.volume;
+  // ---------- the panel ----------
+  const panelEvent = (open) => window.dispatchEvent(new CustomEvent("arcademusicpanel", { detail: { open } }));   // games can pause while it is open
+  function open() { opener = document.activeElement; root.hidden = false; render(); panelEvent(true); setTimeout(() => $("am-close").focus(), 30); }
+  function close() { root.hidden = true; panelEvent(false); if (opener && opener.focus) try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  $("am-close").addEventListener("click", close);
+  root.addEventListener("click", (e) => { if (e.target === root) close(); });
+  // keep taps and keys inside the panel away from the game underneath
+  for (const t of ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "touchstart", "touchmove", "touchend", "click", "contextmenu", "wheel"]) root.addEventListener(t, (e) => e.stopPropagation());
+  addEventListener("keydown", (e) => {
+    if (root.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+    if (e.key === "Tab") {                                       // keep keyboard focus inside the panel
+      const f = [...root.querySelectorAll("button, input, [tabindex='0']")].filter((x) => x.offsetParent !== null);
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    }
+    if (!root.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+  addEventListener("keyup", (e) => { if (!root.hidden && !root.contains(e.target)) e.stopImmediatePropagation(); }, true);
+  root.addEventListener("keydown", (e) => e.stopPropagation()); root.addEventListener("keyup", (e) => e.stopPropagation());
+  const add = root.querySelector(".am-add");
+  add.addEventListener("click", unlock);
+  add.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unlock(); $("am-file").click(); } });
+  // any button or link with data-am-open opens the panel
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-am-open]"); if (b) { e.preventDefault(); e.stopPropagation(); open(); } }, true);
+  // ---------- moving between games: remember the spot, and carry on at the first tap on the next page ----------
+  function armResume() {
+    const evs = ["touchend", "click", "keydown"];   // a tap counts once the finger lifts; phones ignore sound started on touch-down
+    const go = (e) => {
+      if (e.type === "keydown" && (e.repeat || e.key === "Escape" || e.key === "Tab")) return;
+      evs.forEach((t) => removeEventListener(t, go, true));
+      if (wa) try { wa.ctx.resume(); } catch (err) { /* resumed on play */ }   // inside the tap, so phones allow it
+      if (st.playing && cur >= 0 && (out.paused || quiet)) playIndex(cur, st.time);
+    };
+    evs.forEach((t) => addEventListener(t, go, true));
+  }
+  addEventListener("pagehide", () => { if (isPlaying()) { st.time = out.currentTime; st.playing = true; save(); } leaving = true; });
+  addEventListener("pageshow", (e) => { leaving = false; if (e.persisted && st.playing && cur >= 0 && out.paused) armResume(); });
+  dbReady.then(async () => {
+    const saved = (await idb("readonly", (s) => s.getAll())) || [];
+    const playingId = cur >= 0 ? tracks[cur].id : null;          // songs added while the library was still loading
+    tracks = saved.sort((a, b) => a.added - b.added).concat(tracks.filter((t) => !saved.some((s) => s.id === t.id)));
+    if (playingId) { cur = tracks.findIndex((t) => t.id === playingId); render(); return; }
+    const i = tracks.findIndex((t) => t.id === st.id);
+    if (i >= 0) { cur = i; media(tracks[i]); }               // nothing loads until you press play
+    render();
+    if (i >= 0 && st.playing && scfg.source === "my") armResume();
+  });
+  // ======================= game music =======================
+  // Every game asks for a style and gets a soundtrack synthesised live: kick, hats, claps, bass, chord stabs, pads and leads,
+  // all made from oscillators and noise, arranged in sections (intro, groove, chords, breakdown with a riser, drop) that loop.
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  // tempo, swing, the drum kit, the bass line, chord rhythm and lead, and a four-bar loop of [bass root, chord voicing] (MIDI notes)
+  const STYLES = {
+    house:   { label: "House", bpm: 124, swing: 0.55, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67, 71]], [41, [53, 57, 60, 64, 67]], [38, [53, 57, 60, 64]], [40, [55, 59, 62, 64]]] },
+    deep:    { label: "Deep house", bpm: 118, swing: 0.57, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[38, [53, 57, 60, 64]], [46, [50, 53, 57, 60]], [43, [55, 58, 62, 65, 69]], [45, [55, 62, 64, 69]]] },
+    electro: { label: "Electro house", bpm: 126, swing: 0.5, drums: "electro", bass: "pump", stab: "pump", lead: "arp",
+      prog: [[40, [56, 59, 64, 68]], [47, [54, 59, 63, 66]], [37, [56, 61, 64, 68]], [45, [57, 61, 64, 69]]] },
+    techno:  { label: "Techno", bpm: 130, swing: 0.5, drums: "techno", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[41, [56, 60, 63, 65]], [41, [56, 60, 63, 65]], [37, [56, 60, 61, 65]], [39, [55, 58, 63, 67]]] },
+    battle:  { label: "Battle techno", bpm: 128, swing: 0.5, drums: "battle", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[40, [55, 59, 64, 67]], [36, [55, 60, 64, 67]], [45, [57, 60, 64, 69]], [47, [54, 59, 63, 66]]] },
+    xmas:    { label: "Christmas house", bpm: 124, swing: 0.54, drums: "xmas", bass: "offbeat", stab: "chicago", lead: "jingle",
+      prog: [[36, [60, 64, 67, 72]], [45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [43, [55, 59, 62, 67]]] },
+    outrun:  { label: "Outrun", bpm: 108, swing: 0.5, drums: "electro", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]], [43, [55, 59, 62, 67]]] },
+    trance:  { label: "Trance", bpm: 138, swing: 0.5, drums: "techno", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[38, [57, 62, 65, 69]], [46, [58, 62, 65, 70]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]]] },
+    chill:   { label: "Chill house", bpm: 102, swing: 0.58, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [53, 57, 60, 64]], [40, [52, 55, 59, 62]], [38, [53, 57, 60, 62]], [36, [52, 55, 59, 60]]] },
+    reef:    { label: "Deep dub", bpm: 112, swing: 0.56, drums: "deep", bass: "deep", stab: "dub", lead: "pluck",
+      prog: [[40, [52, 55, 59, 62, 66]], [36, [52, 55, 59, 64]], [43, [55, 59, 62, 66]], [38, [54, 57, 62, 64]]] },
+    disco:   { label: "Space disco", bpm: 116, swing: 0.52, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 65]], [36, [52, 55, 59, 62]]] },
+    funk:    { label: "City funk", bpm: 112, swing: 0.58, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[41, [52, 57, 60, 64, 67]], [40, [55, 59, 62, 64]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    lounge:  { label: "Night lounge", bpm: 94, swing: 0.62, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 66]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    progressive: { label: "Progressive house", bpm: 122, swing: 0.5, drums: "house", bass: "rolling", stab: "deep", lead: "arp",
+      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] },
+    bigroom: { label: "Big room electro", bpm: 128, swing: 0.5, drums: "electro", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[42, [57, 61, 66, 69]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 64, 68]]] },
+    uplift:  { label: "Uplifting trance", bpm: 136, swing: 0.5, drums: "techno", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [60, 64, 69, 72]], [41, [60, 65, 69, 72]], [43, [59, 62, 67, 71]], [40, [59, 64, 67, 71]]] },
+    rooftop: { label: "Rooftop funk", bpm: 104, swing: 0.6, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[38, [60, 65, 69, 72]], [43, [59, 62, 65, 69]], [36, [60, 64, 67, 70]], [45, [60, 64, 67, 72]]] },
+    garage:  { label: "Garage house", bpm: 126, swing: 0.64, drums: "house", bass: "deep", stab: "chicago", lead: "pluck",
+      prog: [[42, [57, 61, 64, 68]], [44, [56, 59, 63, 66]], [40, [56, 59, 63, 68]], [37, [56, 61, 64, 68]]] },
+    glass:   { label: "Glass house", bpm: 100, swing: 0.55, drums: "deep", bass: "deep", stab: "deep", lead: "arp",
+      prog: [[39, [55, 58, 62, 65]], [44, [56, 60, 63, 67]], [46, [58, 62, 65, 69]], [43, [55, 58, 62, 65]]] },
+    noir:    { label: "Noir deep house", bpm: 116, swing: 0.6, drums: "deep", bass: "deep", stab: "dub", lead: "pluck",
+      prog: [[38, [53, 57, 60, 65]], [41, [56, 60, 63, 68]], [36, [55, 58, 63, 67]], [43, [55, 59, 62, 65]]] },
+    cosmic:  { label: "Cosmic disco", bpm: 110, swing: 0.54, drums: "deep", bass: "rolling", stab: "deep", lead: "arp",
+      prog: [[38, [57, 62, 65, 69]], [43, [55, 59, 62, 66]], [36, [55, 60, 64, 67]], [41, [57, 60, 64, 69]]] },
+    tunnel:  { label: "Tunnel techno", bpm: 134, swing: 0.5, drums: "techno", bass: "pump", stab: "dub", lead: "acid",
+      prog: [[40, [55, 59, 64, 67]], [41, [57, 60, 65, 69]], [38, [57, 62, 65, 69]], [40, [56, 59, 64, 68]]] }
+  };
+  let mctx = null, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle = null, mnextStyle = null;
+  let mwant = false, mpaused = false, mmuted = false, mrunning = false, mtimer = 0, mnext = 0, mstep = 0, mbar = 0, mbeats = [];
+  function mbuild(c) {                                           // the mixer: drums and a ducking bus for the rest, an echo, a room, a compressor
+    mctx = c;
+    mout = c.createGain(); mout.gain.value = 0; mout.connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2; comp.connect(mout);
+    mbus = c.createGain(); mbus.gain.value = 0.9; mbus.connect(comp);
+    mduck = c.createGain(); mduck.connect(mbus);                 // bass, chords and leads dip under every kick
+    mdelay = c.createDelay(1.5); mdelay.delayTime.value = 0.36;
+    const fb = c.createGain(), lp = c.createBiquadFilter(), wet = c.createGain();
+    fb.gain.value = 0.36; lp.type = "lowpass"; lp.frequency.value = 2600; wet.gain.value = 0.55;
+    mdelay.connect(lp); lp.connect(fb); fb.connect(mdelay); lp.connect(wet); wet.connect(mduck);
+    mverb = c.createConvolver(); const len = Math.floor(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    mverb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.32; mverb.connect(vg); vg.connect(mbus);
+    mnoise = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = mnoise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  }
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  function osc(type, f, t, end, dest, detune = 0) { const o = mctx.createOscillator(); o.type = type; o.frequency.value = f; if (detune) o.detune.value = detune; o.connect(dest); o.start(t); o.stop(end); return o; }
+  function noise(t, end, dest) { const s = mctx.createBufferSource(); s.buffer = mnoise; s.loop = true; s.connect(dest); s.start(t, Math.random() * 0.5); s.stop(end); }
+  function filt(type, f, q = 1) { const b = mctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+  function kick(t, v) {
+    const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.95 * v, 0.38);
+    const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.09); o.connect(g); o.start(t); o.stop(t + 0.42);
+    const cg = mctx.createGain(), hp = filt("highpass", 2500); hp.connect(cg); cg.connect(mbus); env(cg, t, 0.001, 0.3 * v, 0.012); noise(t, t + 0.02, hp);
+    mduck.gain.cancelScheduledValues(t); mduck.gain.setValueAtTime(0.3, t); mduck.gain.linearRampToValueAtTime(1, t + 0.24);
+  }
+  function hat(t, open, v, tone) { const g = mctx.createGain(), hp = filt("highpass", tone); hp.connect(g); g.connect(mbus); env(g, t, 0.002, (open ? 0.2 : 0.15) * v, open ? 0.22 : 0.045); noise(t, t + (open ? 0.3 : 0.08), hp); }
+  function clap(t, v, rim) {
+    const g = mctx.createGain(); g.connect(mbus);
+    if (rim) { const bp = filt("bandpass", 1800, 3); bp.connect(g); env(g, t, 0.001, 0.38 * v, 0.05); osc("triangle", 1700, t, t + 0.06, bp); noise(t, t + 0.05, bp); return; }
+    const bp = filt("bandpass", 1300, 0.9); bp.connect(g); const s = mctx.createGain(); s.gain.value = 0.25; g.connect(s); s.connect(mverb);
+    g.gain.setValueAtTime(0.0001, t);
+    for (const k of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.45 * v, t + k); g.gain.exponentialRampToValueAtTime(0.05, t + k + 0.009); }
+    g.gain.setValueAtTime(0.42 * v, t + 0.032); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); noise(t, t + 0.25, bp);
+  }
+  function bass(t, m, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, kind === "rolling" ? 8 : 5);
+    lp.frequency.setValueAtTime(kind === "deep" ? 520 : 1150, t); lp.frequency.exponentialRampToValueAtTime(kind === "deep" ? 180 : 240, t + len * 0.9);
+    lp.connect(g); g.connect(mduck);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3 * v, t + 0.006); g.gain.setTargetAtTime(0.0001, t + len * 0.7, len * 0.15);
+    const f = mtof(m); osc("sawtooth", f, t, t + len + 0.12, lp); osc(kind === "deep" ? "sine" : "square", f / 2, t, t + len + 0.12, lp);
+  }
+  function chord(t, notes, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 1.5), top = kind === "pad" ? 1800 : kind === "pump" ? 3200 : 2400;
+    if (kind === "pad") { lp.frequency.setValueAtTime(450, t); lp.frequency.linearRampToValueAtTime(top, t + len * 0.6); }
+    else { lp.frequency.setValueAtTime(top, t); lp.frequency.exponentialRampToValueAtTime(500, t + len); }
+    lp.connect(g); g.connect(mduck);
+    const send = mctx.createGain(); send.gain.value = kind === "pad" ? 0.45 : 0.22; g.connect(send); send.connect(kind === "pad" ? mverb : mdelay);
+    const peak = (kind === "pad" ? 0.06 : 0.11) * v / Math.sqrt(notes.length);
+    if (kind === "pad") { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + len * 0.4); g.gain.setTargetAtTime(0.0001, t + len * 0.85, len * 0.1); }
+    else env(g, t, 0.004, peak, len);
+    for (const m of notes) { const f = mtof(m); osc("sawtooth", f, t, t + len + 0.3, lp, -8); osc("sawtooth", f, t, t + len + 0.3, lp, 8); if (kind !== "pad") osc("square", f, t, t + len + 0.3, lp); }
+  }
+  function pluck(t, m, v, bell) {
+    const g = mctx.createGain(); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.35; g.connect(send); send.connect(mdelay);
+    if (bell) { env(g, t, 0.002, 0.13 * v, 0.6); osc("sine", mtof(m), t, t + 0.7, g); const g2 = mctx.createGain(); g2.gain.value = 0.22; g2.connect(g); osc("sine", mtof(m) * 2.76, t, t + 0.3, g2); return; }   // glockenspiel
+    const lp = filt("lowpass", 1); lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.18); lp.connect(g);
+    env(g, t, 0.003, 0.085 * v, 0.22); osc("square", mtof(m), t, t + 0.3, lp); osc("triangle", mtof(m) * 2, t, t + 0.3, lp);
+  }
+  function acid(t, m, len, accent, cutoff) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 14); lp.frequency.setValueAtTime(cutoff * (accent ? 2.2 : 1.3), t); lp.frequency.exponentialRampToValueAtTime(cutoff * 0.5, t + len);
+    lp.connect(g); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.2; g.connect(send); send.connect(mdelay);
+    env(g, t, 0.003, accent ? 0.1 : 0.065, len * 0.95); osc("sawtooth", mtof(m), t, t + len + 0.05, lp);
+  }
+  function bells(t, v) { const g = mctx.createGain(), hp = filt("highpass", 6000), pk = filt("peaking", 9500); pk.gain.value = 10; hp.connect(pk); pk.connect(g); g.connect(mbus); env(g, t, 0.001, 0.15 * v, 0.09); noise(t, t + 0.12, hp); }   // sleigh bells
+  function riser(t, dur) { const g = mctx.createGain(), bp = filt("bandpass", 400, 2); bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(7000, t + dur); bp.connect(g); g.connect(mbus); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05); noise(t, t + dur + 0.1, bp); }
+  function tom(t, m) { const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.42, 0.3); const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(mtof(m) * 1.6, t); o.frequency.exponentialRampToValueAtTime(mtof(m), t + 0.1); o.connect(g); o.start(t); o.stop(t + 0.35); }
+  // the song: 4 bars of intro, then a 28-bar loop: groove (8), chords (8), breakdown with a riser (4), drop (8)
+  const section = (bar) => { if (bar < 4) return "intro"; const b = (bar - 4) % 28; return b < 8 ? "A" : b < 16 ? "B" : b < 20 ? "break" : "drop"; };
+  const JINGLE = [[[76, 0], [76, 4], [76, 8]], [[76, 0], [76, 4], [76, 8]], [[76, 0], [79, 4], [72, 8], [74, 12]], [[76, 0]]];   // an old public-domain sleigh-ride tune
+  function schedStep(t, s, bar) {
+    const S = STYLES[mstyle], sec = section(bar), [root, ch] = S.prog[bar % 4], sd = 60 / S.bpm / 4, d = S.drums;
+    const inLoop = bar < 4 ? bar : (bar - 4) % 28, fill = sec !== "break" && sec !== "intro" && inLoop % 8 === 7;
+    if (sec !== "break" && !(fill && s >= 14) && s % 4 === 0) kick(t, d === "deep" ? 0.85 : 1);
+    if (d === "techno" || d === "battle") {
+      if (sec !== "intro" || bar >= 2) hat(t, false, s % 4 === 2 ? 1 : 0.45, 9000);
+      if ((sec === "drop" || sec === "B") && s % 4 === 2) hat(t, true, 0.6, 7000);
+      if (sec === "drop" && s % 4 === 0) hat(t, true, 0.22, 11000);
+      if ((d === "battle" ? sec !== "intro" && sec !== "break" : sec === "drop") && (s === 4 || s === 12)) clap(t, 0.9, false);
+      if (d === "battle" && fill && s >= 12) tom(t, [45, 43, 40, 36][s - 12]);
+    } else {
+      if (s % 4 === 2 && sec !== "intro") hat(t, true, d === "deep" ? 0.5 : 0.8, 7500);
+      if (s % 2 === 1) { if (d === "xmas") bells(t, s % 4 === 3 ? 0.9 : 0.6); else hat(t, false, d === "deep" ? 0.35 : 0.5, 9000); }
+      if (d === "xmas" && s % 2 === 0 && sec !== "intro") bells(t, 0.4);
+      if (sec !== "intro" && sec !== "break" && (s === 4 || s === 12)) clap(t, d === "deep" ? 0.8 : 1, d === "deep");
+      if (d === "electro" && fill && s >= 8) clap(t, 0.35 + (s - 8) * 0.08, false);
+    }
+    if (sec === "break" && inLoop === 19 && s === 0) riser(t, sd * 16);
+    if (sec !== "break" && (sec !== "intro" || bar >= 2)) {
+      if (S.bass === "offbeat" && s % 4 === 2) bass(t, root + (s === 10 && bar % 2 ? 12 : 0), sd * 1.6, 1, "offbeat");
+      if (S.bass === "deep" && [0, 3, 6, 10, 11, 14].includes(s)) bass(t, root + (s === 11 ? 12 : s === 14 ? 7 : 0), sd * (s === 0 ? 2.5 : 1.5), s === 0 ? 1 : 0.75, "deep");
+      if (S.bass === "pump" && s % 4 === 2) bass(t, root, sd * 1.4, 1, "pump");
+      if (S.bass === "pump" && s % 4 === 3) bass(t, root + 12, sd * 0.9, 0.6, "pump");
+      if (S.bass === "rolling" && s % 4 !== 0) bass(t, root + (s % 4 === 3 && s > 8 ? 12 : 0), sd * 0.9, s % 4 === 2 ? 1 : 0.7, "rolling");
+    }
+    if (sec === "break") { if (s === 0) chord(t, ch, sd * 16, 1, "pad"); }
+    else if (sec === "B" || sec === "drop") {
+      if (S.stab === "chicago" && [0, 3, 6, 10, 13].includes(s)) chord(t, ch, sd * 1.2, s === 0 ? 1 : 0.8, "stab");
+      if (S.stab === "deep" && [2, 7, 10].includes(s)) chord(t, ch, sd * 2.5, 0.9, "stab");
+      if (S.stab === "pump" && s % 4 === 2) chord(t, ch, sd * 1.6, 1, "pump");
+      if (S.stab === "dub" && (s === 3 || s === 11 || (sec === "drop" && s === 14))) chord(t, ch.slice(0, 3), sd * 1.5, 0.9, "stab");
+    }
+    if (sec === "drop" || (sec === "B" && S.lead === "acid")) {
+      if (S.lead === "arp") pluck(t, ch[[0, 1, 2, 3, 2, 1, 3, 1][s % 8] % ch.length] + 12, s % 4 === 0 ? 1 : 0.7, false);
+      if (S.lead === "pluck" && [0, 3, 6, 8, 11, 14].includes(s)) pluck(t, ch[(s * 3 + bar) % ch.length] + 12, 0.8, false);
+      if (S.lead === "acid") { const seq = [0, 0, 12, 0, 3, 0, 15, 0, 7, 0, 12, 10, 0, 3, 0, 5], acc = [1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]; if (seq[s] || s % 2 === 0) acid(t, root + 12 + seq[s], sd * 0.9, acc[s], 350 + 900 * (0.5 + 0.5 * Math.sin((bar * 16 + s) / 40))); }
+      if (S.lead === "jingle") { for (const [m, at] of JINGLE[bar % 4]) if (at === s) pluck(t, m, 1, true); if (s % 4 === 2) pluck(t, ch[(s / 2 + bar) % ch.length] + 24, 0.4, true); }
+    } else if (S.lead === "jingle" && (sec === "A" || sec === "B") && s % 4 === 0) pluck(t, ch[(s / 4 + bar) % ch.length] + 24, 0.5, true);   // a glockenspiel twinkle
+  }
+  function mtick() {
+    if (!mctx || !mstyle) return;
+    while (mnext < mctx.currentTime + 0.14) {
+      const S = STYLES[mstyle], sd = 60 / S.bpm / 4, sw = mstep % 2 ? (S.swing - 0.5) * 2 * sd : 0;
+      try { schedStep(mnext + sw, mstep, mbar); } catch (e) { /* one bad note never stops the beat */ }
+      if (mstep % 4 === 0) { mbeats.push(mnext); if (mbeats.length > 8) mbeats.shift(); }   // when each beat sounds, for visuals that pulse in time
+      mnext += sd;
+      if (++mstep >= 16) { mstep = 0; mbar++; if (mnextStyle) { mstyle = mnextStyle; mnextStyle = null; } }
+    }
+  }
+  const musicPlaying = () => mrunning;
+  function mapply() {                                            // play exactly when this game wants music, it's on, and nothing stops it
+    const run = mwant && !!mstyle && !mpaused && !mmuted && scfg.source === "game" && !document.hidden && !!mctx && mctx.state === "running";
+    if (run && !mrunning) {
+      mrunning = true; mnext = mctx.currentTime + 0.06; mstep = 0; mbeats = [];
+      clearInterval(mtimer); mtimer = setInterval(mtick, 25); mtick();
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.08);
+    } else if (!run && mrunning) {
+      mrunning = false; clearInterval(mtimer);
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0, mctx.currentTime, 0.05);
+    }
+    session(isPlaying() || mrunning ? "playback" : "ambient");
+  }
+  function mensure() {
+    if (!mctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { mbuild(new AC()); } catch (e) { mctx = null; return; } }
+    if (mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* needs a tap */ }
+    mapply();
+  }
+  // phones only start sound on a finished tap: if the music is waiting, the next one starts it
+  for (const ev of ["pointerup", "touchend", "click", "keydown"]) addEventListener(ev, () => { if (mwant && scfg.source === "game" && mctx && mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* later */ } }, true);
+  document.addEventListener("visibilitychange", mapply);
+  // ---------- the Music & sound settings in the panel ----------
+  const fireSound = () => window.dispatchEvent(new CustomEvent("arcadesound", { detail: { sfx: scfg.sfx, source: scfg.source } }));
+  function setSource(v) {
+    if (scfg.source === v) return;
+    scfg.source = v; ssave();
+    if (v !== "my" && isPlaying()) { wantPlay = false; out.pause(); }
+    mapply(); renderSound(); fireSound();
+  }
+  function renderSound() {
+    for (const b of root.querySelectorAll("[data-src]")) b.setAttribute("aria-checked", String(b.dataset.src === scfg.source));
+    $("am-sheet").classList.toggle("am-notmine", scfg.source !== "my");
+    $("am-gm").classList.toggle("am-hide", scfg.source !== "game");
+    $("am-style").textContent = mstyle ? `This game: ${STYLES[mstyle].label} · ${STYLES[mstyle].bpm} BPM` : "Every game has its own soundtrack";
+    const fx = $("am-sfx"); fx.setAttribute("aria-checked", String(scfg.sfx));
+  }
+  for (const b of root.querySelectorAll("[data-src]")) b.addEventListener("click", () => { setSource(b.dataset.src); if (b.dataset.src === "game") mensure(); });
+  $("am-sfx").addEventListener("click", () => { scfg.sfx = !scfg.sfx; ssave(); renderSound(); fireSound(); });
+  const gvol = $("am-gvol"); gvol.value = Math.round(scfg.vol * 100);
+  gvol.addEventListener("input", () => { scfg.vol = gvol.value / 100; ssave(); if (mctx && mrunning) mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.05); });
+  renderSound();
+  window.ArcadeSound = {
+    get sfx() { return scfg.sfx; }, get music() { return scfg.source === "game"; }, get source() { return scfg.source; }, get playing() { return musicPlaying(); },
+    // where the soundtrack is in its beat (0 on the kick, rising to 1 just before the next), or -1 when it isn't playing
+    get beat() { if (!mrunning || !mctx || !mstyle) return -1; const now = mctx.currentTime - (mctx.outputLatency || mctx.baseLatency || 0); let k = -1;
+      for (const b of mbeats) if (b <= now) k = b; return k < 0 ? -1 : ((now - k) * STYLES[mstyle].bpm / 60) % 1; },
+    style(name) { if (!STYLES[name]) return; if (mrunning && mstyle && name !== mstyle) mnextStyle = name; else mstyle = name; renderSound(); },
+    play() { mwant = true; mensure(); },                      // call from the tap that starts a game
+    pause(on) { mpaused = !!on; mapply(); },
+    mute(on) { mmuted = !!on; mapply(); },
+    stop() { mwant = false; mapply(); },
+    // test hook: render a few bars of a style without a speaker, to check levels
+    render(name, bars = 8, from = 4) {
+      const S = STYLES[name], OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!S || !OAC) return Promise.resolve(null);
+      const sd = 60 / S.bpm / 4, dur = bars * 16 * sd + 2, off = new OAC(2, Math.ceil(dur * 44100), 44100);
+      const keep = { mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle };
+      mbuild(off); mout.gain.value = 0.7 * scfg.vol; mstyle = name;
+      for (let b = 0; b < bars; b++) for (let s = 0; s < 16; s++) schedStep(0.05 + (b * 16 + s) * sd + (s % 2 ? (S.swing - 0.5) * 2 * sd : 0), s, b + from);
+      ({ mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle } = keep);
+      return off.startRendering();
+    }
+  };
+  window.ArcadeMusic = { open, close, toggle, next, get playing() { return isPlaying(); }, get count() { return tracks.length; }, get engine() { return out === el ? "element" : "webaudio"; } };
+})();
+</script>
+<script>
+/* Arcade Pad: play any Night Arcade page with a game controller. The pad becomes the keys each game already understands
+   (stick or D-pad = arrow keys, A = Space, B = B, X = Shift, Start = Escape, Y = Music & sound), and wherever buttons are on
+   screen (menus, pause, results, the hub) the D-pad moves between them and A presses the highlighted one. Phone-style
+   vibration from a game also rumbles the pad. A page tunes it with window.ArcadePad = { a, b, x, lt, rt, repeat: [codes held
+   keys repeat], pads: [null, { ArrowLeft: "KeyA", ... }] for a second player, menuOnly (games with their own controls), off }. */
+(() => {
+  const KEY = { ArrowLeft: ["ArrowLeft", 37], ArrowRight: ["ArrowRight", 39], ArrowUp: ["ArrowUp", 38], ArrowDown: ["ArrowDown", 40], Space: [" ", 32], Enter: ["Enter", 13],
+    Escape: ["Escape", 27], ShiftLeft: ["Shift", 16], KeyA: ["a", 65], KeyB: ["b", 66], KeyD: ["d", 68], KeyP: ["p", 80], KeyS: ["s", 83], KeyW: ["w", 87], KeyX: ["x", 88] };
+  const cfg = () => window.ArcadePad || {};
+  const send = (type, code, repeat = false) => { const k = KEY[code] || [code, 0];
+    (document.body || document).dispatchEvent(new KeyboardEvent(type, { code, key: k[0], keyCode: k[1], which: k[1], repeat, shiftKey: code === "ShiftLeft" && type === "keydown", bubbles: true, cancelable: true })); };
+  const tap = (code) => { send("keydown", code); send("keyup", code); };
+  const panel = () => { const r = document.getElementById("am-root"); return r && !r.hidden ? r : null; };
+  const shown = (el) => { if (!el || el.disabled || el.closest("[hidden]")) return false; const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
+    const cs = getComputedStyle(el); return cs.visibility !== "hidden" && +cs.opacity > 0.05; };
+  // the buttons a player can choose between right now (the in-game icon row never counts: it is there during play)
+  const choices = () => { const p = panel(); if (p) return [...p.querySelectorAll("button, input[type=range]")].filter(shown);
+    return [...document.querySelectorAll(cfg().menu || ".cta, .seg, .mode, .shopbtn, a.play, button.music, [data-pad]")].filter((b) => !b.closest("#am-root") && shown(b)); };
+  const primary = (list) => list.find((b) => b.matches(".cta:not(.ghost), a.play")) || list[0];
+  const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  let ring = null;
+  const focusOn = (b) => { if (!b) return; if (ring && ring !== b) ring.classList.remove("pad-focus"); ring = b; b.classList.add("pad-focus"); try { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* fine */ } };
+  const move = (list, dx, dy) => { const cur = list.includes(document.activeElement) ? document.activeElement : null; if (!cur) return focusOn(primary(list));
+    const c = mid(cur); let best = null, score = Infinity;
+    for (const b of list) { if (b === cur) continue; const p = mid(b), vx = p.x - c.x, vy = p.y - c.y, along = vx * dx + vy * dy; if (along <= 4) continue;
+      const s = along + Math.abs(vx * dy - vy * dx) * 2.5; if (s < score) { score = s; best = b; } }
+    if (best) focusOn(best); };
+  // pad rumble wherever a game asks the phone to vibrate
+  const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };   // an embedding frame may refuse the Gamepad API
+  const rumble = (pattern) => { const ms = Array.isArray(pattern) ? pattern.reduce((a, v, i) => a + (i % 2 ? 0 : v), 0) : +pattern || 0; if (!ms) return;
+    for (const p of pads()) try { p.vibrationActuator && p.vibrationActuator.playEffect("dual-rumble", { duration: Math.min(ms, 700), strongMagnitude: 0.8, weakMagnitude: 0.5 }); } catch (e) { /* no rumble */ } };
+  try { const nv = navigator.vibrate ? navigator.vibrate.bind(navigator) : null; navigator.vibrate = (pattern) => { rumble(pattern); return nv ? nv(pattern) : false; }; } catch (e) { /* read-only: no rumble */ }
+  const musicPanel = () => { const M = window.ArcadeMusic; if (M) { if (panel()) M.close(); else M.open(); } };   // Y opens and closes Music & sound
+  const prev = [], held = new Set(), rep = {};
+  let menu = null, navDir = "", navT = 0, used = false, raf = 0;
+  const loop = (t) => {
+    raf = 0; const list0 = pads(); if (!list0.length) { for (const c of held) send("keyup", c); held.clear(); return; }
+    raf = requestAnimationFrame(loop);
+    const c = cfg(); if (c.off) return;
+    const list = choices(), isMenu = list.length > 0;
+    if (isMenu !== menu) { for (const k of held) send("keyup", k); held.clear(); menu = isMenu; navDir = ""; }   // moving between play and a menu lets go of every key
+    const want = new Set();
+    list0.forEach((p) => {
+      const i = p.index, was = prev[i] || {}, b = (k) => !!(p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > 0.5));
+      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+      const now = { A: b(0), B: b(1), X: b(2), Y: b(3), LT: b(6), RT: b(7), Start: b(9), L: b(14) || ax < (was.L ? -0.3 : -0.5), R: b(15) || ax > (was.R ? 0.3 : 0.5), U: b(12) || ay < (was.U ? -0.3 : -0.5), D: b(13) || ay > (was.D ? 0.3 : 0.5) };
+      prev[i] = now; const edge = (k) => now[k] && !was[k];
+      if (Object.values(now).some(Boolean)) used = true;
+      if (isMenu) {
+        const dir = now.L ? "L" : now.R ? "R" : now.U ? "U" : now.D ? "D" : "";
+        if (dir && (dir !== navDir || t >= navT)) { navT = t + (dir !== navDir ? 380 : 150); navDir = dir; const [dx, dy] = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] }[dir]; move(list, dx, dy); }
+        else if (!dir && i === 0) navDir = "";
+        if (edge("A")) { const f = list.includes(document.activeElement) ? document.activeElement : primary(list); if (f) f.click(); }
+        if (edge("B") || edge("Start")) { if (panel()) { if (window.ArcadeMusic) window.ArcadeMusic.close(); } else if (!c.menuOnly) tap("Escape"); }
+        if (edge("Y") && !c.menuOnly) musicPanel();
+        return;
+      }
+      if (c.menuOnly) return;
+      const map = c.pads && c.pads[i]; if (i > 0 && !map) return;   // a second pad plays only where the game has a second player
+      const k = (code) => (map && code in map ? map[code] : code), add = (code, on) => { if (on && code) want.add(code); };
+      add(k("ArrowLeft"), now.L); add(k("ArrowRight"), now.R); add(k("ArrowUp"), now.U); add(k("ArrowDown"), now.D);
+      if (i === 0 || (map && map.buttons)) {
+        add("a" in c ? c.a : "Space", now.A); add("b" in c ? c.b : "KeyB", now.B); add("x" in c ? c.x : "ShiftLeft", now.X); add(c.rt, now.RT); add(c.lt, now.LT);
+        if (edge("Start")) tap("Escape");
+        if (edge("Y")) musicPanel();
+      }
+    });
+    for (const code of want) if (!held.has(code)) { held.add(code); send("keydown", code); rep[code] = t + 260; }
+    for (const code of [...held]) if (!want.has(code)) { held.delete(code); send("keyup", code); }
+    for (const code of c.repeat || []) if (held.has(code) && t >= rep[code]) { send("keydown", code, true); rep[code] = t + 33; }
+    if (isMenu && used && !list.includes(document.activeElement)) focusOn(primary(list));
+  };
+  addEventListener("gamepadconnected", () => { if (!raf) raf = requestAnimationFrame(loop); });
+  if (pads().length && !raf) raf = requestAnimationFrame(loop);
+  window.ArcadePadState = () => ({ pads: pads().length, menu, held: [...held], used });
+})();
+</script>
+<!-- arcade-music:end -->
+<script>
+"use strict";
+// =====================================================================================================================
+// Slingstar. A gravity puzzle: each level is one throw. Pull back and let go to fling the comet from its cradle; planets,
+// suns, moons and black holes bend its path. Reach the wormhole to clear the level; take the three stardust on the way
+// for three stars. Throws are exactly repeatable (the world clock starts at the throw), so every miss teaches you
+// something, and a new throw is one tap away. Only the first second of the path is shown: the rest you work out.
+// Units: the field is 10 wide and 16 tall; x runs right, y runs down; time in seconds.
+// =====================================================================================================================
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2, D2R = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const DEBUG = /debug/.test(location.hash);
+if (DEBUG) addEventListener("error", (e) => { const d = document.createElement("pre"); d.style.cssText = "position:fixed;left:0;bottom:0;z-index:99;margin:0;padding:6px;max-width:100vw;white-space:pre-wrap;font:11px monospace;color:#fff;background:#a00"; d.textContent = `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`; document.body.appendChild(d); });
+const TOUCH = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+const CALM = () => !!window.ARCADE_CALM;
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked: the game still runs */ } } };
+const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const CYAN = [79, 210, 255], GOLD = [255, 210, 63], MAG = [255, 79, 184], MINT = [90, 255, 190], VIOLET = [154, 107, 255], SUNC = [255, 150, 60], CREAM = [238, 244, 255];
+
+// ---------- the physics (also used by the level maker that built and checked every level) ----------
+// CORE:start
+const FW = 10, FH = 16;                    // the field
+const VMAX = 7.2;                          // a full pull's speed
+const CR = 0.16;                           // the comet's radius
+const DT = 1 / 240;                        // physics step
+const TMAX = 12;                           // a throw ends after this long in flight
+const EPS2 = 0.04;                         // gravity softening
+const DUSTR = 0.38, HOLER = 0.56, GATER = 0.42;
+const KIND = { planet: { burn: false }, sun: { burn: true }, hole: { burn: false }, moon: { burn: false } };
+// where a body is at time t (moons go round their planet)
+function bodyAt(L, b, t, out) {
+  if (b.kind === "moon") { const p = L.bodies[b.of], a = b.a0 + b.w * t; out.x = p.x + Math.cos(a) * b.R; out.y = p.y + Math.sin(a) * b.R; }
+  else { out.x = b.x; out.y = b.y; }
+  return out;
+}
+// hit radius: a sun burns from its corona, a hole swallows at its edge, planets and moons at their surface
+const hitR = (b) => b.kind === "sun" ? b.r * 1.3 : b.r;
+// one throw: angle in radians (0 = right, -PI/2 = up), power 0..1. Returns what happened, when, the dust taken and
+// (when asked) the path as points every `every` steps, each [x, y, t].
+function simulate(L, ang, pow, opt = {}) {
+  let x = L.pad.x, y = L.pad.y, vx = Math.cos(ang) * pow * VMAX, vy = Math.sin(ang) * pow * VMAX, t = 0;
+  const dust = L.dust.map(() => false), path = opt.path ? [[x, y, 0]] : null, every = opt.every || 6, tEnd = opt.tEnd || TMAX;
+  const bp = L.bodies.map(() => ({ x: 0, y: 0 })), gates = L.gates || [];
+  const nearB = L.bodies.map(() => 1e9); let gateCool = 0, near = 1e9, steps = 0, turn = 0, lastA = Math.atan2(vy, vx), warps = 0;
+  const end = (res) => ({ res, t, dust, path, near, nearB, turn, warps, x, y });
+  for (;;) {
+    for (let i = 0; i < L.bodies.length; i++) bodyAt(L, L.bodies[i], t, bp[i]);
+    // gravity (semi-implicit Euler: velocity then position)
+    let ax = 0, ay = 0;
+    for (let i = 0; i < L.bodies.length; i++) { const b = L.bodies[i], dx = bp[i].x - x, dy = bp[i].y - y, d2 = dx * dx + dy * dy + EPS2, inv = b.m / (d2 * Math.sqrt(d2)); ax += dx * inv; ay += dy * inv; }
+    vx += ax * DT; vy += ay * DT; x += vx * DT; y += vy * DT; t += DT; steps++;
+    if (path && steps % every === 0) path.push([x, y, t]);
+    // what we touched
+    for (let i = 0; i < L.bodies.length; i++) { const b = L.bodies[i], d = Math.hypot(bp[i].x - x, bp[i].y - y), gap = d - hitR(b) - CR;
+      if (gap < near) near = gap; if (gap < nearB[i]) nearB[i] = gap;
+      if (gap < 0) return end(b.kind === "sun" ? "burn" : b.kind === "hole" ? "swallow" : "crash"); }
+    for (let i = 0; i < L.dust.length; i++) if (!dust[i] && Math.hypot(L.dust[i].x - x, L.dust[i].y - y) < DUSTR + CR) dust[i] = true;
+    if (gateCool > 0) gateCool -= DT;
+    else for (const gt of gates) { for (const [p, q] of [[gt.a, gt.b], [gt.b, gt.a]]) if (Math.hypot(p.x - x, p.y - y) < GATER) { x = q.x + (x - p.x); y = q.y + (y - p.y); gateCool = 0.35; warps++; if (path) path.push(null, [x, y, t]); break; } if (gateCool > 0) break; }
+    if (Math.hypot(L.hole.x - x, L.hole.y - y) < HOLER) return end("win");
+    if (x < -0.25 || x > FW + 0.25 || y < -0.25 || y > FH + 0.25) return end("lost");   // the field has no walls: leave it and the comet is lost
+    if (t >= tEnd) return end(tEnd < TMAX ? "time" : "drift");
+    if (steps % 24 === 0) { const a = Math.atan2(vy, vx); let da = a - lastA; da = ((da + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; turn += Math.abs(da); lastA = a; }
+  }
+}
+// CORE:end
+// ---------- tuning ----------
+const SHOW = 1.0;                 // seconds of path shown while you aim
+const PMIN = 0.12;                // the weakest throw
+const FAST = 3;                   // fast forward
+const LEVELS = {"sectors":[{"name":"Inner Orbit","sub":"Planets bend your path","levels":[{"name":"First Light","L":{"pad":{"x":5.47,"y":14.6},"bodies":[{"kind":"planet","x":4.35,"y":4.28,"r":0.61,"m":12.5}],"gates":[],"hole":{"x":3.39,"y":2.08},"dust":[{"x":5.88,"y":10.88},{"x":6.1,"y":7.81},{"x":5.99,"y":5.21}],"sol":[-84.12,0.384]}},{"name":"Slow Bend","L":{"pad":{"x":2.01,"y":14.6},"bodies":[{"kind":"planet","x":2.45,"y":8.43,"r":0.89,"m":12.6}],"gates":[],"hole":{"x":0.91,"y":5.55},"dust":[{"x":3.38,"y":11.24},{"x":3.7,"y":9.95},{"x":2.41,"y":6.52}],"sol":[-62.92,0.341]}},{"name":"Two Worlds","L":{"pad":{"x":2.5,"y":14.6},"bodies":[{"kind":"planet","x":7.59,"y":5.58,"r":0.58,"m":11.5},{"kind":"planet","x":2.83,"y":7.16,"r":0.63,"m":8.2}],"gates":[],"hole":{"x":8.39,"y":4.21},"dust":[{"x":5.14,"y":12.18},{"x":6.8,"y":10.24},{"x":8.32,"y":7.73}],"sol":[-39.58,0.34]}},{"name":"Hairpin","L":{"pad":{"x":3.84,"y":14.6},"bodies":[{"kind":"planet","x":4.65,"y":7.49,"r":0.86,"m":14.9},{"kind":"planet","x":7.32,"y":9.98,"r":0.55,"m":14.6}],"gates":[],"hole":{"x":8.29,"y":6.84},"dust":[{"x":7.34,"y":12.54},{"x":8.14,"y":11.67},{"x":8.88,"y":8.85}],"sol":[-21.67,0.392]}},{"name":"Long Way Round","L":{"pad":{"x":5.51,"y":14.6},"bodies":[{"kind":"planet","x":7.91,"y":8.58,"r":0.67,"m":15.9},{"kind":"planet","x":3.66,"y":5.89,"r":0.5,"m":15.9}],"gates":[],"hole":{"x":3.14,"y":4.28},"dust":[{"x":3.38,"y":11.89},{"x":2.46,"y":9.94},{"x":1.92,"y":7.23}],"sol":[-137.63,0.333]}},{"name":"Slingback","L":{"pad":{"x":7.7,"y":14.6},"bodies":[{"kind":"planet","x":7.61,"y":6,"r":0.71,"m":12.2},{"kind":"planet","x":4.87,"y":8.91,"r":0.86,"m":10.4}],"gates":[],"hole":{"x":7.77,"y":3.38},"dust":[{"x":9.16,"y":11.46},{"x":9.74,"y":8.99},{"x":9.31,"y":5.23}],"sol":[-61.81,0.378]}}]},{"name":"Sun Belt","sub":"Suns burn: keep clear of the corona","levels":[{"name":"Hot Corner","L":{"pad":{"x":7.94,"y":14.6},"bodies":[{"kind":"sun","x":5.19,"y":9.44,"r":0.57,"m":28},{"kind":"planet","x":7.11,"y":4.96,"r":0.79,"m":12.2}],"gates":[],"hole":{"x":5.62,"y":6.75},"dust":[{"x":4.79,"y":12.25},{"x":4.13,"y":11.25},{"x":3.79,"y":9.25}],"sol":[-156.67,0.335]}},{"name":"Corona","L":{"pad":{"x":3.98,"y":14.6},"bodies":[{"kind":"sun","x":3.58,"y":9.38,"r":0.61,"m":22.1},{"kind":"planet","x":5.45,"y":4.68,"r":0.82,"m":9.6},{"kind":"planet","x":7.71,"y":10.12,"r":0.8,"m":11.9}],"gates":[],"hole":{"x":4.8,"y":6.43},"dust":[{"x":1.86,"y":11.24},{"x":1.75,"y":9.85},{"x":2.45,"y":8.07}],"sol":[-140.58,0.361]}},{"name":"Sunward","L":{"pad":{"x":6.34,"y":14.6},"bodies":[{"kind":"sun","x":5.44,"y":10.15,"r":0.68,"m":29.9},{"kind":"planet","x":6.59,"y":5.83,"r":0.85,"m":8.4}],"gates":[],"hole":{"x":4.6,"y":6.53},"dust":[{"x":3.21,"y":11.83},{"x":2.89,"y":10.67},{"x":3.51,"y":7.85}],"sol":[-162.25,0.387]}},{"name":"Solar Wind","L":{"pad":{"x":3.21,"y":14.6},"bodies":[{"kind":"sun","x":7.1,"y":9.02,"r":0.56,"m":28.8},{"kind":"planet","x":6.5,"y":4.14,"r":0.86,"m":14.8},{"kind":"planet","x":4.32,"y":9.77,"r":0.61,"m":15.3}],"gates":[],"hole":{"x":7.66,"y":6.35},"dust":[{"x":7.04,"y":12.85},{"x":8.01,"y":11.77},{"x":8.85,"y":8.82}],"sol":[-8.89,0.409]}},{"name":"Flare","L":{"pad":{"x":5.29,"y":14.6},"bodies":[{"kind":"sun","x":2.91,"y":4.31,"r":0.63,"m":27.2},{"kind":"planet","x":3.4,"y":7.96,"r":0.67,"m":13.1},{"kind":"planet","x":6.56,"y":10.47,"r":0.83,"m":15.4}],"gates":[],"hole":{"x":6.28,"y":5.6},"dust":[{"x":8.23,"y":11.99},{"x":8.6,"y":9.75},{"x":8.02,"y":7.88}],"sol":[-21.85,0.376]}},{"name":"Burning Gate","L":{"pad":{"x":6.42,"y":14.6},"bodies":[{"kind":"sun","x":2.96,"y":3.17,"r":0.72,"m":23.1},{"kind":"planet","x":5.6,"y":8.21,"r":0.87,"m":14},{"kind":"planet","x":7.98,"y":5.54,"r":0.69,"m":15.1}],"gates":[],"hole":{"x":5.49,"y":2.78},"dust":[{"x":8.7,"y":11.63},{"x":9.74,"y":8.06},{"x":8.37,"y":4.1}],"sol":[-44.5,0.36]}}]},{"name":"Moon Dance","sub":"Moons circle while you fly","levels":[{"name":"Moonrise","L":{"pad":{"x":3.18,"y":14.6},"bodies":[{"kind":"sun","x":2.67,"y":10.12,"r":0.62,"m":24.2},{"kind":"planet","x":6.5,"y":5.5,"r":0.6,"m":9.4,"ring":1.42},{"kind":"moon","of":1,"R":1.42,"a0":5.26,"w":-0.8,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":4.22,"y":6.04},"dust":[{"x":0.61,"y":11.88},{"x":0.59,"y":9.11},{"x":2.02,"y":7.24}],"sol":[-155.18,0.346]}},{"name":"Tidal Pull","L":{"pad":{"x":6.57,"y":14.6},"bodies":[{"kind":"sun","x":6.98,"y":10.53,"r":0.66,"m":27.4},{"kind":"planet","x":2.17,"y":10.7,"r":0.51,"m":15.7,"ring":1.75},{"kind":"moon","of":1,"R":1.75,"a0":3.38,"w":0.78,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":3.84,"y":8.74},"dust":[{"x":8.98,"y":11.49},{"x":8.67,"y":9.87},{"x":6.58,"y":8.38}],"sol":[-22.22,0.373]}},{"name":"Crescent","L":{"pad":{"x":5.75,"y":14.6},"bodies":[{"kind":"sun","x":6.59,"y":10.04,"r":0.61,"m":25.9},{"kind":"planet","x":2.54,"y":3,"r":0.88,"m":9.6,"ring":1.8},{"kind":"moon","of":1,"R":1.8,"a0":3.28,"w":-0.65,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":3.33,"y":5.48},"dust":[{"x":8.43,"y":11.46},{"x":7.72,"y":8.05},{"x":5.83,"y":6.62}],"sol":[-29.98,0.372]}},{"name":"Lunar Swing","L":{"pad":{"x":7.16,"y":14.6},"bodies":[{"kind":"sun","x":3.33,"y":10.55,"r":0.63,"m":28.4},{"kind":"planet","x":2.71,"y":5.97,"r":0.79,"m":12,"ring":1.57},{"kind":"moon","of":1,"R":1.57,"a0":0.11,"w":0.88,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":0.91,"y":3.91},"dust":[{"x":8.39,"y":10.27},{"x":7.32,"y":6.8},{"x":5.05,"y":4.42}],"sol":[-56.78,0.381]}},{"name":"Eclipse","L":{"pad":{"x":7.58,"y":14.6},"bodies":[{"kind":"sun","x":2.61,"y":5.15,"r":0.59,"m":28.6},{"kind":"planet","x":3.41,"y":9.76,"r":0.63,"m":10.3,"ring":1.69},{"kind":"planet","x":4.91,"y":3.38,"r":0.7,"m":12.8},{"kind":"moon","of":1,"R":1.69,"a0":2.92,"w":-0.85,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":2.58,"y":3.36},"dust":[{"x":4.1,"y":13.55},{"x":1.82,"y":11.58},{"x":0.61,"y":7.3}],"sol":[-171.25,0.355]}},{"name":"Night Tide","L":{"pad":{"x":7.84,"y":14.6},"bodies":[{"kind":"sun","x":5.9,"y":8.31,"r":0.69,"m":25.8},{"kind":"planet","x":5.66,"y":3.25,"r":0.85,"m":8.3,"ring":1.76},{"kind":"planet","x":3.03,"y":9.65,"r":0.81,"m":14.9},{"kind":"moon","of":1,"R":1.76,"a0":4.98,"w":-0.87,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":3.87,"y":5.11},"dust":[{"x":4.23,"y":13.38},{"x":2.02,"y":11.13},{"x":1.85,"y":8}],"sol":[-175.07,0.363]}}]},{"name":"Event Horizon","sub":"Black holes and warp gates","levels":[{"name":"Edge of Night","L":{"pad":{"x":4.63,"y":14.6},"bodies":[{"kind":"hole","x":3.48,"y":10.39,"r":0.3,"m":30.1}],"gates":[],"hole":{"x":9.07,"y":9.48},"dust":[{"x":3.5,"y":9.28},{"x":5.29,"y":8.84},{"x":7.3,"y":9}],"sol":[-136.28,0.419]}},{"name":"Gravity Well","L":{"pad":{"x":5.48,"y":14.6},"bodies":[{"kind":"hole","x":4.51,"y":11.03,"r":0.3,"m":43.5},{"kind":"planet","x":7.04,"y":6.49,"r":0.62,"m":9.3},{"kind":"planet","x":7.73,"y":3.54,"r":0.58,"m":15.1}],"gates":[],"hole":{"x":1.49,"y":7.96},"dust":[{"x":1.66,"y":9.29},{"x":0.29,"y":12.03},{"x":3.74,"y":13.03}],"sol":[-33.71,0.383]}},{"name":"Warp Line","L":{"pad":{"x":3.59,"y":14.6},"bodies":[{"kind":"hole","x":5.98,"y":5.55,"r":0.3,"m":31.2}],"gates":[{"a":{"x":7.66,"y":5.01},"b":{"x":2.28,"y":7.28}}],"hole":{"x":7.42,"y":5.91},"dust":[{"x":2.45,"y":10.58},{"x":7.1,"y":4.51},{"x":5,"y":6.04}],"sol":[-110.02,0.439]}},{"name":"Deep Fall","L":{"pad":{"x":3.33,"y":14.6},"bodies":[{"kind":"hole","x":6.85,"y":11.44,"r":0.3,"m":42.8},{"kind":"planet","x":7.62,"y":7.7,"r":0.9,"m":11.5},{"kind":"planet","x":2.4,"y":10.64,"r":0.84,"m":15.9}],"gates":[],"hole":{"x":9.07,"y":9.35},"dust":[{"x":10.14,"y":13.93},{"x":9.42,"y":15.88},{"x":6.57,"y":14.26}],"sol":[-59.68,0.373]}},{"name":"Long Jump","L":{"pad":{"x":4.57,"y":14.6},"bodies":[{"kind":"hole","x":2.68,"y":9.85,"r":0.3,"m":40.4},{"kind":"planet","x":6.02,"y":2.7,"r":0.51,"m":9.2,"ring":1.73},{"kind":"moon","of":1,"R":1.73,"a0":3.42,"w":0.89,"r":0.26,"m":4.2}],"gates":[{"a":{"x":8.44,"y":9.58},"b":{"x":1.51,"y":2.25}}],"hole":{"x":3.52,"y":3.22},"dust":[{"x":1.71,"y":9.97},{"x":5.64,"y":8.62},{"x":1.52,"y":2.23}],"sol":[-150.55,0.348]}},{"name":"Singularity","L":{"pad":{"x":3.88,"y":14.6},"bodies":[{"kind":"hole","x":5.84,"y":11.44,"r":0.3,"m":38.9}],"gates":[{"a":{"x":6.42,"y":7.11},"b":{"x":1.68,"y":10.23}}],"hole":{"x":9.09,"y":11.82},"dust":[{"x":4.92,"y":9.66},{"x":6.63,"y":7.38},{"x":4.78,"y":11.05}],"sol":[-8.22,0.384]}}]}],"daily":[{"pad":{"x":2.86,"y":14.6},"bodies":[{"kind":"planet","x":2.81,"y":4.62,"r":0.87,"m":13.8},{"kind":"planet","x":4.64,"y":10.8,"r":0.7,"m":12.4}],"gates":[],"hole":{"x":4.63,"y":5.7},"dust":[{"x":5.82,"y":12.12},{"x":6.3,"y":9.85},{"x":5.56,"y":7.39}],"sol":[-28.34,0.368]},{"pad":{"x":2.79,"y":14.6},"bodies":[{"kind":"planet","x":4.88,"y":8.91,"r":0.61,"m":15.3},{"kind":"planet","x":2.4,"y":7.15,"r":0.8,"m":12.9}],"gates":[],"hole":{"x":4.8,"y":5.28},"dust":[{"x":5.45,"y":12.08},{"x":6.47,"y":10.09},{"x":6.23,"y":7.24}],"sol":[-33.16,0.344]},{"pad":{"x":2.27,"y":14.6},"bodies":[{"kind":"planet","x":2.58,"y":6.31,"r":0.56,"m":15.9},{"kind":"planet","x":5.56,"y":4.1,"r":0.68,"m":13.6}],"gates":[],"hole":{"x":6.08,"y":2.37},"dust":[{"x":4.66,"y":11.54},{"x":6.24,"y":8.62},{"x":6.95,"y":6.15}],"sol":[-49.82,0.414]},{"pad":{"x":7.11,"y":14.6},"bodies":[{"kind":"planet","x":7.54,"y":7.79,"r":0.8,"m":14.3},{"kind":"planet","x":3.93,"y":4.29,"r":0.84,"m":11.6}],"gates":[],"hole":{"x":6.13,"y":5.31},"dust":[{"x":8.41,"y":11.02},{"x":8.72,"y":9.52},{"x":7.88,"y":6.52}],"sol":[-64.7,0.355]},{"pad":{"x":5.95,"y":14.6},"bodies":[{"kind":"planet","x":6.61,"y":9.32,"r":0.64,"m":12.7},{"kind":"planet","x":3.53,"y":7.89,"r":0.6,"m":9.6}],"gates":[],"hole":{"x":6.1,"y":5.56},"dust":[{"x":7.97,"y":11.27},{"x":8.27,"y":9.98},{"x":7.33,"y":6.91}],"sol":[-52.39,0.4]},{"pad":{"x":3.41,"y":14.6},"bodies":[{"kind":"planet","x":2.72,"y":5.15,"r":0.76,"m":12.6},{"kind":"planet","x":7.61,"y":4.53,"r":0.88,"m":14.5}],"gates":[],"hole":{"x":8.6,"y":2.2},"dust":[{"x":5.97,"y":11.73},{"x":7.62,"y":9.42},{"x":9.16,"y":6.04}],"sol":[-46.57,0.406]},{"pad":{"x":7.58,"y":14.6},"bodies":[{"kind":"planet","x":3.5,"y":7.8,"r":0.52,"m":15.7}],"gates":[],"hole":{"x":0.92,"y":6.22},"dust":[{"x":6.53,"y":10.84},{"x":5.6,"y":8.48},{"x":3.98,"y":6.65}],"sol":[-105.04,0.428]},{"pad":{"x":6.34,"y":14.6},"bodies":[{"kind":"planet","x":5.02,"y":7.44,"r":0.68,"m":11.6},{"kind":"planet","x":6.77,"y":10.37,"r":0.88,"m":8.8}],"gates":[],"hole":{"x":7.9,"y":6.01},"dust":[{"x":8.55,"y":11.27},{"x":8.79,"y":9.91},{"x":8.61,"y":7.98}],"sol":[-45.82,0.389]},{"pad":{"x":6.96,"y":14.6},"bodies":[{"kind":"sun","x":6.2,"y":5.42,"r":0.72,"m":28.4},{"kind":"planet","x":7.53,"y":8.24,"r":0.63,"m":14.4},{"kind":"planet","x":3.62,"y":3.57,"r":0.85,"m":13.3}],"gates":[],"hole":{"x":6.05,"y":3.09},"dust":[{"x":9.17,"y":11.37},{"x":9.82,"y":8.45},{"x":9.18,"y":5.82}],"sol":[-46.21,0.368]},{"pad":{"x":3.62,"y":14.6},"bodies":[{"kind":"sun","x":2.4,"y":10.46,"r":0.66,"m":29.2},{"kind":"planet","x":3.58,"y":4.63,"r":0.74,"m":13.5}],"gates":[],"hole":{"x":2.82,"y":6.43},"dust":[{"x":0.43,"y":12.04},{"x":0.13,"y":10.47},{"x":1.38,"y":7.68}],"sol":[-168.13,0.369]},{"pad":{"x":2.74,"y":14.6},"bodies":[{"kind":"sun","x":5.05,"y":9,"r":0.68,"m":27},{"kind":"planet","x":5.2,"y":2.96,"r":0.55,"m":10.1}],"gates":[],"hole":{"x":9.07,"y":8.29},"dust":[{"x":2.8,"y":10.65},{"x":3.69,"y":8.59},{"x":6.7,"y":7.63}],"sol":[-98.93,0.335]},{"pad":{"x":7.58,"y":14.6},"bodies":[{"kind":"sun","x":3.97,"y":10.54,"r":0.61,"m":25},{"kind":"planet","x":6.02,"y":4.84,"r":0.71,"m":8},{"kind":"planet","x":4.8,"y":7.84,"r":0.64,"m":13.8}],"gates":[],"hole":{"x":4.02,"y":6.09},"dust":[{"x":3.58,"y":13.08},{"x":2.35,"y":11.48},{"x":2.38,"y":8.3}],"sol":[-175.59,0.38]},{"pad":{"x":6.55,"y":14.6},"bodies":[{"kind":"sun","x":4.78,"y":3.88,"r":0.62,"m":27.9},{"kind":"planet","x":2.85,"y":7.06,"r":0.74,"m":15.8}],"gates":[],"hole":{"x":1.83,"y":1.7},"dust":[{"x":7.69,"y":10.71},{"x":7.82,"y":6.54},{"x":6.6,"y":3.26}],"sol":[-69.81,0.389]},{"pad":{"x":4.52,"y":14.6},"bodies":[{"kind":"sun","x":5.58,"y":7.03,"r":0.7,"m":27},{"kind":"planet","x":6.99,"y":9.74,"r":0.86,"m":10.3},{"kind":"planet","x":3.34,"y":10.03,"r":0.68,"m":8.9}],"gates":[],"hole":{"x":5.31,"y":4.91},"dust":[{"x":7.66,"y":12.43},{"x":8.74,"y":10.07},{"x":7.96,"y":6.67}],"sol":[-20.25,0.383]},{"pad":{"x":2.49,"y":14.6},"bodies":[{"kind":"sun","x":4.64,"y":11.2,"r":0.65,"m":22.9},{"kind":"planet","x":3.07,"y":5.55,"r":0.71,"m":14.5}],"gates":[],"hole":{"x":4.92,"y":6.62},"dust":[{"x":6.29,"y":12.23},{"x":6.63,"y":11.04},{"x":5.92,"y":8.09}],"sol":[-8.73,0.406]},{"pad":{"x":5.68,"y":14.6},"bodies":[{"kind":"sun","x":2.81,"y":7.48,"r":0.65,"m":25.8},{"kind":"planet","x":6.3,"y":3.2,"r":0.65,"m":13.9}],"gates":[],"hole":{"x":4.56,"y":4.67},"dust":[{"x":3.22,"y":11.93},{"x":2.1,"y":10.13},{"x":2.32,"y":6.11}],"sol":[-139.17,0.335]},{"pad":{"x":5.33,"y":14.6},"bodies":[{"kind":"sun","x":2.33,"y":9.97,"r":0.58,"m":27.6},{"kind":"planet","x":7.72,"y":8.89,"r":0.72,"m":10,"ring":1.63},{"kind":"moon","of":1,"R":1.63,"a0":0.5,"w":-0.7,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":6.76,"y":6.64},"dust":[{"x":1.69,"y":11.65},{"x":2.18,"y":8.3},{"x":4.7,"y":7}],"sol":[-156.41,0.407]},{"pad":{"x":6.69,"y":14.6},"bodies":[{"kind":"sun","x":4.98,"y":8.77,"r":0.58,"m":23.1},{"kind":"planet","x":3.26,"y":3.79,"r":0.75,"m":12.9,"ring":1.88},{"kind":"planet","x":7.87,"y":10.64,"r":0.71,"m":11.7},{"kind":"moon","of":1,"R":1.88,"a0":3.56,"w":0.86,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":5.47,"y":5.36},"dust":[{"x":9.44,"y":12.06},{"x":9.63,"y":9.58},{"x":8.06,"y":6.98}],"sol":[-22.55,0.372]},{"pad":{"x":4.15,"y":14.6},"bodies":[{"kind":"sun","x":6.88,"y":10.86,"r":0.55,"m":27.9},{"kind":"planet","x":3.8,"y":3.92,"r":0.75,"m":12.9,"ring":1.56},{"kind":"moon","of":1,"R":1.56,"a0":3.92,"w":-0.99,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":4.29,"y":6.27},"dust":[{"x":8.07,"y":11.42},{"x":7.75,"y":9.43},{"x":5.91,"y":7.49}],"sol":[-16.67,0.415]},{"pad":{"x":2.51,"y":14.6},"bodies":[{"kind":"sun","x":3.23,"y":10.73,"r":0.69,"m":25.9},{"kind":"planet","x":6.49,"y":4.43,"r":0.87,"m":12.5,"ring":1.57},{"kind":"moon","of":1,"R":1.57,"a0":0.49,"w":0.64,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":5.76,"y":6.71},"dust":[{"x":0.69,"y":11.26},{"x":1.42,"y":9.09},{"x":3.5,"y":7.57}],"sol":[-147.53,0.36]},{"pad":{"x":6.61,"y":14.6},"bodies":[{"kind":"sun","x":3.36,"y":9.91,"r":0.67,"m":29.9},{"kind":"planet","x":7.83,"y":8.12,"r":0.58,"m":9.8,"ring":1.44},{"kind":"moon","of":1,"R":1.44,"a0":0.3,"w":-0.7,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":6.92,"y":6.03},"dust":[{"x":3.02,"y":12.94},{"x":1.62,"y":10.21},{"x":4.44,"y":6.52}],"sol":[-173.07,0.358]},{"pad":{"x":4.83,"y":14.6},"bodies":[{"kind":"sun","x":4.81,"y":8.98,"r":0.62,"m":26.3},{"kind":"planet","x":3.75,"y":2.84,"r":0.75,"m":14.2,"ring":1.84},{"kind":"planet","x":7,"y":7.07,"r":0.67,"m":16},{"kind":"moon","of":1,"R":1.84,"a0":2.66,"w":-0.64,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":5.38,"y":4.95},"dust":[{"x":7.65,"y":12.08},{"x":8.35,"y":10.5},{"x":8.22,"y":6.95}],"sol":[-26.17,0.373]},{"pad":{"x":4.9,"y":14.6},"bodies":[{"kind":"sun","x":5.44,"y":8.99,"r":0.69,"m":27.1},{"kind":"planet","x":6.22,"y":2.85,"r":0.77,"m":15.3,"ring":1.53},{"kind":"planet","x":7.8,"y":11.53,"r":0.52,"m":14.1},{"kind":"moon","of":1,"R":1.53,"a0":5.2,"w":0.8,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":6.25,"y":5.2},"dust":[{"x":2.48,"y":12.41},{"x":2.02,"y":10.15},{"x":3.6,"y":6.85}],"sol":[-161.95,0.358]},{"pad":{"x":5.25,"y":14.6},"bodies":[{"kind":"sun","x":3.89,"y":9.55,"r":0.69,"m":26.8},{"kind":"planet","x":7.74,"y":5.51,"r":0.7,"m":12.6,"ring":1.69},{"kind":"moon","of":1,"R":1.69,"a0":1.01,"w":0.64,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":4.91,"y":4.4},"dust":[{"x":1.99,"y":12.54},{"x":1.03,"y":8.71},{"x":2.12,"y":6.41}],"sol":[-167.25,0.356]},{"pad":{"x":7.2,"y":14.6},"bodies":[{"kind":"sun","x":3.23,"y":9.96,"r":0.72,"m":27.9},{"kind":"planet","x":6.93,"y":5.51,"r":0.79,"m":10.5,"ring":1.56},{"kind":"moon","of":1,"R":1.56,"a0":0.19,"w":0.79,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":4.56,"y":5.46},"dust":[{"x":3.63,"y":13.35},{"x":1.59,"y":10.9},{"x":2.23,"y":7.51}],"sol":[-174.14,0.35]},{"pad":{"x":4.72,"y":14.6},"bodies":[{"kind":"sun","x":3.99,"y":10.49,"r":0.69,"m":27.7},{"kind":"planet","x":7.71,"y":7.35,"r":0.62,"m":15.9,"ring":1.87},{"kind":"moon","of":1,"R":1.87,"a0":1.56,"w":0.61,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":4.8,"y":5.95},"dust":[{"x":1.51,"y":12.28},{"x":1.22,"y":9.39},{"x":2.21,"y":7.57}],"sol":[-171.53,0.402]},{"pad":{"x":5.87,"y":14.6},"bodies":[{"kind":"hole","x":6.95,"y":8.09,"r":0.3,"m":38.4},{"kind":"planet","x":2.84,"y":9.8,"r":0.83,"m":13.4,"ring":1.54},{"kind":"moon","of":1,"R":1.54,"a0":2.01,"w":0.86,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":1.51,"y":7.55},"dust":[{"x":8.22,"y":10.17},{"x":7.44,"y":7.12},{"x":4.17,"y":6.56}],"sol":[-48.27,0.458]},{"pad":{"x":2.17,"y":14.6},"bodies":[{"kind":"hole","x":5.51,"y":9.75,"r":0.3,"m":37.1},{"kind":"sun","x":3.01,"y":2.64,"r":0.59,"m":23.9},{"kind":"planet","x":6.15,"y":7.21,"r":0.77,"m":13.1},{"kind":"planet","x":5.95,"y":3.14,"r":0.67,"m":13.6}],"gates":[],"hole":{"x":0.9,"y":1.88},"dust":[{"x":5.79,"y":10.99},{"x":3.75,"y":7.34},{"x":1.27,"y":4.27}],"sol":[-30.86,0.379]},{"pad":{"x":5.69,"y":14.6},"bodies":[{"kind":"hole","x":5.36,"y":4.75,"r":0.3,"m":34.4},{"kind":"sun","x":3.65,"y":10.85,"r":0.57,"m":20.9},{"kind":"planet","x":6.11,"y":7.73,"r":0.85,"m":14.8},{"kind":"planet","x":7.31,"y":10.73,"r":0.74,"m":10.9}],"gates":[],"hole":{"x":9.1,"y":5.17},"dust":[{"x":4.54,"y":8.85},{"x":4.05,"y":7.02},{"x":7.29,"y":3.95}],"sol":[-93.7,0.355]},{"pad":{"x":5.55,"y":14.6},"bodies":[{"kind":"hole","x":6.65,"y":7.04,"r":0.3,"m":32.2},{"kind":"sun","x":7.23,"y":10.83,"r":0.59,"m":23.4}],"gates":[],"hole":{"x":0.92,"y":4.67},"dust":[{"x":5.89,"y":9.55},{"x":4.58,"y":4.82},{"x":2.59,"y":4.48}],"sol":[-114.52,0.362]},{"pad":{"x":5.62,"y":14.6},"bodies":[{"kind":"hole","x":6.6,"y":8.29,"r":0.3,"m":39.2},{"kind":"planet","x":5.64,"y":3.38,"r":0.64,"m":12.2,"ring":1.56},{"kind":"planet","x":4.17,"y":9.52,"r":0.89,"m":9.5},{"kind":"moon","of":1,"R":1.56,"a0":1,"w":0.62,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":0.93,"y":8.61},"dust":[{"x":7.62,"y":10.72},{"x":7.4,"y":8.16},{"x":2.81,"y":7.75}],"sol":[-47.3,0.352]},{"pad":{"x":4.82,"y":14.6},"bodies":[{"kind":"hole","x":7.26,"y":8.49,"r":0.3,"m":43.8},{"kind":"planet","x":4.63,"y":3.8,"r":0.75,"m":14.8,"ring":1.85},{"kind":"planet","x":2.65,"y":9.7,"r":0.85,"m":9},{"kind":"moon","of":1,"R":1.85,"a0":2.34,"w":0.88,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":0.96,"y":7.4},"dust":[{"x":7.76,"y":11.03},{"x":7.05,"y":7.45},{"x":3.65,"y":7.14}],"sol":[-35.78,0.393]},{"pad":{"x":2.64,"y":14.6},"bodies":[{"kind":"hole","x":2.36,"y":4.14,"r":0.3,"m":30.5},{"kind":"planet","x":4.69,"y":8.59,"r":0.82,"m":14}],"gates":[],"hole":{"x":0.94,"y":4.46},"dust":[{"x":5.04,"y":11.85},{"x":6.13,"y":8.7},{"x":4.59,"y":5.21}],"sol":[-41.9,0.356]},{"pad":{"x":7.48,"y":14.6},"bodies":[{"kind":"hole","x":7.82,"y":2.45,"r":0.3,"m":38.8},{"kind":"sun","x":4.96,"y":6.94,"r":0.59,"m":21.9}],"gates":[],"hole":{"x":0.94,"y":5.19},"dust":[{"x":9.62,"y":9.03},{"x":9.4,"y":3.4},{"x":4.92,"y":2.13}],"sol":[-60.86,0.411]},{"pad":{"x":4.31,"y":14.6},"bodies":[{"kind":"hole","x":7.78,"y":4.98,"r":0.3,"m":42.1},{"kind":"sun","x":4.8,"y":7.01,"r":0.62,"m":26.2},{"kind":"planet","x":2.51,"y":3.11,"r":0.53,"m":10.8,"ring":1.52},{"kind":"planet","x":2.65,"y":10.51,"r":0.81,"m":9.5},{"kind":"moon","of":2,"R":1.52,"a0":6.26,"w":-0.87,"r":0.26,"m":4.2}],"gates":[],"hole":{"x":4.86,"y":3.43},"dust":[{"x":7.6,"y":12.7},{"x":9.55,"y":9.37},{"x":9.42,"y":4.97}],"sol":[-13.81,0.394]},{"pad":{"x":4.38,"y":14.6},"bodies":[{"kind":"hole","x":2.27,"y":11.29,"r":0.3,"m":34.1}],"gates":[],"hole":{"x":9.09,"y":10.29},"dust":[{"x":1.82,"y":9.99},{"x":5.67,"y":8.85},{"x":7.97,"y":9.49}],"sol":[-164.15,0.427]},{"pad":{"x":3.95,"y":14.6},"bodies":[{"kind":"hole","x":4.93,"y":3.79,"r":0.3,"m":35.1},{"kind":"sun","x":2.19,"y":7.67,"r":0.62,"m":24.3},{"kind":"planet","x":4.85,"y":8.86,"r":0.56,"m":14.8}],"gates":[{"a":{"x":2.89,"y":10.46},"b":{"x":3.39,"y":2.39}}],"hole":{"x":1.24,"y":3.26},"dust":[{"x":3.37,"y":1.13},{"x":4.94,"y":0.38},{"x":5.84,"y":2.81}],"sol":[-115.23,0.38]},{"pad":{"x":2.71,"y":14.6},"bodies":[{"kind":"hole","x":8.26,"y":6.09,"r":0.3,"m":40.7},{"kind":"sun","x":1.97,"y":4.91,"r":0.61,"m":27.8},{"kind":"planet","x":3.84,"y":10.9,"r":0.67,"m":12.4},{"kind":"planet","x":2.03,"y":8.47,"r":0.52,"m":15.1}],"gates":[],"hole":{"x":4.92,"y":4.59},"dust":[{"x":6.96,"y":12.4},{"x":8.67,"y":9.82},{"x":9.36,"y":6.79}],"sol":[-8.24,0.489]},{"pad":{"x":3.84,"y":14.6},"bodies":[{"kind":"hole","x":5.48,"y":6.06,"r":0.3,"m":33.7},{"kind":"sun","x":7.94,"y":7.71,"r":0.59,"m":22.8},{"kind":"planet","x":7.74,"y":11.02,"r":0.87,"m":8.9},{"kind":"planet","x":4.23,"y":10.05,"r":0.81,"m":12.8}],"gates":[],"hole":{"x":8.01,"y":5.91},"dust":[{"x":1.67,"y":11.01},{"x":1.89,"y":8.39},{"x":3.52,"y":5.76}],"sol":[-143.68,0.409]},{"pad":{"x":6.75,"y":14.6},"bodies":[{"kind":"hole","x":7.58,"y":4.6,"r":0.3,"m":39.7},{"kind":"planet","x":2.21,"y":5.98,"r":0.85,"m":12.5,"ring":1.78},{"kind":"planet","x":6.97,"y":7.59,"r":0.79,"m":9.9},{"kind":"moon","of":1,"R":1.78,"a0":1.32,"w":-0.92,"r":0.26,"m":4.2}],"gates":[{"a":{"x":7.6,"y":10.28},"b":{"x":5.19,"y":5.23}}],"hole":{"x":8.88,"y":7.72},"dust":[{"x":6.57,"y":3.63},{"x":9.31,"y":3.9},{"x":10.04,"y":5.75}],"sol":[-73.1,0.586]},{"pad":{"x":4.21,"y":14.6},"bodies":[{"kind":"hole","x":7.48,"y":7.95,"r":0.3,"m":30.1},{"kind":"sun","x":4.96,"y":10.37,"r":0.57,"m":24.6}],"gates":[{"a":{"x":4.18,"y":7.22},"b":{"x":8.21,"y":3.44}}],"hole":{"x":8.25,"y":12.99},"dust":[{"x":2.9,"y":10.27},{"x":5.51,"y":7.42},{"x":8.97,"y":10.6}],"sol":[-134.34,0.396]},{"pad":{"x":6.9,"y":14.6},"bodies":[{"kind":"hole","x":3.9,"y":7.31,"r":0.3,"m":36.6}],"gates":[{"a":{"x":2.75,"y":9.18},"b":{"x":8.13,"y":7.33}}],"hole":{"x":9.1,"y":10.74},"dust":[{"x":8.03,"y":9.93},{"x":5.76,"y":6.94},{"x":7.84,"y":8.73}],"sol":[-70.26,0.474]}]};
+const SECTORS = LEVELS.sectors, ALL = []; SECTORS.forEach((s, si) => s.levels.forEach((lv, li) => ALL.push({ ...lv, si, li, id: `${si + 1}-${li + 1}` })));
+const END = { crash: ["Crashed", "It hit a planet"], burn: ["Burned up", "Too close to the sun"], swallow: ["Swallowed", "The black hole took it"], lost: ["Lost in space", "It left the field"], drift: ["Adrift", "Twelve seconds and no wormhole"] };
+
+// ---------- save ----------
+const save = Object.assign({ unlocked: 1, stars: {}, throws: 0, cleared: 0, daily: {} }, (() => { try { return JSON.parse(store.get("slingstar-save")) || {}; } catch (e) { return {}; } })());
+const persist = () => store.set("slingstar-save", JSON.stringify(save));
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const dailyIndex = () => { let h = 2166136261; for (const ch of dayKey()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % LEVELS.daily.length; };
+
+// ---------- state ----------
+let state = "menu", paused = false, mode = "level", cur = 0, L = null;
+let ang = -90 * D2R, pow = 0.5;            // the aim, kept between throws
+let throwN = 0, bestDust = 0;              // this visit to the level
+let fly = null, flyT = 0, ghost = null, endT = 0, endRes = null, ffHeld = false;
+let preview = [], prevKey = "";
+let t = 0, frameDt = 0, flash = 0, sparks = [];
+const bp = [];                             // body positions right now
+function bodiesAt(time) { if (!L) return; for (let i = 0; i < L.bodies.length; i++) { bp[i] = bp[i] || { x: 0, y: 0 }; bodyAt(L, L.bodies[i], time, bp[i]); } }
+const worldT = () => (state === "fly" || state === "end" ? flyT : 0);
+
+function loadLevel(lv) {
+  L = JSON.parse(JSON.stringify(lv.L)); delete L.sol; L.gates = L.gates || [];
+  fly = null; ghost = null; flyT = 0; throwN = 0; bestDust = 0; ang = -90 * D2R; pow = 0.5; prevKey = ""; sparks = [];
+  bodiesAt(0);
+}
+function startLevel(i) { mode = "level"; cur = i; loadLevel(ALL[i]); go(`${ALL[i].id}  ${ALL[i].name}`, i % 6 === 0 || i === 0 ? SECTORS[ALL[i].si].sub : ""); }
+function startDaily() { mode = "daily"; cur = -1; loadLevel({ name: "Daily orbit", L: LEVELS.daily[dailyIndex()] }); go("Daily orbit", "The same sky for everyone today"); }
+function go(title, sub) {
+  state = "aim"; paused = false; showOnly(null); $("hud").hidden = false; $("pauseBtn").hidden = false; $("retryBtn").hidden = false; demo = null;
+  banner(title, "#4fd2ff", sub); controls();
+  audioInit(); if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.start && window.ArcadeSound.start(); }
+  hud();
+}
+// the throw: worked out in full at once (so it is exactly the throw the preview showed), then played back
+function launch() {
+  if (state !== "aim" || paused) return;
+  const r = simulate(L, ang, pow, { path: true, every: 1 });
+  const pts = r.path, dustAt = L.dust.map((d) => { for (let k = 0; k < pts.length; k++) { const p = pts[k]; if (p && Math.hypot(d.x - p[0], d.y - p[1]) < DUSTR + CR) return p[2]; } return Infinity; });
+  const warpAt = []; for (let k = 1; k < pts.length; k++) if (pts[k] === null && pts[k + 1]) warpAt.push(pts[k + 1][2]);
+  fly = { r, pts, dustAt, warpAt, got: L.dust.map(() => false), warped: 0, k: 0 };
+  flyT = 0; state = "fly"; throwN++; if (mode !== "demo") { save.throws++; persist(); } controls(); sfx.launch(pow); hud();
+}
+function retry() { if ((state !== "fly" && state !== "end") || (state === "end" && endRes === "win") || mode === "demo") return; if (fly) ghost = fly.pts; fly = null; flyT = 0; state = "aim"; bodiesAt(0); controls(); hud(); }
+function finish() {   // the throw ended: in the wormhole, or not
+  const r = fly.r; endRes = r.res; endT = 0; state = "end";
+  if (r.res === "win") {
+    const n = r.dust.filter(Boolean).length; bestDust = Math.max(bestDust, n);
+    flash = 0.5; burst(L.hole.x, L.hole.y, MAG, 26); sfx.win(n);
+    if (mode === "level") { const was = save.stars[cur] || 0; if (!(cur in save.stars)) save.cleared++; save.stars[cur] = Math.max(was, n); save.unlocked = Math.max(save.unlocked, Math.min(ALL.length, cur + 2)); fly.newStars = n > was; }
+    else { const k = dayKey(), was = save.daily[k]; save.daily[k] = Math.max(was || 0, n); fly.newStars = was === undefined || n > was; }
+    persist();
+  } else { const e = END[r.res]; banner(e[0], r.res === "burn" ? "#ff963c" : r.res === "swallow" ? "#9a6bff" : "#ff4fb8", e[1]); if (r.res !== "lost" && r.res !== "drift") burst(r.x, r.y, r.res === "burn" ? SUNC : CREAM, 16); sfx.fail(r.res); }
+  hud();
+}
+function showResult() {
+  const n = fly.r.dust.filter(Boolean).length, name = mode === "level" ? `${ALL[cur].id}  ${ALL[cur].name}` : "Daily orbit";
+  state = "result"; $("hud").hidden = true; $("pauseBtn").hidden = true; $("retryBtn").hidden = true; controls();
+  $("resTitle").textContent = n === 3 ? "Perfect orbit" : "Through the wormhole";
+  $("resStars").innerHTML = starsHtml(n);
+  $("resSub").textContent = fly.newStars ? "New best" : "";
+  const best = mode === "level" ? save.stars[cur] : save.daily[dayKey()];
+  $("resStats").innerHTML = [["Level", name], ["Stardust this throw", `${n} of 3`], ["Best", `${best} of 3`], ["Throws", throwN]].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join("");
+  $("resTip").textContent = n < 3 ? "Same aim, a touch more or less power, often picks up the dust you missed. Your last path stays as a faint line." : "";
+  const next = mode === "level" && cur + 1 < ALL.length;
+  $("again").textContent = next ? "Next level" : mode === "daily" ? "Throw again" : "Play again";
+  $("again").dataset.next = next ? "1" : "";
+  $("retry").hidden = n === 3;
+  showOnly("result"); setTimeout(() => $("again").focus({ preventScroll: true }), 40); refreshMenu();
+}
+function step(dt) {
+  t += dt;
+  if (state === "fly" || state === "end") {
+    if (state === "fly") {
+      const sp = ffHeld || held.has("KeyF") ? FAST : 1; flyT = Math.min(fly.r.t, flyT + dt * sp);
+      fly.dustAt.forEach((ta, i) => { if (!fly.got[i] && flyT >= ta) { fly.got[i] = true; burst(L.dust[i].x, L.dust[i].y, GOLD, 12); sfx.dust(fly.got.filter(Boolean).length); hud(); } });
+      while (fly.warped < fly.warpAt.length && flyT >= fly.warpAt[fly.warped]) { fly.warped++; sfx.warp(); }
+      if (flyT >= fly.r.t) finish();
+    } else {
+      endT += dt;
+      if (endRes === "win" ? endT > 1.1 : endT > 0.95) { if (mode === "demo") demoNext(); else if (endRes === "win") showResult(); else retry(); }
+    }
+  }
+  if (state === "aim" || state === "menu") aimKeys(dt);
+  if (mode === "demo") demoTick(dt);
+  bodiesAt(worldT());
+  for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 1 - dt * 2.5; s.vy *= 1 - dt * 2.5; s.life -= dt; }
+  if (sparks.length) sparks = sparks.filter((s) => s.life > 0);
+  flash = Math.max(0, flash - dt * 1.6);
+  bannerTick(dt);
+}
+function burst(x, y, c, n) { if (CALM()) n = Math.ceil(n / 3); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 0.6 + Math.random() * 2.4; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.6, c }); } }
+// the comet's place on its path at time tq (between recorded steps)
+function cometAt(tq) {
+  if (!fly) return { x: L.pad.x, y: L.pad.y, k: 0 };
+  const pts = fly.pts; let k = fly.k; if (!pts[k] || pts[k][2] > tq) k = 0;
+  for (let j = k + 1; j < pts.length; j++) { const p = pts[j]; if (!p) continue; if (p[2] > tq) break; k = j; }
+  fly.k = k; const p = pts[k]; return { x: p[0], y: p[1], k };
+}
+// the first second of the path, for the aim you have now
+function aimPreview() {
+  const key = `${ang.toFixed(5)},${pow.toFixed(4)},${cur},${mode}`; if (key === prevKey) return preview; prevKey = key;
+  preview = simulate(L, ang, pow, { path: true, every: 3, tEnd: SHOW }).path; return preview;
+}
+
+// ---------- the attract mode: the menu shows a level thrown well ----------
+let demo = null;
+function demoStart() { mode = "demo"; demo = { i: (demo ? demo.i + 1 : 0) % 6, wait: 0.9 }; const lv = ALL[[0, 6, 12, 18, 3, 9][demo.i]]; loadLevel(lv); ang = lv.L.sol[0] * D2R; pow = lv.L.sol[1]; state = "menu"; }
+function demoTick(dt) { if (!demo) return; if (state === "menu") { demo.wait -= dt; if (demo.wait <= 0) { state = "aim"; launch(); throwN = 0; } } }
+function demoNext() { demoStart(); }
+
+// ---------- input: drag to pull back, release to throw; keys and buttons to fine-tune ----------
+const held = new Set(), heldT = {};
+const AIMK = { ArrowLeft: [-1, 0], KeyQ: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyE: [1, 0], KeyD: [1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] };
+const fine = () => held.has("ShiftLeft") || held.has("ShiftRight");
+function nudge(code, k = 1) { const d = AIMK[code]; if (!d) return; const f = fine(); ang += d[0] * (f ? 0.1 : 0.5) * D2R * k; pow = clamp(pow + d[1] * (f ? 0.002 : 0.01) * k, PMIN, 1); }
+function aimKeys(dt) { if (state !== "aim" || mode === "demo") return; for (const c of held) if (AIMK[c] && t - heldT[c] > 0.32) nudge(c, dt * 14 * Math.min(3, 1 + (t - heldT[c] - 0.32) * 1.5)); }
+addEventListener("keydown", (e) => {
+  if (e.target.closest && e.target.closest("#am-root")) return;
+  if ((e.code === "Escape" || e.code === "KeyP") && (state === "aim" || state === "fly" || state === "end") && mode !== "demo") { e.preventDefault(); setPaused(!paused); return; }
+  if (paused || mode === "demo" || !(state === "aim" || state === "fly" || state === "end")) return;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") held.add(e.code);
+  if (AIMK[e.code]) { e.preventDefault(); if (!held.has(e.code)) { held.add(e.code); heldT[e.code] = t; if (state === "aim") nudge(e.code); } audioInit(); }
+  if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (e.repeat) return; if (state === "aim") launch(); else retry(); }
+  if (e.code === "KeyR" || e.code === "KeyB") { e.preventDefault(); retry(); }
+  if (e.code === "KeyF") { e.preventDefault(); held.add("KeyF"); }
+});
+addEventListener("keyup", (e) => { held.delete(e.code); });
+addEventListener("blur", () => { held.clear(); drag = null; ffHeld = false; });
+let drag = null;
+const pullFull = () => clamp(Math.min(W, H) * 0.34, 120, 260), PULLMIN = 14;
+addEventListener("pointerdown", (e) => {
+  if (paused || mode === "demo" || e.target.closest("button, .overlay, #am-root")) return;
+  audioInit();
+  if (state === "aim") { drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, a0: ang, p0: pow }; }
+  else if (state === "fly") { ffHeld = true; drag = { id: e.pointerId, ff: true }; }
+});
+addEventListener("pointermove", (e) => {
+  if (!drag || drag.ff || e.pointerId !== drag.id || state !== "aim") return; drag.x = e.clientX; drag.y = e.clientY;
+  const dx = drag.x0 - drag.x, dy = drag.y0 - drag.y, L2 = Math.hypot(dx, dy);
+  if (L2 < PULLMIN) { ang = drag.a0; pow = drag.p0; return; }
+  ang = Math.atan2(dy, dx); pow = clamp(L2 / pullFull(), PMIN, 1);
+});
+const endDrag = (e) => { if (!drag || (e && e.pointerId !== drag.id)) return; const d = drag; drag = null;
+  if (d.ff) { ffHeld = false; return; }
+  if (state !== "aim") return;
+  if (Math.hypot(d.x0 - d.x, d.y0 - d.y) >= PULLMIN && e.type === "pointerup") launch(); else { ang = d.a0; pow = d.p0; } };
+addEventListener("pointerup", endDrag); addEventListener("pointercancel", endDrag);
+// touch buttons: hold to keep turning
+for (const b of document.querySelectorAll(".tc[data-key]")) {
+  const code = b.dataset.key, up = () => { held.delete(code); };
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (state !== "aim") return; held.add(code); heldT[code] = t; nudge(code); audioInit(); });
+  b.addEventListener("pointerup", up); b.addEventListener("pointerleave", up); b.addEventListener("pointercancel", up);
+  b.addEventListener("click", (e) => { if (e.detail === 0 && state === "aim") nudge(code); });   // a keyboard or controller press
+}
+$("tcGo").addEventListener("click", () => launch());
+const ffOn = (on) => (e) => { e.preventDefault(); e.stopPropagation(); ffHeld = on; };
+$("ffBtn").addEventListener("pointerdown", ffOn(true)); $("ffBtn").addEventListener("pointerup", ffOn(false)); $("ffBtn").addEventListener("pointerleave", ffOn(false)); $("ffBtn").addEventListener("pointercancel", ffOn(false));
+
+// ---------- banners, the HUD, the screens ----------
+const bannerQ = []; let bannerT = 0;
+function banner(txt, color = "#4fd2ff", subtxt = "") { bannerQ.push({ txt, color, subtxt }); if (bannerQ.length > 2) bannerQ.splice(0, 1); bannerT = Math.min(bannerT, 0.25); }
+function bannerTick(dt) { bannerT -= dt; if (bannerT <= 0 && bannerQ.length) { const b = bannerQ.shift(); showBanner(b.txt, b.color, b.subtxt); bannerT = 1.2; } }
+function showBanner(txt, color, subtxt) { const el = $("banner"); el.querySelector("b").textContent = txt; el.querySelector("span").textContent = subtxt || ""; el.style.setProperty("--bc", color); el.hidden = false; el.className = ""; void el.offsetWidth; el.className = "go"; clearTimeout(showBanner.h); showBanner.h = setTimeout(() => (el.hidden = true), 2000); }
+const starsHtml = (n) => [0, 1, 2].map((i) => `<i class="st${i < n ? " on" : ""}"></i>`).join("");
+function hud() {
+  if (mode === "demo") return;
+  $("lNum").textContent = mode === "level" ? ALL[cur].id : "Daily"; $("lName").textContent = mode === "level" ? ALL[cur].name : "Daily orbit";
+  const got = fly ? fly.got.filter(Boolean).length : 0; $("dStars").innerHTML = starsHtml(got); $("dStars").setAttribute("aria-label", `${got} of 3 stardust`);
+  const best = mode === "level" ? save.stars[cur] : save.daily[dayKey()];
+  $("dSub").textContent = `Throw ${Math.max(1, throwN + (state === "aim" ? 1 : 0))}${best !== undefined ? ` · best ${best}★` : ""}`;
+}
+function controls() {
+  const playing = !paused && mode !== "demo" && (state === "aim" || state === "fly" || state === "end");
+  $("tcRow").hidden = !(playing && TOUCH && state === "aim"); $("ffBtn").hidden = !(playing && TOUCH && state === "fly");
+  $("hint").hidden = !(playing && !TOUCH); $("hint").textContent = state === "aim" ? "Drag back and let go · Arrows fine-tune · Space throws" : "Hold F to speed up · R throws again";
+}
+function showOnly(id) { for (const o of ["menu", "pauseMenu", "result"]) $(o).hidden = o !== id; if (id) { $("banner").hidden = true; bannerQ.length = 0; } }
+function toMenu() { paused = false; showOnly("menu"); $("hud").hidden = true; $("pauseBtn").hidden = true; $("retryBtn").hidden = true; demoStart(); controls(); refreshMenu(); if (window.ArcadeSound) window.ArcadeSound.pause(false); }
+function setPaused(on) {
+  if (mode === "demo" || !(state === "aim" || state === "fly" || state === "end")) return; paused = on; $("pauseMenu").hidden = !on; drag = null; held.clear(); ffHeld = false; controls();
+  if (window.ArcadeSound) window.ArcadeSound.pause(on);
+  if (on) {
+    const best = mode === "level" ? save.stars[cur] : save.daily[dayKey()];
+    $("pauseStats").innerHTML = [["Level", mode === "level" ? `${ALL[cur].id} ${ALL[cur].name}` : "Daily orbit"], ["Throws", throwN], ["Best", best !== undefined ? `${best} of 3 stars` : "Not through yet"]].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join("");
+    setTimeout(() => $("resume").focus({ preventScroll: true }), 30);
+  }
+}
+function refreshMenu() {
+  const total = Object.values(save.stars).reduce((a, b) => a + b, 0);
+  $("bestLine").hidden = !save.throws; if (save.throws) $("bestLine").textContent = `${total} of ${ALL.length * 3} stars · ${save.throws} throws`;
+  $("how").innerHTML = `<b>${TOUCH ? "Drag back" : "Drag back"}</b> anywhere and <b>let go</b> to throw: the longer the pull, the harder the throw. ${TOUCH ? "The buttons at the bottom <b>turn</b> and <b>power</b> your aim in small steps." : "<b>Arrows</b> fine-tune (hold <b>Shift</b> for tiny steps) and <b>Space</b> throws. A controller works too."}`
+    + ` Only the <b>first second</b> of the path is shown. Reach the <b>wormhole</b>; take all three <b>stardust</b> for three stars. Keep clear of <b>sun coronas</b>.`;
+  $("levels").innerHTML = SECTORS.map((s, si) => { const got = s.levels.reduce((a, _, li) => a + (save.stars[si * 6 + li] || 0), 0);
+    return `<div class="sec"><h3>${s.name}<span>${got} of 18 ★</span></h3><div class="lrow">` + s.levels.map((lv, li) => { const i = si * 6 + li, lock = i >= save.unlocked, st = save.stars[i];
+      return `<button class="lvl${i === save.unlocked - 1 ? " cur" : ""}" data-l="${i}"${lock ? " disabled" : ""} aria-label="Level ${si + 1}-${li + 1}, ${lv.name}${lock ? ", locked" : st !== undefined ? `, ${st} of 3 stars` : ""}"><b>${si + 1}-${li + 1}</b><span class="stars">${lock ? "" : starsHtml(st || 0)}</span></button>`; }).join("") + "</div></div>"; }).join("");
+  const db = save.daily[dayKey()]; $("dailyBtn").textContent = db !== undefined ? `Daily orbit · ${db}★` : "Daily orbit";
+  const nx = Math.min(save.unlocked - 1, ALL.length - 1); $("playBtn").textContent = save.throws ? `Play ${ALL[nx].id} ${ALL[nx].name}` : "Play"; $("playBtn").dataset.l = nx;
+}
+
+// ---------- the view: the whole field, scaled to fit between the HUD and the controls ----------
+const canvas = $("c"), g = canvas.getContext("2d");
+let W = 0, H = 0, DPR = 1; const view = { s: 40, ox: 0, oy: 0 };
+function layout() {
+  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const top = 62, bot = TOUCH ? 70 : 52, side = 10;
+  view.s = Math.max(8, Math.min((W - side * 2) / FW, (H - top - bot) / FH)); view.ox = (W - FW * view.s) / 2; view.oy = top + (H - top - bot - FH * view.s) / 2;
+  makeStars();
+}
+const SX = (x) => view.ox + x * view.s, SY = (y) => view.oy + y * view.s;
+let stars = [];
+function makeStars() { let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647); stars = []; const n = Math.round(W * H / 2400); for (let i = 0; i < n; i++) stars.push({ x: R() * W, y: R() * H, r: R() < 0.1 ? 1.4 : 0.5 + R() * 0.6, a: 0.25 + R() * 0.6, tw: R() * TAU }); }
+const D3 = () => !!(window.SL3D && window.SL3D.ok);
+const PLANETC = [[80, 150, 255], [70, 220, 200], [170, 120, 255], [255, 120, 170]];
+function draw() {
+  bodiesAt(worldT());
+  if (D3()) { g.clearRect(0, 0, W, H); window.SL3D.render(frameDt); drawPaths(); drawOverlay(); return; }
+  g.fillStyle = "#03030c"; g.fillRect(0, 0, W, H);
+  const neb = g.createRadialGradient(W * 0.3, H * 0.25, 0, W * 0.3, H * 0.25, Math.max(W, H) * 0.7); neb.addColorStop(0, "rgba(40,30,90,.35)"); neb.addColorStop(1, "rgba(3,3,12,0)"); g.fillStyle = neb; g.fillRect(0, 0, W, H);
+  for (const s of stars) { g.fillStyle = `rgba(220,230,255,${s.a * (0.75 + 0.25 * Math.sin(t * 1.3 + s.tw))})`; g.fillRect(s.x, s.y, s.r, s.r); }
+  if (!L) return;
+  const s = view.s;
+  // the field's edge: leave it and the comet is lost
+  g.strokeStyle = "rgba(120,170,255,.16)"; g.lineWidth = 1; g.setLineDash([3, 7]); g.strokeRect(SX(0), SY(0), FW * s, FH * s); g.setLineDash([]);
+  // warp gates
+  L.gates.forEach((gt, gi) => { for (const p of [gt.a, gt.b]) ring(SX(p.x), SY(p.y), GATER * s, MINT, t * 2 * (gi ? -1 : 1)); g.strokeStyle = css(MINT, 0.12); g.setLineDash([2, 8]); g.beginPath(); g.moveTo(SX(gt.a.x), SY(gt.a.y)); g.lineTo(SX(gt.b.x), SY(gt.b.y)); g.stroke(); g.setLineDash([]); });
+  // the wormhole
+  ring(SX(L.hole.x), SY(L.hole.y), HOLER * s, MAG, -t * 1.6, true);
+  // bodies
+  L.bodies.forEach((b, i) => {
+    const X = SX(bp[i].x), Y = SY(bp[i].y), r = b.r * s;
+    if (b.kind === "moon") { const p = L.bodies[b.of]; g.strokeStyle = "rgba(200,210,255,.14)"; g.setLineDash([2, 6]); g.beginPath(); g.arc(SX(p.x), SY(p.y), b.R * s, 0, TAU); g.stroke(); g.setLineDash([]); }
+    if (b.kind === "sun") {
+      const gl = g.createRadialGradient(X, Y, r * 0.5, X, Y, r * 2.6); gl.addColorStop(0, "rgba(255,170,70,.55)"); gl.addColorStop(0.5, "rgba(255,110,40,.16)"); gl.addColorStop(1, "rgba(255,90,30,0)"); g.fillStyle = gl; g.beginPath(); g.arc(X, Y, r * 2.6, 0, TAU); g.fill();
+      g.strokeStyle = "rgba(255,150,60,.75)"; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.arc(X, Y, hitR(b) * s, 0, TAU); g.stroke(); g.setLineDash([]);   // the corona: touch it and you burn
+      const gr = g.createRadialGradient(X - r * 0.3, Y - r * 0.3, 0, X, Y, r); gr.addColorStop(0, "#fff6d0"); gr.addColorStop(0.5, "#ffc24a"); gr.addColorStop(1, "#ff7a1e"); g.fillStyle = gr; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.fill();
+    } else if (b.kind === "hole") {
+      const gl = g.createRadialGradient(X, Y, r, X, Y, r * 3.4); gl.addColorStop(0, "rgba(154,107,255,.6)"); gl.addColorStop(0.35, "rgba(255,79,184,.18)"); gl.addColorStop(1, "rgba(80,40,160,0)"); g.fillStyle = gl; g.beginPath(); g.arc(X, Y, r * 3.4, 0, TAU); g.fill();
+      for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(200,170,255,${0.35 - k * 0.09})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(X, Y, r * (1.6 + k * 0.55), r * (0.55 + k * 0.2), t * 0.3 + k, 0, TAU); g.stroke(); }
+      g.fillStyle = "#000"; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.fill(); g.strokeStyle = "rgba(230,210,255,.85)"; g.lineWidth = 1.5; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.stroke();
+    } else {
+      const c = b.kind === "moon" ? [190, 195, 215] : PLANETC[i % PLANETC.length];
+      const gr = g.createRadialGradient(X - r * 0.35, Y - r * 0.4, r * 0.1, X, Y, r); gr.addColorStop(0, css(c.map((v) => Math.min(255, v + 70)))); gr.addColorStop(0.65, css(c)); gr.addColorStop(1, css(c.map((v) => v * 0.28))); g.fillStyle = gr; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.fill();
+      if (b.kind === "planet") { g.save(); g.beginPath(); g.arc(X, Y, r, 0, TAU); g.clip(); g.fillStyle = "rgba(255,255,255,.08)"; for (let k = -2; k <= 2; k++) g.fillRect(X - r, Y + k * r * 0.36 - r * 0.07, r * 2, r * 0.13); g.restore(); }
+      else { g.fillStyle = "rgba(60,60,80,.45)"; for (const [a, d, cr] of [[0.6, 0.4, 0.25], [2.4, 0.5, 0.2], [4.2, 0.3, 0.17]]) { g.beginPath(); g.arc(X + Math.cos(a) * d * r, Y + Math.sin(a) * d * r, cr * r, 0, TAU); g.fill(); } }
+      g.strokeStyle = css(c, 0.5); g.lineWidth = 1; g.beginPath(); g.arc(X, Y, r + 1.5, 0, TAU); g.stroke();
+    }
+  });
+  // stardust
+  L.dust.forEach((d, i) => { const got = fly && fly.got[i]; if (got) return; dustMark(SX(d.x), SY(d.y), DUSTR * s, i); });
+  // the cradle
+  const PX = SX(L.pad.x), PY = SY(L.pad.y); g.fillStyle = "#1a1f3a"; g.beginPath(); g.arc(PX, PY, s * 0.48, 0, TAU); g.fill(); g.strokeStyle = css(MINT, 0.8); g.lineWidth = 2; g.beginPath(); g.arc(PX, PY, s * 0.48, 0, TAU); g.stroke();
+  g.fillStyle = "#06070f"; g.beginPath(); g.arc(PX, PY, s * 0.22, 0, TAU); g.fill();
+  drawPaths();
+  // the comet
+  const cm = state === "fly" || state === "end" ? cometAt(flyT) : { x: L.pad.x, y: L.pad.y };
+  if (state !== "end") comet(SX(cm.x), SY(cm.y));
+  g.globalCompositeOperation = "lighter";
+  for (const p of sparks) { g.fillStyle = css(p.c, clamp(p.life * 1.6, 0, 1)); g.fillRect(SX(p.x) - 1.5, SY(p.y) - 1.5, 3, 3); }
+  g.globalCompositeOperation = "source-over";
+  drawOverlay();
+}
+function ring(X, Y, r, c, rot, swirl) {
+  g.save(); g.globalCompositeOperation = "lighter";
+  const gl = g.createRadialGradient(X, Y, r * 0.2, X, Y, r * 1.5); gl.addColorStop(0, css(c, swirl ? 0.45 : 0.25)); gl.addColorStop(1, css(c, 0)); g.fillStyle = gl; g.beginPath(); g.arc(X, Y, r * 1.5, 0, TAU); g.fill();
+  g.strokeStyle = css(c, 0.95); g.lineWidth = 2.2; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.stroke();
+  g.lineWidth = 1.6; for (let k = 0; k < (swirl ? 4 : 3); k++) { const a = rot + k * TAU / (swirl ? 4 : 3); g.strokeStyle = css(c, 0.6); g.beginPath(); g.arc(X, Y, r * 0.62, a, a + 1.1); g.stroke(); }
+  g.restore();
+}
+function dustMark(X, Y, r, i) {
+  g.save(); g.globalCompositeOperation = "lighter"; const p = 0.8 + 0.2 * Math.sin(t * 3 + i * 2);
+  const gl = g.createRadialGradient(X, Y, 0, X, Y, r * 1.3); gl.addColorStop(0, css(GOLD, 0.7 * p)); gl.addColorStop(1, css(GOLD, 0)); g.fillStyle = gl; g.beginPath(); g.arc(X, Y, r * 1.3, 0, TAU); g.fill();
+  g.translate(X, Y); g.rotate(t * 0.8 + i); g.fillStyle = "#fff4c8"; g.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.18 : r * 0.62; g.lineTo(Math.cos(k * Math.PI / 4) * rr, Math.sin(k * Math.PI / 4) * rr); } g.closePath(); g.fill();
+  g.restore();
+}
+function comet(X, Y) {
+  const s = view.s; g.save(); g.globalCompositeOperation = "lighter";
+  const gl = g.createRadialGradient(X, Y, 0, X, Y, s * 0.6); gl.addColorStop(0, "rgba(200,245,255,.9)"); gl.addColorStop(0.3, "rgba(79,210,255,.4)"); gl.addColorStop(1, "rgba(79,210,255,0)"); g.fillStyle = gl; g.beginPath(); g.arc(X, Y, s * 0.6, 0, TAU); g.fill();
+  g.fillStyle = "#ffffff"; g.beginPath(); g.arc(X, Y, Math.max(2.5, CR * s * 0.9), 0, TAU); g.fill(); g.restore();
+}
+// the comet's tail, the last throw as a faint line, the shown start of the next one, the pull
+function drawPaths() {
+  if (!L) return; const s = view.s;
+  const line = (pts, col, w, from = 0, to = Infinity) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); let pen = false; for (const p of pts) { if (!p) { pen = false; continue; } if (p[2] < from) continue; if (p[2] > to) break; if (pen) g.lineTo(SX(p[0]), SY(p[1])); else { g.moveTo(SX(p[0]), SY(p[1])); pen = true; } } g.stroke(); };
+  g.save(); g.lineCap = "round"; g.lineJoin = "round";
+  if (ghost && (state === "aim")) { g.setLineDash([2, 6]); line(ghost, "rgba(200,220,255,.28)", 1.5); g.setLineDash([]); }
+  if (fly && (state === "fly" || state === "end")) { g.globalCompositeOperation = "lighter"; for (let k = 0; k < 4; k++) line(fly.pts, `rgba(79,210,255,${0.1 + k * 0.08})`, (4 - k) * 2, flyT - 0.5 + k * 0.1, flyT); g.globalCompositeOperation = "source-over"; }
+  if (state === "aim" || (state === "menu" && mode === "demo")) {
+    const pv = aimPreview(); g.globalCompositeOperation = "lighter";
+    for (let i = 1; i < pv.length; i += 2) { const p = pv[i]; if (!p) continue; const k = 1 - p[2] / SHOW; g.fillStyle = `rgba(220,245,255,${0.25 + 0.65 * k})`; g.beginPath(); g.arc(SX(p[0]), SY(p[1]), 1.2 + 1.6 * k, 0, TAU); g.fill(); }
+    g.globalCompositeOperation = "source-over";
+    // the aim: an arrow from the cradle, as long as the throw is strong
+    const PX = SX(L.pad.x), PY = SY(L.pad.y), len = s * (0.7 + pow * 1.6), ex = PX + Math.cos(ang) * len, ey = PY + Math.sin(ang) * len;
+    g.strokeStyle = "rgba(255,210,63,.85)"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(PX + Math.cos(ang) * s * 0.5, PY + Math.sin(ang) * s * 0.5); g.lineTo(ex, ey); g.stroke();
+    g.fillStyle = "rgba(255,210,63,.95)"; g.beginPath(); g.moveTo(ex + Math.cos(ang) * 8, ey + Math.sin(ang) * 8); g.lineTo(ex + Math.cos(ang + 2.4) * 8, ey + Math.sin(ang + 2.4) * 8); g.lineTo(ex + Math.cos(ang - 2.4) * 8, ey + Math.sin(ang - 2.4) * 8); g.closePath(); g.fill();
+    if (mode !== "demo") { g.fillStyle = "rgba(255,240,200,.9)"; g.font = "700 12px Jost, sans-serif"; g.textAlign = "center"; const deg = ((-ang / D2R) % 360 + 360) % 360;
+      g.fillText(`${deg.toFixed(1)}°  ·  ${Math.round(pow * 100)}%`, PX, Math.min(H - 8, PY + s * 0.9 + 12)); }
+  }
+  if (drag && !drag.ff && state === "aim") { const dx = drag.x - drag.x0, dy = drag.y - drag.y0; g.strokeStyle = "rgba(200,230,255,.35)"; g.setLineDash([4, 5]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(drag.x0, drag.y0); g.lineTo(drag.x, drag.y); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "rgba(200,230,255,.5)"; g.beginPath(); g.arc(drag.x0, drag.y0, 5, 0, TAU); g.fill(); if (Math.hypot(dx, dy) < PULLMIN) { g.strokeStyle = "rgba(200,230,255,.3)"; g.beginPath(); g.arc(drag.x0, drag.y0, PULLMIN, 0, TAU); g.stroke(); } }
+  g.restore();
+}
+function drawOverlay() { if (flash > 0) { g.fillStyle = `rgba(255,120,220,${flash * (CALM() ? 0.12 : 0.3)})`; g.fillRect(0, 0, W, H); } }
+
+// ---------- sound: real recorded effects from the SoundWeaver library ----------
+let AC = null;
+function audioInit() { if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+const sfxOn = () => !window.ArcadeSound || window.ArcadeSound.sfx;
+const SW = (id, gn = 1, rate = 1) => { if (window.NASFX && sfxOn() && mode !== "demo") window.NASFX.play(id, gn, rate); };
+const sfx = {
+  launch(p) { SW("whoosh-short", 0.6 + p * 0.5, 0.85 + p * 0.3); },
+  dust(n) { SW("coin-collect", 0.8, [1, 1.12, 1.26][n - 1] || 1); },
+  warp() { SW("transition-glide", 0.9, 1.2); },
+  win(n) { SW("level-up", 0.9); if (n === 3) setTimeout(() => SW("achievement", 0.9), 380); },
+  fail(res) { if (res === "burn") SW("warning-buzz", 0.6); else if (res === "lost" || res === "drift") SW("swipe", 0.6, 0.8); else SW("error-soft-thud", 0.9); },
+  ui() { SW("click-soft-tap", 0.7); },
+};
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".cta, .lvl, #pauseBtn, #retryBtn")) sfx.ui(); });
+
+// ---------- buttons ----------
+$("playBtn").addEventListener("click", () => startLevel(+$("playBtn").dataset.l || 0));
+$("dailyBtn").addEventListener("click", startDaily);
+$("levels").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b || b.disabled) return; startLevel(+b.dataset.l); });
+$("pauseBtn").addEventListener("click", () => setPaused(true));
+$("retryBtn").addEventListener("click", () => retry());
+$("resume").addEventListener("click", () => setPaused(false));
+$("toMenu").addEventListener("click", () => { paused = false; $("pauseMenu").hidden = true; toMenu(); });
+$("again").addEventListener("click", () => { if ($("again").dataset.next) startLevel(cur + 1); else if (mode === "daily") startDaily(); else startLevel(cur); });
+$("retry").addEventListener("click", () => { const keep = [ang, pow, fly && fly.pts]; startLevel(cur); [ang, pow] = keep; ghost = keep[2]; });
+$("resMenu").addEventListener("click", toMenu);
+document.addEventListener("visibilitychange", () => { if (document.hidden && !paused && mode !== "demo" && (state === "aim" || state === "fly" || state === "end")) setPaused(true); });
+addEventListener("arcademusicpanel", (e) => { if (e.detail.open && !paused && mode !== "demo" && (state === "aim" || state === "fly" || state === "end")) setPaused(true); });
+addEventListener("resize", layout);
+if (window.ArcadeSound) window.ArcadeSound.style("cosmic");   // this game's soundtrack: cosmic disco
+
+// ---------- the loop ----------
+let last = performance.now(), simOn = false;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(1 / 30, Math.max(0, (now - last) / 1000)); last = now; frameDt = dt;
+  if (!simOn && !paused) step(dt);
+  draw();
+}
+layout(); toMenu();
+requestAnimationFrame(frame);
+window.SLS = { view, FW, FH, CR, DUSTR, HOLER, GATER, hitR, bodyAt, cometAt, aimPreview,
+  get L() { return L; }, get bp() { return bp; }, get state() { return state; }, get mode() { return mode; }, get fly() { return fly; }, get flyT() { return flyT; }, get t() { return t; },
+  get ang() { return ang; }, get pow() { return pow; }, get endRes() { return endRes; }, get sparks() { return sparks; }, get flash() { return flash; } };
+if (DEBUG) window.__SL = { ALL, LEVELS, save, simulate, startLevel, startDaily, launch, retry, toMenu, setPaused, step, layout, draw, finish,
+  setAim(a, p) { ang = a * D2R; pow = p; }, get state() { return state; }, get fly() { return fly; }, get flyT() { return flyT; }, get endRes() { return endRes; }, set simOn(v) { simOn = v; } };
+// a still for the cover: #debug-shot=<level index>,<seconds into the winning throw>
+{ const m = /debug-shot=(\d+),([\d.]+)/.exec(location.hash); if (m) { const i = +m[1], sec = +m[2]; setTimeout(() => { startLevel(i); showOnly(null); $("banner").hidden = true; bannerQ.length = 0; ang = ALL[i].L.sol[0] * D2R; pow = ALL[i].L.sol[1]; launch(); simOn = true; let left = sec; while (left > 0) { step(1 / 60); left -= 1 / 60; } $("hud").hidden = true; $("pauseBtn").hidden = true; $("retryBtn").hidden = true; $("hint").hidden = true; $("tcRow").hidden = true; $("ffBtn").hidden = true; document.querySelector(".hbtns").hidden = true; }, 300); } }
+</script>
+<script>window.ArcadePad = { a: "Space", b: "KeyR", x: "ShiftLeft", rt: "KeyF", repeat: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], menu: ".cta, .lvl, [data-gfx]" };   // controller: the stick aims (X for tiny steps), A throws, B throws again, RT speeds up, Start pauses</script>
+<script>
+if (window.NAGFX && window.NAGFX.is3D) import("./js/hd.js").then((m) => { window.SL3D = m.attach(window.SLS); }).catch((e) => { console.warn("3D mode unavailable:", e); window.NAGFX.fallback(String((e && e.message) || e)); });
+if (window.NAGFX) { window.NAGFX.mountRow("#menu"); window.NAGFX.mountRow("#pauseMenu"); }
+</script>
