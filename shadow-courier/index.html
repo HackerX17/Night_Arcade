@@ -1085,11 +1085,13 @@ let state = "menu", mode = "district", dist = 0, map = null, paused = false, T =
 let cx = 0, cy = 0, vx = 0, vy = 0, face = -Math.PI / 2, moveMode = "still", meter = 0, litNow = 0, litSrc = 0, sinceLit = 9, dashT = 0, dashCD = 0, inv = 0;
 let lives = LIVES, spots = 0, drops = 0, elapsed = 0, check = null, over = null, flash = 0, shake = 0, par = 0, steps = 0, sparks = [], trail = [];
 let camX = 0, camY = 0;
+// keep the view on the city: never show more than half a tile of empty dark past its edge (a small city is centred)
+const camLim = (v, n, px) => { const half = px / 2 / view.s, lo = half - 0.5, hi = n + 0.5 - half; return lo > hi ? n / 2 : clamp(v, lo, hi); };
 const litOut = { src: 0 };
 function districtD(i) { return i / (DISTRICTS.length - 1); }
 function load(m, i, sd, d) {
   mode = m; dist = i; map = genMap(sd, d); T = 0; elapsed = 0; meter = 0; lives = LIVES; spots = 0; drops = 0; dashT = 0; dashCD = 0; inv = 0; flash = 0; shake = 0; sparks = []; trail = [];
-  cx = map.start.x; cy = map.start.y; vx = vy = 0; face = -Math.PI / 2; check = { x: cx, y: cy }; over = null; camX = cx; camY = cy - 2; steps = 0;
+  cx = map.start.x; cy = map.start.y; vx = vy = 0; face = -Math.PI / 2; check = { x: cx, y: cy }; over = null; camX = camLim(cx, map.w, W); camY = camLim(cy - 2, map.h, H); steps = 0;
   const pr = planRun(map); par = pr.ok ? Math.ceil(pr.T * 1.6 / 5) * 5 : 0; return pr;
 }
 const dailySeed = () => { const dt = new Date(); return dt.getFullYear() * 10000 + (dt.getMonth() + 1) * 100 + dt.getDate(); };
@@ -1204,7 +1206,7 @@ function update(dt) {
   }
   // the camera: follows you, a little ahead of where you face
   const lead = state === "play" || state === "menu" ? 1.2 : 0, gx = cx + Math.cos(face) * lead, gy = cy + Math.sin(face) * lead - 0.6;
-  camX += (gx - camX) * Math.min(1, dt * 4); camY += (gy - camY) * Math.min(1, dt * 4);
+  camX += (camLim(gx, map.w, W) - camX) * Math.min(1, dt * 4); camY += (camLim(gy, map.h, H) - camY) * Math.min(1, dt * 4);
   bannerTick(dt); updateHud();
 }
 
@@ -1497,7 +1499,11 @@ if (DEBUG) window.__SC = { save, genMap, planRoute, planRun, lightAt, load, star
   get moveMode() { return moveMode; }, get dashCD() { return dashCD; }, get face() { return face; }, get stick() { return stick; }, get im() { return im; }, get sneakKey() { return sneakKey; }, get mode() { return mode; }, get dist() { return dist; },
   input(x, y, m, sneak) { ix = x; iy = y; im = m; sneakKey = !!sneak; }, dash() { dashReq = true; }, sim(on) { simOn = on; }, run(sec) { for (let i = 0; i < Math.round(sec * 60); i++) update(1 / 60); } };
 if (DEBUG && /debug-shot/.test(location.hash)) {   // a still for the cover: the courier waiting in an alley's shadow while a searchlight sweeps the street and a drone passes
-  simOn = true; startDistrict(9); $("banner").hidden = true; bannerQ.length = 0; $("hint").hidden = true;
+  // #debug-shot=<district>,<seconds>: play the planned route that long, then freeze
+  const [di, sec] = (location.hash.split("=")[1] || "9,0").split(",").map(Number);
+  simOn = true; const pr = load("district", di, DISTRICTS[di].seed, districtD(di)); go(DISTRICTS[di].name, "");
+  let li = 0; for (let f = 0; pr.ok && f < sec * 60; f++) { const leg = pr.legs[li]; if (!leg) break; follow(leg.path, T); update(1 / 60); if (map.doors[leg.door].done) li++; }
+  ix = iy = im = 0; $("banner").hidden = true; bannerQ.length = 0; $("hint").hidden = true; hintT = 0;
   updateHud();
 }
 </script>
