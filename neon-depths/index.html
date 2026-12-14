@@ -1353,11 +1353,11 @@ function toMenu() { state = "menu"; R = null; setPlayUI(false); showOnly("menu")
 function setPaused(on) { if (on && state !== "run") return; if (!on && state !== "pause") return; state = on ? "pause" : "run"; showOnly(on ? "pauseMenu" : null); }
 function refreshMenu() {
   dailyNow();
-  $("record").innerHTML = save.best ? `Deepest dive: floor <b>${save.best}</b> · best score <b>${save.bestScore}</b>` : "Your first dive. Most people reach floor 4 or 5 at first.";
+  $("record").innerHTML = save.best ? `Deepest dive: floor <b>${save.best}</b> · best score <b>${save.bestScore}</b>` : "Your first dive. Most people reach floor 5 or 6 at first.";
   $("dailySub").textContent = save.daily.best ? `Today's best: floor ${save.daily.best}` : "The same floors for everyone today";
   $("how").innerHTML = `${TOUCH ? "<b>Tap</b> a tile next to you to step there" : "Step with the <b>arrow keys</b> (or WASD), or click a tile"}. Walk into a monster to <b>hit it and shove it</b> one tile. ${TOUCH ? "Tap yourself" : "Press <b>Space</b>"} to wait a turn. <b>Red tiles</b> are where monsters will strike after your move: step off them, or shove a monster so its blow lands on another. Beat the one with the <b>gold sigil</b> to open the stairs.`;
   const box = $("legend");
-  if (!box.children.length) { box.innerHTML = Object.entries(MON).map(([id, M]) => `<li><canvas width="60" height="60" aria-hidden="true" data-m="${id}"></canvas><span><b>${M.name}</b> ${M.what}${M.dmg > 1 ? "" : ""}.${M.from > 1 ? ` From floor ${M.from}.` : ""}</span></li>`).join("");
+  if (!box.children.length) { box.innerHTML = Object.entries(MON).sort((a, b) => a[1].from - b[1].from).map(([id, M]) => `<li><canvas width="60" height="60" aria-hidden="true" data-m="${id}"></canvas><span><b>${M.name}</b> ${M.what}.${M.from > 1 ? ` From floor ${M.from}.` : ""}</span></li>`).join("");
     for (const c of box.querySelectorAll("canvas")) { const x = c.getContext("2d"); x.setTransform(2, 0, 0, 2, 0, 0); drawMon(x, c.dataset.m, 15, 15, 11, 0); } }
 }
 $("diveBtn").addEventListener("click", () => { SW("select-item", 0.45); begin(false); });
