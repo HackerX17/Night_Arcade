@@ -236,7 +236,7 @@ export function attach(S) {
         else { const h = 4 + p.h * 6; sheds.push({ x: p.x, y: 0.9 + h / 2, z: p.y, r: -p.a, sx: p.s * 1.6, sy: h, sz: p.s }); if (p.lit > 0.6) { lamp(p.x, h + 1.2, p.y, [255, 200, 140], 2.6); lights.push([p.x, p.y, 6, "255,200,140", 0.4]); } }
       }
       inst(box, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.35, envMapIntensity: 0.6, map: stoneTexture(128, { seed: 31, rows: 1, cols: 10, tint: [210, 210, 210] }) }), boxes);
-      inst(box, new THREE.MeshStandardMaterial({ color: 0x1a1d27, roughness: 0.7, metalness: 0.2, emissive: 0xffffff, emissiveMap: windowsTexture(128, 64, { seed: 9, cols: 10, rows: 3, density: 0.25 }), emissiveIntensity: 0.5 }), sheds);
+      inst(box, new THREE.MeshStandardMaterial({ color: 0x3a4050, roughness: 0.7, metalness: 0.2, envMapIntensity: 0.7, emissive: 0xffffff, emissiveMap: windowsTexture(128, 64, { seed: 9, cols: 10, rows: 3, density: 0.25 }), emissiveIntensity: 0.5 }), sheds);
       inst(craneGeo(), new THREE.MeshStandardMaterial({ color: 0x8a6a20, roughness: 0.6, metalness: 0.5, envMapIntensity: 0.7 }), cranes);
       for (let i = 0; i < C.n; i += 9) for (const s of [-1, 1]) { const o = s * (hw + 1.2); lights.push([C.x[i] + C.nx[i] * o, C.y[i] + C.ny[i] * o, 3, "255,170,90", 0.2]); if (i % 18 === 0) lamp(C.x[i] + C.nx[i] * o, 2.4, C.y[i] + C.ny[i] * o, [255, 170, 90], 1.6); }
     } else {   // canals: tall houses with lit windows, lanterns along both quays, and bridges across the water
@@ -248,7 +248,7 @@ export function attach(S) {
       const roofGeo = prismGeo();
       inst(roofGeo, new THREE.MeshStandardMaterial({ color: 0x15121c, roughness: 0.6, metalness: 0.2 }), roofs);
       const posts = [];
-      for (let i = 0; i < C.n; i += 6) for (const s of [-1, 1]) { const o = s * (hw + 1.0), x = C.x[i] + C.nx[i] * o, z = C.y[i] + C.ny[i] * o; posts.push({ x, y: 0.9 + 1.6, z, r: 0, sx: 0.14, sy: 3.2, sz: 0.14 }); lamp(x, 4.3, z, [255, 196, 96], 2.0); lights.push([x, z, 4, "255,196,96", 0.42]); }
+      for (let i = 0; i < C.n; i += 6) for (const s of [-1, 1]) { const o = s * (hw + 1.0), x = C.x[i] + C.nx[i] * o, z = C.y[i] + C.ny[i] * o; posts.push({ x, y: 0.9 + 1.6, z, r: 0, sx: 0.14, sy: 3.2, sz: 0.14 }); lamp(x, 4.3, z, [255, 196, 96], 1.25); lights.push([x, z, 4, "255,196,96", 0.42]); }
       inst(box, new THREE.MeshStandardMaterial({ color: 0x0d0e14, roughness: 0.4, metalness: 0.7 }), posts);
       // bridges: two arches spread around the lap, away from the start and the ramps
       const avoid = [0, ...C.ramps.map((r) => r.i)], picks = [];
@@ -367,7 +367,7 @@ export function attach(S) {
     return merge(p.map((g) => { g = g.toNonIndexed(); g.deleteAttribute("uv"); return g; })); })();
   const GLOWG = (() => { const p = [];
     for (const s of [-1, 1]) p.push(new THREE.BoxGeometry(3.0, 0.045, 0.02).translate(-0.35, 0.26, s * 0.93));             // side stripes
-    p.push(new THREE.TorusGeometry(0.27, 0.04, 6, 24).rotateY(Math.PI / 2).translate(-2.62, 0.05, 0));                    // nozzle ring
+    p.push(new THREE.CircleGeometry(0.2, 20).rotateY(-Math.PI / 2).translate(-2.66, 0.05, 0));                           // jet glow
     p.push(new THREE.BoxGeometry(0.06, 0.06, 1.05).translate(-1.86, 0.93, 0));                                            // wing light
     return merge(p.map((g) => { g = g.toNonIndexed(); g.deleteAttribute("uv"); return g; })); })();
   const trimM = new THREE.MeshStandardMaterial({ color: 0x0b0d14, roughness: 0.32, metalness: 0.75, envMapIntensity: 1.1 });
@@ -544,7 +544,7 @@ export function attach(S) {
     const pr = V.params; lapGlow = Math.max(0, lapGlow - dt * 1.6);
     pr.bloomK.value = (pref.fx === "soft" ? 0.36 : 0.48) + lapGlow * 0.25; pr.exposure.value = 1.0; pr.vig.value = 0.42; pr.grain.value = calm ? 0.006 : 0.011;
     const fl = (calm ? 0.25 : 1) * (S.flash || 0); pr.flash.value = fl * 0.22; if (fl > 0) pr.flashCol.value.setRGB(1, 0.36, 0.38);
-    pr.speed.value = calm || !P || S.demo || S.view === "map" ? 0 : P.boosting ? 0.55 : clamp((P.spd / S.WG.BOAT.top - 0.85) * 0.8, 0, 0.18);
+    pr.speed.value = calm || !P || S.demo || S.view === "map" ? 0 : P.boosting ? 0.28 : clamp((P.spd / S.WG.BOAT.top - 0.85) * 0.6, 0, 0.12);
     sky.position.copy(camera.position);
     V.render(scene, camera, dt);
   }
