@@ -1390,10 +1390,10 @@ function draw() {
   for (const u of C.buoys) { if (!near(u.x, u.y, 4)) continue; const gl = g.createRadialGradient(u.x, u.y, 0, u.x, u.y, 4); gl.addColorStop(0, "rgba(255,70,90,.4)"); gl.addColorStop(1, "rgba(255,70,90,0)"); g.fillStyle = gl; g.beginPath(); g.arc(u.x, u.y, 4, 0, TAU); g.fill();
     g.fillStyle = "#ff4660"; g.beginPath(); g.arc(u.x, u.y, WG.RULES.buoyR, 0, TAU); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(u.x, u.y, WG.RULES.buoyR * 0.45, 0, TAU); g.fill(); }
   // wakes: ribbons that widen and fade
-  g.globalCompositeOperation = "lighter"; g.lineCap = "round";
+  g.globalCompositeOperation = "lighter"; g.lineCap = "butt"; g.lineJoin = "round";
   for (const b of G.boats) { const W = b.wake, n = W.length; if (n < 2) continue; const c = b.col;
     for (let k = 1; k < n; k++) { const p = W[k - 1], q = W[k]; if (p.air || q.air) continue; const age = G.t - q.t, f = 1 - age / 2.6; if (f <= 0) continue; if (!near(q.x, q.y, 6)) continue;
-      g.strokeStyle = `rgba(${(c[0] + 255 * 2) / 3 | 0},${(c[1] + 255 * 2) / 3 | 0},${(c[2] + 255 * 2) / 3 | 0},${(f * f * 0.42).toFixed(3)})`; g.lineWidth = (0.7 + age * 2.4) * q.w;
+      g.strokeStyle = `rgba(${(c[0] + 255) / 2 | 0},${(c[1] + 255) / 2 | 0},${(c[2] + 255) / 2 | 0},${(f * f * 0.24).toFixed(3)})`; g.lineWidth = (0.6 + age * 1.5) * q.w;
       g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
     const last = W[n - 1]; if (last && !last.air) { g.strokeStyle = rgb(c, 0.5); g.lineWidth = 0.6 * last.w; g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(b.x - Math.cos(b.a) * 2, b.y - Math.sin(b.a) * 2); g.stroke(); } }
   g.globalCompositeOperation = "source-over";
