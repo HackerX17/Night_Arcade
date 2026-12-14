@@ -93,9 +93,9 @@ export function attach(S) {
   function waterMat(C, lightTex, mbox) {
     return new THREE.ShaderMaterial({ fog: false,
       uniforms: { time: G0.time, nrm: { value: T_NRM }, lights: { value: lightTex }, mbox: { value: mbox }, moonDir: { value: MOON }, fogC: { value: FOG }, fogD: { value: scene.fog.density },
-        tint: { value: lin(C.T.col, 0.012) }, ripple: { value: 1 } },
+        tint: { value: lin(C.T.col, 0.012) }, ripple: { value: 1 }, rim: { value: C.T.venue === "Canals" ? 0.3 : C.T.venue === "Harbour" ? 0.13 : 0.15 } },
       vertexShader: "varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: `uniform float time, fogD, ripple; uniform sampler2D nrm, lights; uniform vec4 mbox; uniform vec3 fogC, tint; varying vec3 vW;` + SKY_GLSL + `
+      fragmentShader: `uniform float time, fogD, ripple, rim; uniform sampler2D nrm, lights; uniform vec4 mbox; uniform vec3 fogC, tint; varying vec3 vW;` + SKY_GLSL + `
         vec3 L(vec2 p){ vec3 c = texture2D(lights, (p - mbox.xy) / mbox.zw).rgb; return c * c * 3.0; }
         void main(){
           vec2 p = vW.xz;
@@ -107,6 +107,8 @@ export function attach(S) {
           vec3 r = reflect(-v, n); r.y = abs(r.y);
           float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
           vec3 refl = skyCol(r, 0.6);
+          float edge = rim * (0.75 + 0.25 * sin(atan(r.z, r.x) * 23.0) * sin(atan(r.z, r.x) * 7.0 + 1.3));
+          refl *= mix(0.06, 1.0, smoothstep(edge - 0.02, edge + 0.03, r.y));   // the banks and trees mirrored as dark shapes
           vec2 back = normalize(toC.xz + 1e-4);
           vec2 q = p + dn * 6.0;
           vec3 lt = L(q) * 0.42 + L(q + back * 1.6) * 0.28 + L(q + back * 3.4) * 0.18 + L(q + back * 5.6) * 0.12;
