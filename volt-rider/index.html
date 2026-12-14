@@ -35,7 +35,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 #tName { display: block; font: 800 9.5px var(--body); letter-spacing: .16em; text-transform: uppercase; color: rgba(240,246,234,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #cBox { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); padding: 6px 16px 7px; text-align: center; min-width: 128px; }
 #clock { display: block; font: 400 24px/1.05 var(--display); color: #fff; font-variant-numeric: tabular-nums; letter-spacing: .02em; text-shadow: 0 0 10px rgba(184,255,60,.55); }
-#cSub { display: block; margin-top: 2px; font: 800 9.5px var(--body); letter-spacing: .14em; text-transform: uppercase; color: rgba(240,246,234,.72); white-space: nowrap; }
+#cSub { display: block; margin-top: 2px; font: 800 10.5px var(--body); letter-spacing: .12em; text-transform: uppercase; color: rgba(240,246,234,.82); white-space: nowrap; }
 #cSub .m { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
 /* touch pedals: lean on the left, brake and gas on the right */
 .pedals { position: fixed; z-index: 6; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); display: flex; gap: 12px; }
@@ -94,6 +94,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 .stats li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 7px 14px; border-radius: 12px; background: rgba(4,6,10,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); text-align: left; }
 .stats span { font: 700 14px var(--body); color: rgba(240,246,234,.84); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats b { font: 400 17px var(--display); color: #e4ffbe; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 640px) { #cBox { top: calc(env(safe-area-inset-top, 0px) + 62px); } }
 @media (max-height: 560px) {
   .overlay { gap: 8px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
   .logo { font-size: clamp(26px, 9vh, 42px); } .tag, .how { font-size: 13px; } .cta { padding: 10px 30px; font-size: 14px; } .trk { min-height: 48px; }
