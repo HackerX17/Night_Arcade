@@ -1393,8 +1393,9 @@ function draw() {
   g.globalCompositeOperation = "lighter"; g.lineCap = "butt"; g.lineJoin = "round";
   for (const b of G.boats) { const W = b.wake, n = W.length; if (n < 2) continue; const c = b.col;
     for (let k = 1; k < n; k++) { const p = W[k - 1], q = W[k]; if (p.air || q.air) continue; const age = G.t - q.t, f = 1 - age / 2.6; if (f <= 0) continue; if (!near(q.x, q.y, 6)) continue;
-      g.strokeStyle = `rgba(${(c[0] + 255) / 2 | 0},${(c[1] + 255) / 2 | 0},${(c[2] + 255) / 2 | 0},${(f * f * 0.24).toFixed(3)})`; g.lineWidth = (0.6 + age * 1.5) * q.w;
-      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+      g.strokeStyle = `rgba(${(c[0] + 255) / 2 | 0},${(c[1] + 255) / 2 | 0},${(c[2] + 255) / 2 | 0},${(f * f * 0.36).toFixed(3)})`; g.lineWidth = (0.6 + age * 1.6) * q.w;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+      if (age < 1.2) { g.strokeStyle = rgb(c, (1 - age / 1.2) * 0.55); g.lineWidth = 0.32 * q.w; g.stroke(); } }
     const last = W[n - 1]; if (last && !last.air) { g.strokeStyle = rgb(c, 0.5); g.lineWidth = 0.6 * last.w; g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(b.x - Math.cos(b.a) * 2, b.y - Math.sin(b.a) * 2); g.stroke(); } }
   g.globalCompositeOperation = "source-over";
   // ghost, boats, spray
