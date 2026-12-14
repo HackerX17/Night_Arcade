@@ -62,9 +62,9 @@ export function attach(S) {
     const lit = new THREE.MeshBasicMaterial({ map: signTex(v.name.toUpperCase(), `rgb(${v.col})`, true), color: lin(v.col, 1.6), transparent: true, depthWrite: false });
     const dark = new THREE.MeshBasicMaterial({ map: signTex("TO LET", "#fff", false), color: lin([200, 200, 220], 0.35), transparent: true, depthWrite: false });
     const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.62), dark), g); sign.position.set(0, 2.25, -0.15);
-    const halo = K.glowSprite(lin(v.col).getHex(), 3.2, 0); halo.position.set(0, 2.25, 0); g.add(halo);
+    const halo = K.glowSprite(lin(v.col).getHex(), 3.2, 1.3); halo.position.set(0, 2.25, 0); g.add(halo);
     const bar = add(new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: lin(v.col, 1.2) })), g); bar.scale.set(2.3, 0.05, 0.05); bar.position.set(0, 0.04, 0.7);
-    const star = K.glowSprite(0xffd23f, 0.9, 0); star.position.set(0, H + 0.7, -1.3); g.add(star);
+    const star = K.glowSprite(0xffd23f, 0.9, 1.6); star.position.set(0, H + 0.7, -1.3); g.add(star);
     return { g, H, towerMat, tower, cap, sign, lit, dark, halo, bar, star, front: null, mats: [] };
   });
   K.model("models/shopfront.glb").then((proto) => {
@@ -75,7 +75,7 @@ export function attach(S) {
   }).catch(() => { venues.forEach((u, i) => { const f = add(new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: 0x0e0a18, emissive: lin(V[i].col), emissiveIntensity: 0 })), u.g); f.scale.set(2.4, 1.7, 0.5); f.position.set(0, 0.85, 0.1); f.material.userData.base = 0.4; u.mats.push(f.material); u.front = f; }); });
 
   // ---------- money rising off the roofs ----------
-  const sparks = Array.from({ length: 24 }, () => { const s = K.glowSprite(0xffd36e, 0.55, 0); add(s); return s; });
+  const sparks = Array.from({ length: 24 }, () => { const s = K.glowSprite(0xffd36e, 0.55, 1.5); add(s); return s; });
 
   const post = K.post(renderer, scene, camera, { bloom: [0.42, 0.45, 0.86], vignette: 0.55, grain: 0.014 });
   let VWp = 0, VHp = 0, top = 0, fullH = 1;
