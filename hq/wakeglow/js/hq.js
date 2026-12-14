@@ -397,7 +397,7 @@ export function attach(S) {
   // ---------- wakes: white foam (capped, so stacked wakes stay foam-white, not glare) with a thin glowing core ----------
   const MAXW = 40;
   const foamTex = (() => { const c = document.createElement("canvas"); c.width = 128; c.height = 64; const g = c.getContext("2d"), R = rng(5); g.fillStyle = "#000"; g.fillRect(0, 0, 128, 64);
-    for (let k = 0; k < 900; k++) { const y = R(), edge = Math.min(y, 1 - y), keep = edge < 0.16 ? 1 : R() < 0.35; if (!keep) continue; g.fillStyle = `rgba(255,255,255,${0.25 + R() * 0.6})`; g.beginPath(); g.ellipse(R() * 128, y * 64, 1.5 + R() * 5, 0.8 + R() * 1.6, 0, 0, TAU); g.fill(); }
+    for (let k = 0; k < 1100; k++) { const y = R(), edge = Math.min(y, 1 - y), keep = edge < 0.1 ? 1 : edge < 0.2 ? R() < 0.4 : R() < 0.06; if (!keep) continue; g.fillStyle = `rgba(255,255,255,${(edge < 0.1 ? 0.45 : 0.2) + R() * 0.45})`; g.beginPath(); g.ellipse(R() * 128, y * 64, 1.2 + R() * 4, 0.6 + R() * 1.2, 0, 0, TAU); g.fill(); }
     const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; })();
   function wakeVis() {
     const mk = (mat, ro) => { const pos = new Float32Array(MAXW * 2 * 3), clr = new Float32Array(MAXW * 2 * 4), uv = new Float32Array(MAXW * 2 * 2), idx = [];
@@ -419,8 +419,8 @@ export function attach(S) {
   const spray = add(new THREE.Points(spG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { time: G0.time, px: pxU, map: { value: T_GLOW } },
-    vertexShader: "attribute vec3 vel; attribute vec2 bt; attribute vec4 cs; uniform float time, px; varying vec4 vC; void main(){ float age = time - bt.x; if (age < 0.0 || age > bt.y) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; } float k = age / bt.y; vec3 p = position + vel * age * (1.0 - 0.35 * k) + vec3(0.0, -9.0 * age * age, 0.0); p.y = max(p.y, 0.05); vec4 mv = modelViewMatrix * vec4(p, 1.0); vC = vec4(cs.rgb, pow(1.0 - k, 1.4)); gl_PointSize = clamp(px * cs.a * 0.55 * (0.5 + k * 1.1) / -mv.z, 1.0, 64.0); gl_Position = projectionMatrix * mv; }",
-    fragmentShader: "uniform sampler2D map; varying vec4 vC; void main(){ float a = texture2D(map, gl_PointCoord).r * vC.a * 0.75; gl_FragColor = vec4(vC.rgb * 1.15 * a, a); }" })));
+    vertexShader: "attribute vec3 vel; attribute vec2 bt; attribute vec4 cs; uniform float time, px; varying vec4 vC; void main(){ float age = time - bt.x; if (age < 0.0 || age > bt.y) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; } float k = age / bt.y; vec3 p = position + vel * age * (1.0 - 0.35 * k) + vec3(0.0, -9.0 * age * age, 0.0); p.y = max(p.y, 0.05); vec4 mv = modelViewMatrix * vec4(p, 1.0); vC = vec4(cs.rgb, pow(1.0 - k, 1.4)); gl_PointSize = clamp(px * cs.a * 0.5 * (0.45 + k * 1.0) / -mv.z, 1.0, 48.0); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "uniform sampler2D map; varying vec4 vC; void main(){ float a = texture2D(map, gl_PointCoord).r; a = a * a * vC.a * 0.8; gl_FragColor = vec4(vC.rgb * 1.15 * a, a); }" })));
   spray.frustumCulled = false; spray.renderOrder = 7;
   function emit(x, y, z, vx, vy, vz, life, size, r = 0.85, g = 0.92, b = 1.0) {
     const i = sp.i; sp.i = (i + 1) % NS;
@@ -482,10 +482,10 @@ export function attach(S) {
         // the wake ribbon: newest first; foam widens and fades, the coloured core stays thin
         const W = b.wake, n = Math.min(W.length, MAXW - 1), F = u.w.foam, Co = u.w.core; let j = 0;
         const tail = (px, pz, pa, age, w, isAir) => {
-          const f = Math.max(0, 1 - age / 2.6), ff = isAir ? 0 : f * f, half = (0.55 + age * 1.35) * w, cHalf = 0.16 * w + age * 0.08;
+          const f = Math.max(0, 1 - age / 2.6), ff = isAir ? 0 : f * f, half = (0.4 + age * 0.85) * w, cHalf = 0.14 * w + age * 0.06;
           const dx = Math.cos(pa), dz = Math.sin(pa), sx = -dz, sz = dx;
           F.pos.set([px - sx * half, 0.07, pz - sz * half, px + sx * half, 0.07, pz + sz * half], j * 6);
-          const fa = ff * 0.62; F.clr.set([1, 1, 1, fa, 1, 1, 1, fa], j * 8);
+          const fa = ff * 0.4; F.clr.set([1, 1, 1, fa, 1, 1, 1, fa], j * 8);
           const ux = (G.t - age) * 1.3; F.uv.set([ux, 0, ux, 1], j * 4);
           Co.pos.set([px - sx * cHalf, 0.08, pz - sz * cHalf, px + sx * cHalf, 0.08, pz + sz * cHalf], j * 6);
           const cc = lin(b.col, (b.boosting && age < 0.8 ? 0.9 : 0.5) * ff * (pref.fx === "soft" ? 0.7 : 1)); Co.clr.set([cc.r, cc.g, cc.b, 1, cc.r, cc.g, cc.b, 1], j * 8); j++; };
@@ -497,7 +497,7 @@ export function attach(S) {
         if (!air && b.spd > 10) {
           const near = Math.hypot(x - camPos.x, z - camPos.z) < 70, rate = (b === me ? 70 : near ? 26 : 0) * fx * (sN * sN) * (b.boosting ? 1.8 : 1);
           u.em += rate * dt; while (u.em >= 1) { u.em -= 1; const bx = x - Math.cos(a) * 2.6, bz = z - Math.sin(a) * 2.6, sd = (Math.random() - 0.5) * 2.4, back = 3 + Math.random() * 4;
-            emit(bx, 0.3, bz, -Math.cos(a) * back - Math.sin(a) * sd + Math.cos(a) * b.spd * 0.55, 3.5 + Math.random() * 3.5 * sN, -Math.sin(a) * back + Math.cos(a) * sd + Math.sin(a) * b.spd * 0.55, 0.55 + Math.random() * 0.5, 0.8 + Math.random() * 0.8); }
+            emit(bx, 0.3, bz, -Math.cos(a) * back - Math.sin(a) * sd + Math.cos(a) * b.spd * 0.55, 3.5 + Math.random() * 3.5 * sN, -Math.sin(a) * back + Math.cos(a) * sd + Math.sin(a) * b.spd * 0.55, 0.5 + Math.random() * 0.45, 0.45 + Math.random() * 0.5); }
           // bow spray in a hard turn
           if (Math.abs(b.steer) > 0.6 && sN > 0.5 && Math.random() < dt * 30 * fx) { const s = Math.sign(b.steer); emit(x + Math.cos(a) * 1.4, 0.3, z + Math.sin(a) * 1.4, Math.sin(a) * s * 5 + Math.cos(a) * b.spd * 0.7, 2.5 + Math.random() * 2, -Math.cos(a) * s * 5 + Math.sin(a) * b.spd * 0.7, 0.5, 0.9); }
         } else u.em = 0;
