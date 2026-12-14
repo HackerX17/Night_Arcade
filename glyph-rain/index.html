@@ -1226,8 +1226,10 @@ function draw() {
 function drawTiles() {
   if (!G) return;
   const sel = new Set(path.map(([c, r]) => c * 99 + r)), hs = new Set((hintPath || []).map(([c, r]) => c * 99 + r));
+  g.save(); g.beginPath(); g.rect(L.x - 6, L.y - 6, L.w + 12, L.h + 12); g.clip();   // new tiles appear at the top of the street, not over the word box
   for (let c = 0; c < GR.COLS; c++) { const col = G.cols[c], warn = col.length >= GR.ROWS - 1 && state === "run";
     col.forEach((tl, r) => { const v = vis.has(tl.id) ? vis.get(tl.id) : r; drawTile(cx(c), L.y + (GR.ROWS - 1 - v) * L.s + L.s / 2, L.s, tl.ch, { sel: sel.has(c * 99 + r), gold: tl.gold, hint: hs.has(c * 99 + r), warn }); }); }
+  g.restore();
 }
 function drawFX(only) {
   if (!G) return;
