@@ -54,7 +54,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 .overlay::before, .overlay::after { content: ""; flex: 1 0 0; }
 .overlay.result { background: radial-gradient(ellipse at 50% 40%, rgba(34,20,70,.86), rgba(3,2,8,.94) 70%); }
 .logo { margin: 0; font: 400 clamp(34px, min(10.5vw, 9vh), 78px)/1 var(--display); letter-spacing: .05em; color: #e9fbff; text-shadow: 0 0 6px var(--accent), 0 0 22px var(--accent), 0 0 48px rgba(255,180,90,.4); }
-.logo em { font-style: normal; color: #f1e6ff; text-shadow: 0 0 6px var(--violet), 0 0 22px var(--violet), 0 0 46px rgba(180,140,255,.45); }
+.logo em { display: block; font-style: normal; color: #f1e6ff; text-shadow: 0 0 6px var(--violet), 0 0 22px var(--violet), 0 0 46px rgba(180,140,255,.45); }
 .tag { margin: 0; max-width: 40ch; font-size: 16px; line-height: 1.45; opacity: .95; text-wrap: balance; }
 .cta { min-height: 44px; font: 800 16px var(--body); letter-spacing: .12em; text-transform: uppercase; color: #07061a; border: 0; border-radius: 999px; padding: 14px 40px; min-width: 210px; cursor: pointer;
   background: linear-gradient(90deg, #ffd36e, #ffa070 55%, #ff7ab8); box-shadow: 0 0 18px rgba(255,180,90,.45), 0 0 34px rgba(255,120,180,.2), inset 0 1px 0 rgba(255,255,255,.4); }
@@ -992,6 +992,7 @@ let DAY = { i: daySeed(today()) % NT.V.length, k: 2, key: today() };
 function checkDay() { if (DAY.key !== today()) { DAY = { i: daySeed(today()) % NT.V.length, k: 2, key: today() }; built = false; } }
 
 // ---------- state ----------
+const lastPop = NT.V.map(() => -9);   // money pops per venue, at most a few a second
 let state = "menu", t = 0, frameDt = 0, flash = 0, amt = "1", built = false, sinceSave = 0, payPings = 0;
 const glow = NT.V.map(() => 0);   // how lit each building is, eased toward its level
 const pays = [];                  // money pops for the skyline
@@ -1087,7 +1088,7 @@ function step(dt) {
   if (state === "run" || state === "sunrise" || state === "pause") {
     const ev = NT.step(G, dt, DAY);
     for (const e of ev) {
-      if (e.k === "pay") { const v = NT.V[e.i]; pays.push({ i: e.i, got: e.got, life: 1 }); if (pays.length > 24) pays.shift();
+      if (e.k === "pay") { if (t - lastPop[e.i] >= 0.6) { lastPop[e.i] = t; pays.push({ i: e.i, got: e.got, life: 1 }); if (pays.length > 24) pays.shift(); }
         if (!G.mgr[e.i] || NT.cycle(G, e.i) > 2) floatAt(e.i, "+" + money(e.got));
         if (!G.mgr[e.i]) sfx.pay(e.i); else if (NT.cycle(G, e.i) >= 6) sfx.payBig(); }
       else if (e.k === "rush") { const v = NT.V[e.i]; sfx.rush(); banner(`Rush at the ${v.name}`, css(v.col), TOUCH ? "Tap it within ten seconds for ×3" : "Click it, or press R, within ten seconds for ×3"); say(`A rush at the ${v.name}. Press R or the venue to take it.`); }
