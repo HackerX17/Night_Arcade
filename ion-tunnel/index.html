@@ -1367,6 +1367,7 @@ if (DEBUG && /debug-shot/.test(location.hash)) {   // a still for the cover: a w
   gates = [{ s: 32, a: 0.2, w: 0.62, got: false }]; ions = [0, 1, 2, 3].map((i) => ({ s: 95 + i * 12, a: 0.3 - i * 0.18, got: false }));
   s = 0; a = 0.15; cam = 0.05; bank = 0.4; boost = 0.12; gen.s = 1e9;
   for (const d of dust) d.z = Math.random() * DRAW;
+  ionsGot = 37; gatesGot = 12; hull = 2; nextMark = 1e9; hudKey = ""; updateHud();   // the HUD shows a run under way
 }
 </script>
 <script>window.ArcadePad = { a: "Space", menu: ".cta, .trk, .tog, [data-gfx]" };   // controller: the stick or D-pad steers, Start pauses</script>
