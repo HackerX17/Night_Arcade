@@ -431,7 +431,7 @@ export function attach(S) {
   }
   function burst(x, z, n, spd, up, col, size = 0.9) {
     n = Math.round(n * fxK()); const c = col ? lin(col) : null;
-    for (let k = 0; k < n; k++) { const a = Math.random() * TAU, s = spd * (0.4 + Math.random() * 0.8); emit(x, 0.2, z, Math.cos(a) * s, up * (0.5 + Math.random() * 0.8), Math.sin(a) * s, 0.5 + Math.random() * 0.6, size * (0.6 + Math.random() * 0.8), c ? lerp(0.8, c.r, 0.5) : 0.85, c ? lerp(0.9, c.g, 0.5) : 0.92, c ? lerp(1, c.b, 0.5) : 1); }
+    for (let k = 0; k < n; k++) { const a = Math.random() * TAU, s = spd * (0.4 + Math.random() * 0.8), r0 = 0.5 + Math.random() * 1.6; emit(x + Math.cos(a) * r0, 0.2, z + Math.sin(a) * r0, Math.cos(a) * s, up * (0.5 + Math.random() * 0.8), Math.sin(a) * s, 0.5 + Math.random() * 0.6, size * (0.6 + Math.random() * 0.8), c ? lerp(0.8, c.r, 0.5) : 0.85, c ? lerp(0.9, c.g, 0.5) : 0.92, c ? lerp(1, c.b, 0.5) : 1); }
   }
   const RINGS = [];
   const ringGeo = new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2);
@@ -510,7 +510,7 @@ export function attach(S) {
         if (e.k === "wall") { burst(x, z, 10 + e.hit * 26, 5, 4); if (!calm && pref.shake) kick.kick(-2 - e.hit * 4); }
         else if (e.k === "buoy") { burst(x, z, 18, 5, 4, [255, 120, 130], 0.8); ring(x, z, 4, 0.6, [255, 90, 110]); }
         else if (e.k === "ramp") burst(x, z, 16, 3, 7);
-        else if (e.k === "soak") { const o = e.on; burst(o.x, o.y, 54, 6, 7, o.col, 1.1); ring(o.x, o.y, 5, 0.7, e.by.col); }
+        else if (e.k === "soak") { const o = e.on; burst(o.x, o.y, 34, 7, 6, o.col, 0.75); ring(o.x, o.y, 5, 0.7, e.by.col); }
         else if (e.k === "lap") { lapGlow = e.final ? 1 : 0.6; }
       }
       pending.length = 0;
