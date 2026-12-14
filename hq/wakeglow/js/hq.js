@@ -87,7 +87,7 @@ export function attach(S) {
     const dot = (x, y, r, c, a) => { const [p, q] = P(x, y), g = lg.createRadialGradient(p, q, 0, p, q, r * sx); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); lg.fillStyle = g; lg.fillRect(p - r * sx, q - r * sx, r * 2 * sx, r * 2 * sx); };
     return { mc, lc, dot };
   }
-  function canvasTex(c, srgb = false) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+  function canvasTex(c, srgb = false) { const t = new THREE.CanvasTexture(c); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 
   // the water: normal-mapped ripples, Fresnel reflection of the sky and moon, the bank lights stretched toward you
   function waterMat(C, lightTex, mbox) {
@@ -269,7 +269,7 @@ export function attach(S) {
       const g = add(new THREE.Group(), root); g.position.set(r.x, 0.02, r.y); g.rotation.y = -r.a;
       add(new THREE.Mesh(rampGeo(4.4, r.w, 1.0), rampTop), g);
       for (const s of [-1, 1]) { const pt = add(new THREE.Mesh(box, copeM), g); pt.scale.set(4.6, 0.35, 0.5); pt.position.set(0, 0.1, s * (r.w / 2 + 0.25)); }
-      for (const s of [-1, 1]) lamp(r.x + Math.cos(r.a) * 2.2 - Math.sin(r.a) * s * r.w / 2, 1.25, r.y + Math.sin(r.a) * 2.2 + Math.cos(r.a) * s * r.w / 2, [255, 201, 74], 1.8);
+      for (const s of [-1, 1]) lamp(r.x + Math.cos(r.a) * 2.2 - Math.sin(r.a) * s * r.w / 2, 1.25, r.y + Math.sin(r.a) * 2.2 + Math.cos(r.a) * s * r.w / 2, [255, 201, 74], 1.1);
       lights.push([r.x, r.y, 6, "255,201,74", 0.55]);
     }
     // buoys: banded, with a lamp that blinks slowly (steady with reduced motion)
@@ -419,8 +419,8 @@ export function attach(S) {
   const spray = add(new THREE.Points(spG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { time: G0.time, px: pxU, map: { value: T_GLOW } },
-    vertexShader: "attribute vec3 vel; attribute vec2 bt; attribute vec4 cs; uniform float time, px; varying vec4 vC; void main(){ float age = time - bt.x; if (age < 0.0 || age > bt.y) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; } float k = age / bt.y; vec3 p = position + vel * age * (1.0 - 0.35 * k) + vec3(0.0, -9.0 * age * age, 0.0); p.y = max(p.y, 0.05); vec4 mv = modelViewMatrix * vec4(p, 1.0); vC = vec4(cs.rgb, pow(1.0 - k, 1.4)); gl_PointSize = clamp(px * cs.a * (0.6 + k * 1.2) / -mv.z, 1.0, 90.0); gl_Position = projectionMatrix * mv; }",
-    fragmentShader: "uniform sampler2D map; varying vec4 vC; void main(){ float a = texture2D(map, gl_PointCoord).r * vC.a * 0.7; gl_FragColor = vec4(vC.rgb * a, a); }" })));
+    vertexShader: "attribute vec3 vel; attribute vec2 bt; attribute vec4 cs; uniform float time, px; varying vec4 vC; void main(){ float age = time - bt.x; if (age < 0.0 || age > bt.y) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; } float k = age / bt.y; vec3 p = position + vel * age * (1.0 - 0.35 * k) + vec3(0.0, -9.0 * age * age, 0.0); p.y = max(p.y, 0.05); vec4 mv = modelViewMatrix * vec4(p, 1.0); vC = vec4(cs.rgb, pow(1.0 - k, 1.4)); gl_PointSize = clamp(px * cs.a * 0.55 * (0.5 + k * 1.1) / -mv.z, 1.0, 64.0); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "uniform sampler2D map; varying vec4 vC; void main(){ float a = texture2D(map, gl_PointCoord).r * vC.a * 0.75; gl_FragColor = vec4(vC.rgb * 1.15 * a, a); }" })));
   spray.frustumCulled = false; spray.renderOrder = 7;
   function emit(x, y, z, vx, vy, vz, life, size, r = 0.85, g = 0.92, b = 1.0) {
     const i = sp.i; sp.i = (i + 1) % NS;
