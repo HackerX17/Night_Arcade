@@ -240,10 +240,10 @@ export function attach(S) {
   }
 
   // ---------- post: bloom, then the neon tone curve ----------
-  const post = K.post(renderer, scene, camera, { bloom: [0.6, 0.35, 0.85], vignette: 0.65, grain: 0.014 });
+  const post = K.post(renderer, scene, camera, { bloom: [0.48, 0.35, 0.85], vignette: 0.65, grain: 0.014 });
   const neonPass = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0); float m = max(max(c.r, c.g), c.b);
+      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0) * 0.82;   // a touch less exposure, so bright pieces never wash out the play area float m = max(max(c.r, c.g), c.b);
         float mm = m <= 0.7 ? m : 0.7 + 0.3 * (1.0 - exp(-(m - 0.7) / 0.3));
         vec3 o = c * (mm / max(m, 1e-4)); o = mix(o, vec3(mm), clamp((m - 1.2) * 0.22, 0.0, 0.5));
         gl_FragColor = vec4(o, 1.0); }` });
@@ -329,7 +329,7 @@ export function attach(S) {
     pG.setDrawRange(0, np); pG.attributes.position.needsUpdate = true; pG.attributes.color.needsUpdate = true;
     let nr = 0; for (const r of S.rings) { if (nr >= ringPool.length) break; const m = ringPool[nr++], a = r.life / r.max, rad = Math.max(1, r.r1 + (r.r0 - r.r1) * a); m.visible = true; m.position.set(r.x - cx, surf(r.x, r.y) + 1.5, r.y - cy); m.scale.setScalar(rad); m.material.color.copy(lin(r.c, 2)); m.material.opacity = a; }
     for (let i = nr; i < ringPool.length; i++) ringPool[i].visible = false;
-    const fl = S.flash || 0; flashL.intensity = fl * 6; post.bloom.strength = 0.6 + fl * 0.8;
+    const fl = S.flash || 0; flashL.intensity = fl * 6; post.bloom.strength = 0.48 + fl * 0.8;
     post.render(dt);
   }
   function camYaw() { return Math.atan2(camera.position.x, camera.position.z); }

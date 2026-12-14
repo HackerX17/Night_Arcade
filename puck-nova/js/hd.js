@@ -99,10 +99,10 @@ export function attach(S) {
   const ringPool = Array.from({ length: 12 }, () => { const m = add(new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2), fogOff(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))); m.visible = false; m.position.y = 2; return m; });
 
   // ---------- post: bloom, then the neon tone curve ----------
-  const post = K.post(renderer, scene, camera, { bloom: [0.5, 0.26, 0.92], vignette: 0.75, grain: 0.018 });
+  const post = K.post(renderer, scene, camera, { bloom: [0.4, 0.26, 0.92], vignette: 0.75, grain: 0.018 });
   const neon = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0); float m = max(max(c.r, c.g), c.b);
+      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0) * 0.82;   // a touch less exposure, so bright pieces never wash out the play area float m = max(max(c.r, c.g), c.b);
         float mm = m <= 0.7 ? m : 0.7 + 0.3 * (1.0 - exp(-(m - 0.7) / 0.3));
         vec3 o = c * (mm / max(m, 1e-4)); o = mix(o, vec3(mm), clamp((m - 1.2) * 0.22, 0.0, 0.5));
         gl_FragColor = vec4(o, 1.0); }` });
@@ -153,7 +153,7 @@ export function attach(S) {
     pGeo.setDrawRange(0, np); pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
     let nr = 0; for (const r of S.rings) { if (nr >= ringPool.length) break; const m = ringPool[nr++], a = r.life / r.max; m.visible = true; m.position.set(X(r.v), 2, Z(r.u)); m.scale.setScalar(Math.max(1, r.r1 + (r.r0 - r.r1) * a)); m.material.color.copy(lin(r.c, 2)); m.material.opacity = a; }
     for (let i = nr; i < ringPool.length; i++) ringPool[i].visible = false;
-    post.bloom.strength = 0.5 + (S.flash || 0) * 0.8;
+    post.bloom.strength = 0.4 + (S.flash || 0) * 0.8;
     post.render(dt);
   }
   return { ok: true, render, toWorld };

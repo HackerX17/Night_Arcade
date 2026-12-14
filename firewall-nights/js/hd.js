@@ -109,10 +109,10 @@ export function attach(S) {
   const selRing = add(new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }))); selRing.position.y = 4; selRing.visible = false;
 
   // ---------- post ----------
-  const post = K.post(renderer, scene, camera, { bloom: [0.55, 0.32, 0.9], vignette: 0.7, grain: 0.016 });
+  const post = K.post(renderer, scene, camera, { bloom: [0.44, 0.32, 0.9], vignette: 0.7, grain: 0.016 });
   const neonPass = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0); float m = max(max(c.r, c.g), c.b);
+      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0) * 0.82;   // a touch less exposure, so bright pieces never wash out the play area float m = max(max(c.r, c.g), c.b);
         float mm = m <= 0.7 ? m : 0.7 + 0.3 * (1.0 - exp(-(m - 0.7) / 0.3));
         vec3 o = c * (mm / max(m, 1e-4)); o = mix(o, vec3(mm), clamp((m - 1.2) * 0.22, 0.0, 0.5));
         gl_FragColor = vec4(o, 1.0); }` });
@@ -188,7 +188,7 @@ export function attach(S) {
     for (let i = nr; i < ringPool.length; i++) ringPool[i].visible = false;
     let ns = 0; for (const p of S.fx) { if (ns >= MAXP) break; const a = p.life / p.max; pPos[ns * 3] = X(p.x); pPos[ns * 3 + 1] = 10 + (1 - a) * 14; pPos[ns * 3 + 2] = Z(p.y); pCol[ns * 3] = p.c[0] / 255 * 2 * a; pCol[ns * 3 + 1] = p.c[1] / 255 * 2 * a; pCol[ns * 3 + 2] = p.c[2] / 255 * 2 * a; ns++; }
     pGeo.setDrawRange(0, ns); pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
-    post.bloom.strength = 0.55 + (S.flash || 0) * 0.8;
+    post.bloom.strength = 0.44 + (S.flash || 0) * 0.8;
     post.render(dt);
   }
   return { ok: true, render, toWorld, toScreen };

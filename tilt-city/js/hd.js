@@ -367,10 +367,10 @@ export function attach(S) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { paint(); fontsIn.forEach((f) => f()); for (const [k, t] of shapeTex) if (k[0] === "L" || k === "save") { t.dispose(); shapeTex.delete(k); } for (const [k, o] of lamps) if (k.startsWith("letter") || k.startsWith("save")) { flat.remove(o.m); lamps.delete(k); } }).catch(() => {});
 
   // ---------- post: bloom, then the neon tone curve ----------
-  const post = K.post(renderer, scene, camera, { bloom: [0.55, 0.3, 0.8], vignette: 0.45, grain: 0.012 });
+  const post = K.post(renderer, scene, camera, { bloom: [0.44, 0.3, 0.8], vignette: 0.45, grain: 0.012 });
   const neon = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0); float m = max(max(c.r, c.g), c.b);
+      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0) * 0.82;   // a touch less exposure, so bright pieces never wash out the play area float m = max(max(c.r, c.g), c.b);
         float mm = m <= 0.7 ? m : 0.7 + 0.3 * (1.0 - exp(-(m - 0.7) / 0.3));
         vec3 o = c * (mm / max(m, 1e-4)); o = mix(o, vec3(mm), clamp((m - 1.2) * 0.22, 0.0, 0.5));
         gl_FragColor = vec4(o, 1.0); }` });
@@ -464,7 +464,7 @@ export function attach(S) {
     pG.setDrawRange(0, np); pG.attributes.position.needsUpdate = true; pG.attributes.color.needsUpdate = true;
     let nr = 0; for (const r of S.rings) { if (nr >= ringPool.length) break; const m = ringPool[nr++], a = r.life / r.max; m.visible = true; m.position.copy(V3(r.x, r.y, 3)); m.scale.setScalar(Math.max(1, r.r1 + (r.r0 - r.r1) * a)); m.material.color.copy(neonC(r.c, 1.3)); m.material.opacity = a; }
     for (let i = nr; i < ringPool.length; i++) ringPool[i].visible = false;
-    flashL.intensity = (S.flash || 0) * 5; post.bloom.strength = 0.55 + (S.flash || 0) * 0.6 + (S.fever ? 0.1 : 0);
+    flashL.intensity = (S.flash || 0) * 5; post.bloom.strength = 0.44 + (S.flash || 0) * 0.6 + (S.fever ? 0.1 : 0);
     post.render(dt);
   }
   return { ok: true, render, toScreen, info: renderer.info };

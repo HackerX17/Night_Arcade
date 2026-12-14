@@ -153,10 +153,10 @@ export function attach(S) {
   let heldO = null, heldLv = -1;
 
   // ---------- post: bloom, then a tone curve that keeps neon saturated ----------
-  const post = K.post(renderer, scene, camera, { bloom: [0.65, 0.4, 0.9], vignette: 0.65, grain: 0.018 });
+  const post = K.post(renderer, scene, camera, { bloom: [0.52, 0.4, 0.9], vignette: 0.65, grain: 0.018 });
   const neon = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0); float m = max(max(c.r, c.g), c.b);
+      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0) * 0.82;   // a touch less exposure, so bright pieces never wash out the play area float m = max(max(c.r, c.g), c.b);
         float mm = m <= 0.7 ? m : 0.7 + 0.3 * (1.0 - exp(-(m - 0.7) / 0.3));
         vec3 o = c * (mm / max(m, 1e-4)); o = mix(o, vec3(mm), clamp((m - 1.2) * 0.22, 0.0, 0.5));
         gl_FragColor = vec4(o, 1.0); }` });
@@ -203,7 +203,7 @@ export function attach(S) {
     const d = play ? S.danger : 0, pulse = d > 0 ? 0.5 + 0.5 * Math.sin(t * (8 + d * 14)) : 0;
     lineMat.opacity = 0.45 + d * 0.55 * pulse; lineMat.color.setRGB(1.2 + d * 1.2 * pulse, 0.14, 0.24); sheet.material.opacity = 0.04 + d * 0.12 * pulse;
     floorLight.intensity = 14 * (1 + (S.flash || 0));
-    post.bloom.strength = 0.65 + (S.flash || 0) * 0.6;
+    post.bloom.strength = 0.52 + (S.flash || 0) * 0.6;
     post.render(dt);
   }
   return { ok: true, render };
