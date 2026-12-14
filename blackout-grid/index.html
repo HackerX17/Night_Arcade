@@ -67,6 +67,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 .how { max-width: 52ch; font-size: 14px; line-height: 1.5; text-align: left; background: rgba(5,4,14,.6); border: 1px solid rgba(255,255,255,.12); padding: 10px 16px; border-radius: 16px; }
 .how b { color: #d7f7ff; }
 /* in-game buttons: hint and reset, under the board */
+#hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 72px); }
 #gameBtns { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%); display: flex; gap: 10px; }
 .gbtn { min-height: 44px; min-width: 104px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(241,240,255,.45); background: rgba(5,4,14,.72); color: var(--cream); font: 800 13px var(--body); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .gbtn svg { width: 16px; height: 16px; fill: currentColor; }
@@ -1101,8 +1102,9 @@ function begin(d, li, isDaily = false) {
   const D = BG.DISTRICTS[d];
   if (isDaily) banner("Daily puzzle", "#ffd66b", today());
   else if (li === 0) banner(D.name, "#ffd66b", D.idea);
-  else banner(`${D.name} ${li + 1}`, "#ffd66b", timed ? `Backup lasts ${fmtT(L.time)}` : "");
+  else banner(`${D.name} ${li + 1}`, "#ffd66b", timed ? `Backup lasts ${fmt(L.time)}` : "");
 }
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.ceil(s) % 60 === 0 && s > 0 && Math.ceil(s) !== s ? Math.ceil(s) % 60 : Math.floor(s) % 60)).padStart(2, "0")}`;
 function turn(i, dir) {
   if (!L || i < 0) return;
   const c = L.cells[i]; if (!c || c.k === "hole") return;
@@ -1278,7 +1280,7 @@ let VW = 0, VH = 0, DPR = 1;
 function layout() { DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; canvas.width = Math.round(VW * DPR); canvas.height = Math.round(VH * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0); }
 // the board fills the space between the HUD and the buttons, in whole pixels per tile
 function geom() {
-  const top = VW <= 640 ? 116 : 70, bot = mode === "run" ? 78 : 24, side = 14;
+  const top = VW <= 640 ? 116 : 70, bot = mode === "run" ? 116 : 24, side = 14;
   const cs = Math.floor(clamp(Math.min((VW - side * 2) / L.w, (VH - top - bot) / L.h), 30, 96));
   return { cs, bx: Math.round((VW - cs * L.w) / 2), by: Math.round(top + (VH - top - bot - cs * L.h) / 2) };
 }
@@ -1325,7 +1327,7 @@ function drawBoard() {
     wire(mx, my, dirs, cs, wl, gl, anim[i] * Math.PI / 2);
     if (c.k === "plant") plant(mx, my, cs);
     else if (c.k === "house") house(mx, my, cs, gl);
-    else if (dirs.length) { g.fillStyle = gl > 0.5 ? "#fff6d6" : "#6c6494"; g.beginPath(); g.arc(mx, my, wl * 0.62, 0, TAU); g.fill(); }
+    else if (dirs.length) { g.fillStyle = gl > 0.5 ? "#fff6d6" : "#3c3560"; g.beginPath(); g.arc(mx, my, wl * 0.62, 0, TAU); g.fill(); }
     if (c.link >= 0) badge(x + cs * 0.82, y + cs * 0.18, cs * 0.1, c.link);
   }
   // the keyboard cursor and the hint ring
@@ -1339,7 +1341,7 @@ function wire(mx, my, dirs, cs, wl, gl, rot) {
   g.save(); g.translate(mx, my); g.rotate(rot); g.lineCap = "round";
   const path = () => { g.beginPath(); for (const [dx, dy] of dirs) { g.moveTo(0, 0); g.lineTo(dx * cs * 0.5, dy * cs * 0.5); } };
   if (gl > 0.02) { g.strokeStyle = css(POWER, 0.28 * gl); g.lineWidth = wl * 2.6; path(); g.stroke(); }
-  g.strokeStyle = gl > 0.02 ? lerpC([128, 120, 168], [255, 214, 107], gl) : "#8078a8"; g.lineWidth = wl; path(); g.stroke();
+  g.strokeStyle = gl > 0.02 ? lerpC([70, 62, 104], [255, 214, 107], gl) : "#463e68"; g.lineWidth = wl; path(); g.stroke();
   if (gl > 0.3) { g.strokeStyle = css([255, 250, 230], gl * 0.9); g.lineWidth = wl * 0.35; path(); g.stroke(); }
   g.restore(); g.lineCap = "butt";
 }
@@ -1374,7 +1376,7 @@ const SW = (id, gn = 1, rate = 1) => { if (window.NASFX && sfxOn() && mode !== "
 const sfx = {
   start() { SW("transition-glide", 0.55, 1.1); },
   turn(group) { SW("click-soft-tap", 0.7, 0.92 + Math.random() * 0.16); if (group) SW("click-deep", 0.35, 1.2); },
-  move() { SW("click-soft-tap", 0.22, 1.6); },
+  move() { SW("tap-ui-tick", 0.25); },
   locked() { SW("error-soft-thud", 0.4, 1.2); },
   house(n) { SW("switch-hard-on", 0.5, 1 + Math.min(0.3, 0.06 * n)); },
   hint() { SW("select-item", 0.7); },
