@@ -879,7 +879,7 @@ const TL = (() => {
   function make(seed) {
     const W = { seed, r: rng(seed), roofs: [], anchors: [], shards: [], drones: [], roofX: 46, ancX: 50, top: 11, id: 0 };
     W.roofs.push({ x0: -30, x1: 46, top: 11, id: W.id++ }); W.top = 11;
-    W.anchors.push({ x: 50, y: 21, kind: 0, t: 0, gone: false, id: W.id++ }); W.ancX = 50;
+    for (const ax of [26, 35, 43, 51]) W.anchors.push({ x: ax, y: 21, kind: 0, t: 0, gone: false, id: W.id++ }); W.ancX = 51;   // a few over the first roof so a new player sees what to swing from
     ensure(W, 0);
     return W;
   }
@@ -1189,7 +1189,7 @@ let VW = 0, VH = 0, DPR = 1;
 function layout() {
   DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight;
   canvas.width = Math.round(VW * DPR); canvas.height = Math.round(VH * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  baseS = clamp(Math.min(VH / 29, VW / 25), 14, 44);
+  baseS = clamp(VW > VH ? Math.min(VH / 29, VW / 25) : VW / 21, 14, 44);
 }
 let baseS = 24;
 const SX = (x) => VW * 0.5 + (x - cam.x) * cam.s, SY = (y) => VH * 0.5 - (y - cam.y) * cam.s;
@@ -1199,8 +1199,10 @@ function placeCamera(dt, snap) {
   const k = snap ? 1 : Math.min(1, dt * 2.6);
   cam.s = snap ? s : lerp(cam.s, s, Math.min(1, dt * 1.5));
   const half = VH / 2 / cam.s, wide = VW / cam.s;
-  const tx = S.x + wide * (VW > VH ? 0.16 : 0.12) + clamp(S.vx * 0.15, -2, 3);
-  const ty = Math.max(half - 1.6, S.y + 5 - half);
+  const port = VW <= VH;
+  const tx = S.x + wide * (port ? 0.2 : 0.16) + clamp(S.vx * 0.15, -2, 3);
+  // on a tall screen, centre on the band between roofs and anchors instead of leaving the top half as empty sky
+  const ty = Math.max(port ? Math.min(half - 1.6, 15) : half - 1.6, S.y + 5 - half);
   cam.x = snap ? tx : lerp(cam.x, tx, k); cam.y = snap ? ty : lerp(cam.y, ty, Math.min(1, dt * 2));
 }
 // the far city: two layers of towers behind, made once
@@ -1295,7 +1297,7 @@ function drone(x, y, dr) {
   g.fillStyle = blink ? "#ff4a4a" : "#a02020"; g.beginPath(); g.arc(x, y + s * 0.05, s * 0.22, 0, TAU); g.fill();
 }
 function runner(x, y, s) {
-  const r = cam.s, c = tint(t);
+  const r = cam.s * 1.35, c = tint(t);
   const air = !s.roof, ang = air ? Math.atan2(-s.vy, s.vx) * 0.5 : 0;
   g.save(); g.translate(x, y); g.rotate(s.att ? Math.atan2(S.att.x - s.x, S.att.y - s.y) * -1 * 0 + ang : ang);
   const gl = g.createRadialGradient(0, 0, 0, 0, 0, r * 1.2); gl.addColorStop(0, css(c, 0.35)); gl.addColorStop(1, css(c, 0)); g.fillStyle = gl; g.fillRect(-r * 1.2, -r * 1.2, r * 2.4, r * 2.4);
