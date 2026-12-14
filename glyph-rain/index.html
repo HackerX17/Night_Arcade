@@ -94,7 +94,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 .stats span { font: 700 14px var(--body); color: rgba(241,240,255,.84); } .stats b { font: 400 17px var(--display); color: #dff9ff; font-variant-numeric: tabular-nums; text-transform: uppercase; }
 @media (max-width: 520px) { .modes { grid-template-columns: 1fr; } .mode { min-height: 52px; } #wText { font-size: 22px; } .cbtn { min-width: 64px; padding: 4px 10px; } }
 @media (min-aspect-ratio: 5/4) and (max-height: 760px) {
-  #menu { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 440px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
+  #menu { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 420px); justify-content: center; align-content: start; align-content: safe center; column-gap: 30px; row-gap: 10px; }
   #menu::before, #menu::after { display: none; } #menu > * { justify-self: center; }
   #menu .logo { grid-area: 1 / 1; font-size: clamp(30px, 8vh, 50px); } #menu .tag { grid-area: 2 / 1; } #menu .modes { grid-area: 3 / 1; } #menu .ctarow { grid-area: 4 / 1; } #menu #bestLine { grid-area: 5 / 1; }
   #menu .how { grid-area: 1 / 2 / 5 / 3; align-self: center; } #menu > .music { grid-area: 5 / 2; } #menu .gfx-row { grid-area: 6 / 1 / 7 / 3; }
