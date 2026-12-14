@@ -1,6 +1,6 @@
 # Night Arcade
 
-Twenty-five original neon browser games. They run on phones and computers with nothing to install.
+Twenty-six original neon browser games. They run on phones and computers with nothing to install.
 
 **Play:** https://hackerx17.github.io/Night_Arcade/
 
@@ -8,6 +8,7 @@ Twenty-five original neon browser games. They run on phones and computers with n
 
 | Game | What it is | Folder |
 | --- | --- | --- |
+| Beam Weaver | A light puzzle on a dark glass table: turn mirrors, splitters and prisms so red, green and blue laser beams reach every crystal in exactly its colour, mixing them into violet, yellow, cyan and white. Five packs of twelve hand-checked puzzles (each with one answer and a par for three stars), filters, pinned pieces and decoys, hints and undo, and a new daily puzzle with a streak. Tap, keyboard or gamepad. | [`beam-weaver/`](beam-weaver/) |
 | Redline Nights | Street racer in 3D: free-roam a neon city at night, win sprints, circuits, drift battles and speed traps, run from the police (heat, roadblocks, spike strips, a helicopter) and beat the Redline Ten for their cars. Tilt, touch, keyboard or gamepad. | [`redline-nights/`](redline-nights/) |
 | Crosswire | A lane-crossing run through a neon city at night: hop a delivery drone across roads full of traffic, rail lines where trains ring before they come, canals where you ride drifting cargo barges, and laser fences that switch on and off in two groups. The city's signal creeps up from below, every 45 lanes is a new, faster district, and coins buy six drones. Original and 3D (tilted lanes between lit towers, with traffic coming out of portals). | [`crosswire/`](crosswire/) |
 | Neon Swish | Rooftop basketball against the clock: drag up to shoot from spot to spot on a neon rooftop at night. Every basket adds time to the clock, threes and swishes score more, a bank shot off the glass gets a bonus, three in a row puts the ball on fire for double points, and every sixth shot brings a gold money ball. The hoop always stands at the same depth; as you score it slides left and right, wider and faster, and the aiming guide gets shorter. A line on the floor under the rim and a line from the ball to its shadow show how deep the ball is, and a miss says whether it was short, long, left or right. Free shoot has no clock. Six balls to unlock. Original and 3D (a wet rooftop that mirrors the hoop and the city). | [`neon-swish/`](neon-swish/) |
@@ -47,7 +48,7 @@ Every game comes in two looks: the **Original** and a **3D** version. The games 
 
 Every game, and the home page, has a **Music & sound** button. Pick the music you want:
 
-- **Game music**: each game's own soundtrack, synthesised live in the browser (no audio files): house in Sandblade Legion, deep house in Sandblade, electro house in Skyline Leap (Christmas house in its Christmas version, big room electro in its Polarity version), Void Eater and Grid Viper, battle techno in Sandblade Siege, techno in Chopper Cave (electro in Hyperspace) and Glowline, outrun in Redline Nights (battle techno in pursuits) and Pulse Runner, chill house in Prism Breaker, trance in Nova Strike, deep dub in Night Reef, space disco in Nova Jar, battle techno in Last Light Arena, electro house in Puck Nova, deep house in Firewall Nights, city funk in Tilt City, a night lounge groove in Afterglow Links, progressive house in Lumen Spire, uplifting trance in Cascade Bloom, rooftop funk in Neon Swish, garage house in Crosswire, and Iron Sector's own score. Strobe Garden's ten songs are its game: one in each of those styles, played by your hits, so your own music pauses while a song is on. It starts when you start playing, pauses with the game, and has its own volume.
+- **Game music**: each game's own soundtrack, synthesised live in the browser (no audio files): house in Sandblade Legion, deep house in Sandblade, electro house in Skyline Leap (Christmas house in its Christmas version, big room electro in its Polarity version), Void Eater and Grid Viper, battle techno in Sandblade Siege, techno in Chopper Cave (electro in Hyperspace) and Glowline, outrun in Redline Nights (battle techno in pursuits) and Pulse Runner, chill house in Prism Breaker, trance in Nova Strike, deep dub in Night Reef, space disco in Nova Jar, battle techno in Last Light Arena, electro house in Puck Nova, deep house in Firewall Nights, city funk in Tilt City, a night lounge groove in Afterglow Links, progressive house in Lumen Spire, uplifting trance in Cascade Bloom, rooftop funk in Neon Swish, garage house in Crosswire, glass house in Beam Weaver, and Iron Sector's own score. Strobe Garden's ten songs are its game: one in each of those styles, played by your hits, so your own music pauses while a song is on. It starts when you start playing, pauses with the game, and has its own volume.
 - **My music**: your own songs or your music app (below).
 - **Off**: no music.
 
