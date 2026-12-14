@@ -1165,7 +1165,7 @@ function draw() {
   const base = skyBase();
   const sky = g.createLinearGradient(0, 0, 0, base); sky.addColorStop(0, "#06040f"); sky.addColorStop(1, "#1d0d34"); g.fillStyle = sky; g.fillRect(0, 0, VW, VH);
   for (const [x, y, k] of STARS) { g.fillStyle = `rgba(255,255,255,${0.25 + 0.35 * Math.sin(t * 1.3 + k * 9) ** 2})`; g.fillRect(x * VW, y * base, 1.5, 1.5); }
-  g.fillStyle = "rgba(255,240,220,.85)"; g.beginPath(); g.arc(VW * 0.84, base * 0.16, Math.min(28, VW * 0.04), 0, TAU); g.fill();
+  g.fillStyle = "rgba(255,240,220,.85)"; g.beginPath(); g.arc(VW * 0.84, VW < 640 ? Math.max(base * 0.16, 132) : base * 0.16, Math.min(28, Math.max(18, VW * 0.04)), 0, TAU); g.fill();
   // far towers, lit more as the street earns more
   const lit = clamp(Math.log10(NT.perSec(G, DAY) + 1) / 9, 0.08, 1);
   for (const b of FAR) { const x = b.x * VW, w = b.w * VW, h = b.h * base; g.fillStyle = "#0c0820"; g.fillRect(x, base - h, w, h);
