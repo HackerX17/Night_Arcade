@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../shared/gfx.js" data-game="depths"></script>
+<script src="../shared/sfx.js"></script>
+<script type="importmap">{ "imports": { "three": "../shared/na3d/three.module.min.js" } }</script>
+<title>Neon Depths</title>
+<meta name="description" content="Neon Depths: bite-sized dungeon dives on a glowing grid. Every step you take, the monsters take one too, and they show their attacks a turn ahead.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05040e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Jost:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one canvas draws the dungeon floor; HTML holds the HUD, the hint and every screen, so every control is a real button. */
+:root {
+  --bg: #07040f; --cream: #f6f0ff; --accent: #9f8cff; --pink: #ff4fb8; --cyan: #6ee7ff; --violet: #b48cff; --gold: #ffd23f;
+  --display: "Audiowide", "Arial Black", system-ui, sans-serif;
+  --body: "Jost", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--bg); color: var(--cream); font-family: var(--body); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+canvas#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+.hbtns { position: fixed; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+body:has(.overlay:not([hidden])) .hbtns { display: none; }
+.iconbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(246,240,255,.5); background: rgba(7,4,15,.7); color: var(--cream); cursor: pointer; display: inline-grid; place-items: center; padding: 0; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.iconbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.iconbtn:focus-visible, .cta:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+/* HUD: booth and combo on the left, score and clock in the middle, buttons on the right */
+#hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.pill { border-radius: 16px; background: rgba(7,4,15,.7); border: 1px solid rgba(255,255,255,.14); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#bBox { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 8px); padding: 6px 12px 7px; max-width: 30vw; box-sizing: border-box; }
+#bTop { display: block; font: 800 9.5px var(--body); letter-spacing: .16em; text-transform: uppercase; color: rgba(246,240,255,.74); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bVal { display: block; font: 800 16px/1.15 var(--body); color: #fff3c4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#sBox { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); padding: 6px 16px 7px; text-align: center; min-width: 132px; }
+#score { display: block; font: 800 26px/1.05 var(--body); color: #fff; font-variant-numeric: tabular-nums; letter-spacing: .02em; text-shadow: 0 0 10px rgba(110,231,255,.55); }
+#sSub { display: block; margin-top: 2px; font: 800 10.5px var(--body); letter-spacing: .12em; text-transform: uppercase; color: rgba(246,240,255,.86); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#sSub b { color: var(--gold); font-weight: 800; } #sSub b.low { color: #ff9aa8; }
+#hint { position: fixed; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: rgba(7,4,15,.76); border: 1px solid rgba(110,231,255,.5); font: 800 12px var(--body); letter-spacing: .12em; text-transform: uppercase; color: #fff7dc; pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+#banner { --bc: #ff4fb8; position: fixed; z-index: 6; left: 50%; top: var(--by, 34%); transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 8px; max-width: 94vw; text-align: center; pointer-events: none; }
+#banner b { font: 400 clamp(26px, 7vw, 52px)/1.05 var(--display); letter-spacing: .04em; color: #fff; text-shadow: 0 0 12px var(--bc), 0 0 36px var(--bc); white-space: nowrap; }
+#banner span { font: 800 clamp(12px, 3.3vw, 16px)/1.25 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--cream); text-shadow: 0 0 6px rgba(0,0,0,.95), 0 0 14px var(--bc); max-width: 30ch; text-wrap: balance; }
+#banner span:empty { display: none; }
+#banner.go { animation: bannerIn 1.3s ease-out forwards; }
+@keyframes bannerIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.97); } }
+/* overlays */
+.overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; gap: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 22px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 22px) max(16px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(ellipse at 50% 40%, rgba(20,16,60,.3), rgba(3,2,10,.86) 72%); overflow-y: auto; }
+.overlay::before, .overlay::after { content: ""; flex: 1 0 0; }
+.overlay.result { background: radial-gradient(ellipse at 50% 40%, rgba(22,18,66,.88), rgba(3,2,10,.95) 70%); }
+.logo { margin: 0; font: 400 clamp(32px, min(10vw, 8.5vh), 74px)/1 var(--display); letter-spacing: .05em; color: #dffbff; text-shadow: 0 0 6px var(--cyan), 0 0 22px var(--cyan), 0 0 48px rgba(110,231,255,.35); }
+.logo em { display: block; font-style: normal; color: #ece6ff; text-shadow: 0 0 6px var(--violet), 0 0 22px var(--violet), 0 0 46px rgba(180,140,255,.45); }
+.tag { margin: 0; max-width: 42ch; font-size: 16px; line-height: 1.45; opacity: .95; text-wrap: balance; }
+.cta { min-height: 44px; font: 800 16px var(--body); letter-spacing: .12em; text-transform: uppercase; color: #170716; border: 0; border-radius: 999px; padding: 14px 40px; min-width: 210px; cursor: pointer;
+  background: linear-gradient(90deg, #8ff0ff, #9fb4ff 50%, #c7a2ff); box-shadow: 0 0 18px rgba(110,231,255,.4), 0 0 34px rgba(159,140,255,.25), inset 0 1px 0 rgba(255,255,255,.45); }
+.cta.ghost { color: #fff; background: rgba(16,8,26,.64); box-shadow: inset 0 0 0 2px rgba(255,255,255,.32); font-size: 14px; padding: 11px 30px; }
+.cta.music { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .cta.music svg { width: 16px; height: 16px; fill: currentColor; }
+.cta:active { transform: translateY(1px) scale(.98); }
+.ctarow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.sub { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.how { max-width: 52ch; font-size: 14px; line-height: 1.5; text-align: left; background: rgba(7,4,15,.62); border: 1px solid rgba(255,255,255,.12); padding: 10px 16px; border-radius: 16px; margin: 0; }
+.how b { color: #fff0c2; }
+.tix { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; background: rgba(40,20,8,.7); box-shadow: inset 0 0 0 1px rgba(255,210,63,.6); font: 800 14px var(--body); letter-spacing: .1em; text-transform: uppercase; color: #fff0c2; margin: 0; }
+.tix b { font: 800 20px var(--body); color: var(--gold); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+/* menu */
+.modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(520px, 100%); }
+.mode { position: relative; min-height: 86px; border-radius: 16px; border: 1px solid rgba(255,255,255,.22); background: rgba(10,8,26,.76); color: #fff; cursor: pointer; padding: 12px 12px 10px; font: 800 15px/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+.mode small { font: 600 13px/1.3 var(--body); letter-spacing: 0; text-transform: none; color: rgba(246,240,255,.88); }
+.mode.main { background: linear-gradient(160deg, rgba(110,231,255,.18), rgba(159,140,255,.2)); border-color: rgba(110,231,255,.6); }
+.mode:hover { border-color: var(--cyan); } .mode:focus-visible, .relic:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.record { margin: 0; font-size: 14px; color: rgba(246,240,255,.9); } .record b { color: var(--cyan); font-variant-numeric: tabular-nums; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 14px; width: min(560px, 100%); text-align: left; }
+.legend li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; line-height: 1.3; }
+.legend canvas { width: 30px; height: 30px; flex: none; }
+.legend b { color: #fff; }
+/* relics */
+.relics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(720px, 100%); }
+.relic { min-height: 150px; border-radius: 18px; border: 1px solid rgba(159,140,255,.55); background: rgba(12,8,30,.82); color: #fff; cursor: pointer; padding: 12px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; font: 800 16px/1.2 var(--body); letter-spacing: .04em; }
+.relic canvas { width: 54px; height: 54px; }
+.relic small { font: 500 14px/1.35 var(--body); color: rgba(246,240,255,.92); letter-spacing: 0; }
+.relic:hover { border-color: var(--gold); }
+.owned { margin: 0; font-size: 13px; color: rgba(246,240,255,.85); max-width: 60ch; }
+.result h2, #pauseMenu h2, #relicMenu h2 { margin: 0; font: 400 clamp(28px, 7vw, 48px) var(--display); color: #fff; text-shadow: 0 0 12px var(--bc, var(--accent)), 0 0 30px var(--bc, var(--accent)); text-wrap: balance; }
+.big { margin: 0; font: 800 clamp(34px, 8.5vw, 58px) var(--body); color: var(--cyan); text-shadow: 0 0 14px rgba(110,231,255,.5); font-variant-numeric: tabular-nums; }
+.note { max-width: 46ch; font-size: 14px; opacity: .94; margin: 0; line-height: 1.45; } .note b { color: var(--gold); }
+.stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: min(340px, 100%); }
+.stats li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 7px 14px; border-radius: 12px; background: rgba(7,4,15,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); text-align: left; }
+.stats span { font: 700 14px var(--body); color: rgba(246,240,255,.86); } .stats b { font: 800 17px var(--body); color: #fff0c2; font-variant-numeric: tabular-nums; }
+#hearts { letter-spacing: .06em; color: #ff7aa8; text-shadow: 0 0 8px rgba(255,79,140,.6); } #hearts i { font-style: normal; color: rgba(255,255,255,.28); text-shadow: none; }
+@media (max-width: 640px) { .relics { grid-template-columns: 1fr; } .relic { min-height: 0; flex-direction: row; text-align: left; } .relic span { display: grid; gap: 4px; } }
+@media (min-aspect-ratio: 5/4) and (max-height: 760px) {
+  #menu { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 460px); justify-content: center; align-content: start; align-content: safe center; align-items: center; column-gap: 32px; }
+  #menu::before, #menu::after { display: none; }
+  #menu .col { gap: 12px; } #menu .logo { font-size: clamp(28px, 8vh, 56px); } #menu .tag { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .cta:active { transform: none; } #banner.go { animation-duration: .01s; opacity: 0; } }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Neon Depths: a glowing dungeon grid in the dark."></canvas>
+<div id="hud" hidden>
+  <div id="bBox" class="pill"><small id="bTop">Hearts</small><b id="bVal"><span id="hearts"></span></b></div>
+  <div id="sBox" class="pill"><b id="score">0</b><small id="sSub">Floor 1</small></div>
+</div>
+<div id="hint" hidden></div>
+<div id="banner" role="status" aria-live="polite" hidden><b></b><span></span></div>
+<div id="srStat" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
+<div class="hbtns">
+  <button class="iconbtn" data-am-open aria-label="Music and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg></button>
+  <button class="iconbtn" id="pauseBtn" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+</div>
+
+<div class="overlay" id="menu">
+  <div class="col colL">
+  <h1 class="logo">NEON<em>DEPTHS</em></h1>
+  <p class="tag">Bite-sized dungeon dives on a glowing grid. Every step you take, the monsters take one too, and they always show their next attack.</p>
+  <div class="modes" role="group" aria-label="Dives">
+    <button class="mode main" id="diveBtn">Dive<small id="diveSub">A new dungeon every time</small></button>
+    <button class="mode" id="dailyBtn">Daily dive<small id="dailySub">The same floors for everyone today</small></button>
+  </div>
+  <p class="record" id="record"></p>
+  <div class="ctarow"><button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button></div>
+  </div>
+  <div class="col colR">
+  <p class="how" id="how"></p>
+  <ul class="legend" id="legend" aria-label="Monsters"></ul>
+  </div>
+</div>
+<div class="overlay result" id="relicMenu" hidden>
+  <h2>Pick a relic</h2>
+  <p class="note" id="relicNote">Floor cleared. Take one with you; it lasts the whole dive.</p>
+  <div class="relics" id="relics" role="group" aria-label="Relics"></div>
+  <p class="owned" id="owned"></p>
+</div>
+<div class="overlay result" id="pauseMenu" hidden>
+  <h2>Paused</h2>
+  <button class="cta" id="resume">Back to the dive</button>
+  <button class="cta ghost" id="restart">Start a new dive</button>
+  <button class="cta ghost" id="quit">Back to the menu</button>
+  <button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button>
+</div>
+<div class="overlay result" id="result" hidden>
+  <h2 id="resTitle">The depths took you</h2>
+  <p class="big" id="resScore">Floor 1</p>
+  <p class="sub" id="resSub"></p>
+  <ul class="stats" id="resStats"></ul>
+  <p class="note" id="resNote"></p>
+  <div class="ctarow"><button class="cta" id="again">Dive again</button></div>
+  <div class="ctarow"><button class="cta ghost" id="resMenu">Back to the menu</button></div>
+</div>
+<!-- arcade-music:start · generated from shared/arcade-music.html by tools/sync-music.py; edit that file, then run the script -->
+<style>
+#am-root[hidden], #am-root .am-hide { display: none !important; }
+#am-root { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(4, 5, 10, .58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3f5fb; text-align: left;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); touch-action: none; }
+#am-root #am-sheet { width: min(520px, 100%); max-height: min(90vh, 700px); display: flex; flex-direction: column; gap: 12px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  background: #15171f; border: 1px solid rgba(255, 255, 255, .12); border-bottom: 0; border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .55); padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 600px) and (min-height: 520px) { #am-root { align-items: center; } #am-root #am-sheet { border-radius: 20px; border-bottom: 1px solid rgba(255, 255, 255, .12); } }
+/* phones on their side: two columns (player on the left, songs on the right) so everything fits the short screen */
+@media (min-width: 600px) and (max-height: 519px) {
+  #am-root { align-items: center; }
+  #am-root #am-sheet { width: min(780px, 100%); max-height: calc(100vh - 16px); border-radius: 18px; border-bottom: 1px solid rgba(255, 255, 255, .12);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; gap: 8px 18px; padding: 12px 16px; }
+  #am-root .am-head { grid-column: 1 / -1; }
+  #am-root .am-sound { grid-column: 1; grid-row: 2; }
+  #am-root .am-apps { grid-column: 1; grid-row: 3 / 5; align-self: start; }
+  #am-root .am-note { grid-column: 1; grid-row: 5; align-self: end; }
+  #am-root .am-files-h { grid-column: 2; grid-row: 2; }
+  #am-root .am-now { grid-column: 2; grid-row: 3; align-self: start; padding: 10px; gap: 8px; }
+  #am-root #am-list { grid-column: 2; grid-row: 4; min-height: 64px; max-height: none; }
+  #am-root .am-foot { grid-column: 2; grid-row: 5; }
+}
+#am-root * { box-sizing: border-box; }
+#am-root button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#am-root button:focus-visible, #am-root input:focus-visible + span, #am-root label:focus-within { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#am-root .am-head h2 { margin: 0; font: 700 20px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .01em; }
+#am-root .am-icon { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
+  display: inline-grid; place-items: center; padding: 0; flex: none; }
+#am-root .am-icon svg { width: 18px; height: 18px; fill: currentColor; }
+#am-root .am-icon[aria-pressed="true"] { background: #8fb8ff; color: #0b1020; border-color: #8fb8ff; }
+#am-root .am-note { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .66); }
+#am-root .am-now { flex: none; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+#am-root #am-np { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 21px; }
+#am-root #am-np small { display: block; font-weight: 500; font-size: 12px; color: rgba(243, 245, 251, .6); }
+#am-root .am-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+#am-root .am-bar i { display: block; height: 100%; width: 0; background: #8fb8ff; }
+#am-root .am-ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+#am-root .am-ctrls .am-big { width: 52px; height: 52px; background: #f3f5fb; color: #0b1020; border: 0; }
+#am-root .am-ctrls .am-big svg { width: 22px; height: 22px; }
+#am-root .am-vol { margin-left: auto; flex: 1 1 72px; max-width: 200px; display: flex; align-items: center; gap: 6px; color: rgba(243, 245, 251, .7); }
+#am-root .am-vol svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+#am-root .am-vol input { flex: 1; width: 100%; min-width: 0; margin: 0; accent-color: #8fb8ff; }
+#am-root #am-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  min-height: 104px; flex: 1 0 auto; max-height: 40vh; border-top: 1px solid rgba(255, 255, 255, .08); }
+#am-root #am-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+#am-root .am-track { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 11px 4px; display: flex; align-items: center; gap: 10px; }
+#am-root .am-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#am-root .am-track i { flex: none; width: 18px; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; color: rgba(243, 245, 251, .45); font-style: normal; font-size: 12px; }
+#am-root .am-track i b { width: 3px; background: #8fb8ff; border-radius: 1px; height: 30%; }
+#am-root .am-on .am-track { color: #b8d0ff; font-weight: 700; }
+#am-root .am-playing .am-track i b { animation: am-eq .9s ease-in-out infinite alternate; }
+#am-root .am-playing .am-track i b:nth-child(2) { animation-delay: -.3s; } #am-root .am-playing .am-track i b:nth-child(3) { animation-delay: -.6s; }
+@keyframes am-eq { from { height: 25%; } to { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { #am-root .am-playing .am-track i b { animation: none; height: 70%; } }
+#am-root .am-del { background: none; border: 0; width: 40px; height: 40px; border-radius: 50%; color: rgba(243, 245, 251, .5); }
+#am-root .am-del:hover { color: #ff9b8f; background: rgba(255, 255, 255, .06); }
+#am-root #am-list li.am-empty { display: block; padding: 14px 4px; color: rgba(243, 245, 251, .7); font-size: 14px; line-height: 1.45; }
+#am-root .am-empty b { color: #f3f5fb; }
+#am-root .am-ctrls .am-big.am-pulse { animation: am-pulse 1.1s ease-in-out infinite; }
+@keyframes am-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(143, 184, 255, .75); } 50% { box-shadow: 0 0 0 12px rgba(143, 184, 255, 0); } }
+#am-root .am-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#am-root .am-add { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 999px; background: #8fb8ff; color: #0b1020; font-weight: 700; cursor: pointer; }
+#am-root .am-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }   /* the tap lands on the real file input */
+#am-root #am-msg { font-size: 13px; color: rgba(243, 245, 251, .7); flex: 1; min-width: 140px; }
+#am-root .am-apps { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; flex: none; border-radius: 14px; background: linear-gradient(135deg, rgba(143, 184, 255, .18), rgba(255, 255, 255, .04)); border: 1px solid rgba(143, 184, 255, .32); }
+#am-root .am-apps h3, #am-root .am-files-h { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-appbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+#am-root .am-app { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 999px;
+  background: #f3f5fb; color: #0b1020; font-weight: 700; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+#am-root .am-app:first-child { background: #8fb8ff; }
+#am-root .am-app svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+#am-root .am-app:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-tip { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-sound { display: flex; flex-direction: column; gap: 10px; flex: none; }
+#am-root .am-sound h3 { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+#am-root .am-seg button { flex: 1 1 0; min-width: 0; border: 0; border-radius: 999px; padding: 9px 6px; background: none; font-weight: 700; color: rgba(243, 245, 251, .78); white-space: nowrap; }
+#am-root .am-seg button[aria-checked="true"] { background: #8fb8ff; color: #0b1020; }
+#am-root .am-gm { display: flex; align-items: center; gap: 12px; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-gm .am-vol { margin-left: auto; }
+#am-root .am-fx { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
+#am-root .am-switch { position: relative; width: 52px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .2); }
+#am-root .am-switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #f3f5fb; transition: transform .15s; }
+#am-root .am-switch[aria-checked="true"] { background: #8fb8ff; }
+#am-root .am-switch[aria-checked="true"] i { transform: translateX(22px); }
+/* your own music only shows when it's the music you picked */
+#am-root .am-notmine .am-apps, #am-root .am-notmine .am-files-h, #am-root .am-notmine .am-note, #am-root .am-notmine .am-now, #am-root .am-notmine #am-list, #am-root .am-notmine .am-foot { display: none; }
+.pad-focus { outline: 3px solid #00f0ff !important; outline-offset: 3px !important; box-shadow: 0 0 0 6px rgba(0, 240, 255, .25), 0 0 22px rgba(0, 240, 255, .55) !important; }
+</style>
+<div id="am-root" hidden role="dialog" aria-modal="true" aria-labelledby="am-title">
+  <div id="am-sheet">
+    <div class="am-head"><h2 id="am-title">Music &amp; sound</h2><button class="am-icon" id="am-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></div>
+    <section class="am-sound" aria-labelledby="am-sound-h">
+      <h3 id="am-sound-h">Music</h3>
+      <div class="am-seg" role="radiogroup" aria-labelledby="am-sound-h">
+        <button type="button" role="radio" data-src="game" aria-checked="true">Game music</button>
+        <button type="button" role="radio" data-src="my" aria-checked="false">My music</button>
+        <button type="button" role="radio" data-src="off" aria-checked="false">Off</button>
+      </div>
+      <div class="am-gm" id="am-gm"><span id="am-style"></span><label class="am-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-gvol" min="0" max="100" step="1" aria-label="Game music volume"></label></div>
+      <div class="am-fx"><span id="am-sfx-l">Sound effects</span><button type="button" class="am-switch" id="am-sfx" role="switch" aria-checked="true" aria-labelledby="am-sfx-l"><i></i></button></div>
+    </section>
+    <section class="am-apps" aria-labelledby="am-apps-h">
+      <h3 id="am-apps-h">Play from your music app</h3>
+      <div class="am-appbtns" id="am-apps"></div>
+      <p class="am-tip" id="am-tip">Start a song there, then come back: it keeps playing under the game.</p>
+    </section>
+    <h3 class="am-files-h">Or play music files</h3>
+    <p class="am-note">Songs saved as files on this device. They stay in this browser, never uploaded.</p>
+    <div class="am-now">
+      <div id="am-np">Nothing playing</div>
+      <div class="am-bar"><i id="am-prog"></i></div>
+      <div class="am-ctrls">
+        <button class="am-icon" id="am-prev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z"/></svg></button>
+        <button class="am-icon am-big" id="am-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path id="am-play-ico" d="M8 5v14l11-7z"/></svg></button>
+        <button class="am-icon" id="am-next" type="button" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+        <button class="am-icon" id="am-shuf" type="button" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M14.8 4H20v5.2l-1.9-1.9-3.4 3.4-1.4-1.4 3.4-3.4zM4 5.4 5.4 4 20 18.6V14h0l-1.9 1.9-3.3-3.3 1.4-1.4 3.3 3.3L20 14v6h-5.2l1.9-1.9L4 5.4zM9.9 13.5l1.4 1.4L5.4 20.8 4 19.4z"/></svg></button>
+        <label class="am-vol" id="am-volwrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-volume" min="0" max="100" step="1" aria-label="Music volume"></label>
+      </div>
+    </div>
+    <ul id="am-list" aria-label="Your songs"></ul>
+    <div class="am-foot"><label class="am-add" tabindex="0">+ Add music files<input type="file" id="am-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm" multiple></label><span id="am-msg" role="status" aria-live="polite"></span></div>
+  </div>
+</div>
+<script>
+// players who ask their system for reduced motion get gentle screen shake and flashes in every game
+window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+// My music: play your own songs while any arcade game runs. Songs live in IndexedDB (shared by every page on the same site),
+// settings in localStorage; when you move to another game, the music picks up again on your first tap there.
+(() => {
+  "use strict";
+  const KEY = "arcade-music", $ = (id) => document.getElementById(id);
+  const root = $("am-root"), list = $("am-list"), msgEl = $("am-msg"), playBtn = $("am-play"), playIco = $("am-play-ico");
+  const PLAY = "M8 5v14l11-7z", PAUSE = "M6 5h4v14H6zm8 0h4v14h-4z";
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const st = Object.assign({ volume: 0.8, shuffle: false, id: null, playing: false, time: 0 }, read());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage blocked */ } };
+  // Music & sound: which music plays (the game's own, yours, or none) and whether the games play their sound effects; shared by every game
+  const SKEY = "arcade-sound";
+  const scfg = Object.assign({ source: st.playing ? "my" : "game", sfx: true, vol: 0.7 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+  const ssave = () => { try { localStorage.setItem(SKEY, JSON.stringify(scfg)); } catch (e) { /* storage blocked */ } };
+  if (!["game", "my", "off"].includes(scfg.source)) { scfg.source = st.id ? "my" : "game"; ssave(); }   // repair a setting an older version could save wrongly
+  let db = null, tracks = [], cur = -1, opener = null, msgT = 0;
+  // ---------- storage ----------
+  const idb = (mode, fn) => dbReady.then(() => new Promise((res) => {
+    if (!db) return res(null);
+    try { const tx = db.transaction("tracks", mode), out = fn(tx.objectStore("tracks")); tx.oncomplete = () => res(out && "result" in out ? out.result : true); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); }
+  }));
+  const openDB = () => new Promise((res) => {
+    try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore("tracks", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null); }
+    catch (e) { res(null); }
+  });
+  const dbReady = openDB().then((d) => { db = d; });
+  // ---------- players ----------
+  // Songs play through an <audio> element. If a page won't stream a local file that way (some embedded views block it),
+  // the song is decoded and played with Web Audio instead.
+  class WebAudioPlayer extends EventTarget {
+    constructor() {
+      super(); const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+      this.buf = null; this.node = null; this.t0 = 0; this.off = 0; this.paused = true; this.ended = false; this.ready = Promise.resolve(); this.timer = 0;
+    }
+    get duration() { return this.buf ? this.buf.duration : NaN; }
+    get currentTime() { return this.paused || !this.buf ? this.off : Math.min(this.buf.duration, this.off + this.ctx.currentTime - this.t0); }
+    set currentTime(x) { const was = !this.paused; this.halt(); this.off = Math.max(0, +x || 0); if (was) this.run(); }
+    get volume() { return this.gain.gain.value; }
+    set volume(v) { this.gain.gain.value = v; }
+    load(blob) {
+      this.pause(); this.buf = null; this.off = 0; this.ended = false;
+      const my = this.ready = blob.arrayBuffer()
+        .then((data) => new Promise((res, rej) => this.ctx.decodeAudioData(data, res, rej)))
+        .then((buf) => { if (this.ready === my) { this.buf = buf; this.dispatchEvent(new Event("loadedmetadata")); } });
+      my.catch(() => { if (this.ready === my) this.dispatchEvent(new Event("error")); });
+      return my;
+    }
+    async play() {
+      await this.ready;
+      if (!this.buf) throw new DOMException("No song loaded", "NotSupportedError");
+      if (this.ctx.state !== "running") {
+        await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+        if (this.ctx.state !== "running") throw new DOMException("Sound needs a tap", "NotAllowedError");
+      }
+      if (!this.paused) return;
+      this.paused = false; this.ended = false; this.run(); this.dispatchEvent(new Event("play"));
+    }
+    pause() { if (this.paused) return; this.off = this.currentTime; this.halt(); this.paused = true; this.dispatchEvent(new Event("pause")); }
+    run() {
+      const n = this.ctx.createBufferSource(); n.buffer = this.buf; n.connect(this.gain);
+      n.onended = () => { if (n !== this.node) return; this.halt(); this.paused = true; this.off = 0; this.ended = true; this.dispatchEvent(new Event("pause")); this.dispatchEvent(new Event("ended")); };
+      this.t0 = this.ctx.currentTime; n.start(0, Math.min(this.off, Math.max(0, this.buf.duration - 0.05))); this.node = n;
+      clearInterval(this.timer); this.timer = setInterval(() => this.dispatchEvent(new Event("timeupdate")), 500);
+    }
+    halt() { clearInterval(this.timer); const n = this.node; this.node = null; if (n) { n.onended = null; try { n.stop(); } catch (e) { /* already stopped */ } } }
+  }
+  const el = new Audio(); el.preload = "auto";
+  let out = el, wa = null, quiet = false, leaving = false, unlocked = false, wantPlay = false;
+  const urls = new Map(), urlOf = (t) => { if (!urls.has(t.id)) urls.set(t.id, URL.createObjectURL(t.blob)); return urls.get(t.id); };
+  // ---------- music apps: a web page can't reach the phone's music library, but it can open the music app itself ----------
+  const UA = navigator.userAgent || "", IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), ANDROID = /Android/i.test(UA);
+  const intent = (path, scheme, pkg, fallback) => `intent://${path}#Intent;scheme=${scheme};package=${pkg};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+  const APPS = IOS ? [["Apple Music", "music://"], ["Spotify", "spotify://"], ["YouTube Music", "https://music.youtube.com/", 1]]
+    : ANDROID ? [["YouTube Music", intent("music.youtube.com/", "https", "com.google.android.apps.youtube.music", "https://music.youtube.com/")],
+      ["Spotify", intent("open", "spotify", "com.spotify.music", "https://open.spotify.com/")],
+      ["Apple Music", intent("music.apple.com/", "https", "com.apple.android.music", "https://music.apple.com/")]]
+    : [["Spotify", "https://open.spotify.com/", 1], ["Apple Music", "https://music.apple.com/", 1], ["YouTube Music", "https://music.youtube.com/", 1]];
+  const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>';
+  $("am-apps").innerHTML = APPS.map(([name, href, tab]) => `<a class="am-app" href="${href}"${tab ? ' target="_blank" rel="noopener"' : ""}>${NOTE}${name}</a>`).join("");
+  if (!IOS && !ANDROID) $("am-tip").textContent = "Opens the web player in a new tab. Start a song there, then come back here to play.";
+  // iPhone: until you play your own songs, the games' sounds mix with music from other apps instead of stopping it
+  const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* not supported */ } };
+  session("ambient");
+  // ---------- ui ----------
+  const say = (t, ms = 7000) => { msgEl.textContent = t; clearTimeout(msgT); if (t) msgT = setTimeout(() => { msgEl.textContent = ""; }, ms); };
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const isPlaying = () => !out.paused && !quiet && cur >= 0;
+  function render() {
+    const playing = isPlaying();
+    playIco.setAttribute("d", playing ? PAUSE : PLAY); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+    $("am-shuf").setAttribute("aria-pressed", String(st.shuffle));
+    const t = tracks[cur];
+    $("am-np").innerHTML = t ? `${esc(t.name)}<small>${playing ? "Playing" : "Paused"} · song ${cur + 1} of ${tracks.length}</small>` : tracks.length ? `Ready<small>${tracks.length} song${tracks.length === 1 ? "" : "s"} · press play</small>` : "Nothing playing<small>Add music files to play them here</small>";
+    if (!tracks.length) {
+      list.innerHTML = `<li class="am-empty"><b>No music files yet.</b> ${IOS ? "On iPhone, “Add music files” opens the Files app, so it only finds songs saved there as files (MP3 or M4A). Songs in Apple Music or Spotify are copy-protected and can’t be added to a game: play them with the buttons above instead." : ANDROID ? "“Add music files” lets you pick songs saved on your phone (MP3, M4A and more). Songs in Spotify or YouTube Music can’t be added to a game: play them with the buttons above instead." : "“Add music files” lets you pick songs from this computer, such as MP3 or M4A files."}</li>`;
+      return;
+    }
+    list.innerHTML = tracks.map((tr, i) => `<li class="${i === cur ? "am-on" : ""} ${i === cur && playing ? "am-playing" : ""}"><button class="am-track" type="button" data-i="${i}"><i aria-hidden="true">${i === cur ? "<b></b><b></b><b></b>" : i + 1}</i><span>${esc(tr.name)}</span></button><button class="am-del" type="button" data-del="${i}" aria-label="Remove ${esc(tr.name)}">✕</button></li>`).join("");
+  }
+  function emit() { window.dispatchEvent(new CustomEvent("arcademusic", { detail: { playing: isPlaying() } })); }
+  function media(t) {
+    if (!("mediaSession" in navigator)) return;
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: "My music", album: document.title }); } catch (e) { /* not supported */ }
+  }
+  // ---------- playback ----------
+  function loadTrack(t) { if (out === el) el.src = urlOf(t); else wa.load(t.blob); }
+  function start() {
+    quiet = false; wantPlay = true; session("playback");
+    if (cur >= 0 && out === el && (!el.getAttribute("src") || el.src === SILENCE)) loadTrack(tracks[cur]);   // never "play" an empty player
+    const p = out.play();
+    if (p && p.catch) p.catch((err) => {
+      if (err && err.name === "NotAllowedError") { playBtn.classList.add("am-pulse"); say("Tap ▶ to start the music.", 15000); }
+      render();
+    });
+  }
+  function playIndex(i, at = 0) {
+    if (!tracks.length) return;
+    cur = ((i % tracks.length) + tracks.length) % tracks.length; const t = tracks[cur];
+    quiet = false; loadTrack(t); out.volume = st.volume; st.id = t.id; st.time = at; save();
+    if (at > 0) out.addEventListener("loadedmetadata", () => { try { out.currentTime = Math.min(at, (out.duration || at) - 1); } catch (e) { /* not seekable */ } }, { once: true });
+    start(); media(t); render();
+  }
+  const pickNext = () => (st.shuffle && tracks.length > 1 ? (cur + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : cur + 1);
+  function toggle() {
+    if (!tracks.length) { say("Add some songs first."); return; }
+    if (cur < 0) return playIndex(0);
+    if (quiet) return playIndex(cur, st.time);
+    if (!out.paused) { wantPlay = false; return out.pause(); }
+    const loaded = out === el ? !!el.getAttribute("src") : !!wa.buf;
+    if (!loaded || (!out.currentTime && st.time > 1)) return playIndex(cur, st.time);   // pick up where you left off
+    start();
+  }
+  const next = () => tracks.length && playIndex(pickNext());
+  const prev = () => { if (!tracks.length) return; if (out.currentTime > 3) out.currentTime = 0; else playIndex(cur - 1); };
+  // the <audio> element couldn't play this song: decode it with Web Audio instead, and keep doing that if it works
+  function tryWebAudio() {
+    const t = tracks[cur]; if (!t || !(window.AudioContext || window.webkitAudioContext)) return false;
+    if (!wa) { try { wa = new WebAudioPlayer(); } catch (e) { return false; } hook(wa); }
+    wa.volume = st.volume;
+    wa.load(t.blob).then(() => { if (tracks[cur] !== t) return; el.removeAttribute("src"); out = wa; st.wa = true; save(); if (wantPlay) start(); render(); },
+      () => { if (tracks[cur] !== t) return; say(`Couldn't play “${t.name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900); });
+    return true;
+  }
+  let lastSave = 0;
+  function hook(p) {
+    p.addEventListener("play", (e) => { if (e.target !== out || quiet) return; if (scfg.source !== "my") setSource("my"); playBtn.classList.remove("am-pulse"); if (msgEl.textContent.startsWith("Tap ▶")) say(""); st.playing = true; save(); render(); emit(); });
+    p.addEventListener("pause", (e) => { if (e.target !== out || quiet || leaving) return; if (!out.ended) { st.playing = false; st.time = out.currentTime; save(); session(mrunning ? "playback" : "ambient"); } render(); emit(); });
+    p.addEventListener("ended", (e) => { if (e.target === out && !quiet) next(); });
+    p.addEventListener("timeupdate", (e) => {
+      if (e.target !== out || quiet) return;
+      if (out.duration) $("am-prog").style.width = `${(out.currentTime / out.duration) * 100}%`;
+      const now = Date.now(); if (now - lastSave > 3000) { lastSave = now; st.time = out.currentTime; save(); }
+    });
+    p.addEventListener("error", (e) => {
+      if (e.target !== out || quiet || cur < 0) return;
+      if (out === el && tryWebAudio()) return;
+      say(`Couldn't play “${tracks[cur].name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900);
+    });
+  }
+  hook(el);
+  if (st.wa && (window.AudioContext || window.webkitAudioContext)) try { wa = new WebAudioPlayer(); hook(wa); out = wa; } catch (e) { /* stay on <audio> */ }   // this site needed Web Audio last time
+  if ("mediaSession" in navigator) for (const [a, f] of [["play", toggle], ["pause", () => { wantPlay = false; out.pause(); }], ["nexttrack", next], ["previoustrack", prev]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* unsupported action */ } }
+  // Phones only let a page start sound during a tap. Tapping "Add music files" plays a moment of silence, which unlocks the player
+  // so the first song you pick can start by itself once the file picker closes.
+  const SILENCE = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+  function unlock() {
+    if (wa) try { wa.ctx.resume(); } catch (e) { /* fine */ }
+    if (unlocked || out !== el || !el.paused) return;
+    unlocked = true; quiet = true;
+    const restore = () => { if (!quiet) return; el.pause(); if (cur >= 0) el.src = urlOf(tracks[cur]); else el.removeAttribute("src"); };
+    try { el.src = SILENCE; const p = el.play(); if (p && p.then) p.then(restore, restore); else restore(); } catch (e) { restore(); }
+  }
+  // ---------- adding and removing songs ----------
+  const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4|aif|aiff|caf)$/i;
+  $("am-file").addEventListener("change", async (e) => {
+    const files = [...e.target.files].filter((f) => (f.type || "").startsWith("audio") || AUDIO_EXT.test(f.name)); e.target.value = "";
+    if (!files.length) { say("Those files don't look like music. Pick MP3, M4A or WAV files."); return; }
+    const first = tracks.length, n = files.length, plural = n === 1 ? "" : "s", now = Date.now();
+    const added = files.map((f, i) => ({ id: now.toString(36) + i + Math.random().toString(36).slice(2, 7), name: f.name.replace(/\.[^.]+$/, "") || "Untitled", blob: f, added: now + i }));
+    tracks.push(...added); say(`Added ${n} song${plural}.`);
+    if (cur < 0 || out.paused || quiet) playIndex(first); else render();   // start straight away; saving can take a moment
+    let kept = true;
+    for (const t of added) if (!(await idb("readwrite", (s) => s.put(t)))) kept = false;
+    if (!kept) say(`Added ${n} song${plural} for this visit; ${n === 1 ? "it" : "they"} couldn't be saved for next time.`);
+  });
+  list.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.i != null) { const i = +b.dataset.i; if (i === cur && !quiet) toggle(); else playIndex(i); return; }
+    if (b.dataset.del != null) {
+      const i = +b.dataset.del, t = tracks[i]; await idb("readwrite", (s) => s.delete(t.id));
+      if (urls.has(t.id)) { URL.revokeObjectURL(urls.get(t.id)); urls.delete(t.id); }
+      tracks.splice(i, 1);
+      if (i === cur) { const was = isPlaying(); wantPlay = false; out.pause(); if (out === el) el.removeAttribute("src"); cur = -1; st.id = null; save(); if (tracks.length && was) playIndex(i); }
+      else if (i < cur) cur--;
+      render(); emit();
+    }
+  });
+  $("am-apps").addEventListener("click", (e) => {
+    if (!e.target.closest("a")) return;
+    wantPlay = false; if (!out.paused) out.pause(); st.playing = false; save(); setSource("my");
+  });
+  // ---------- controls ----------
+  playBtn.addEventListener("click", toggle); $("am-next").addEventListener("click", next); $("am-prev").addEventListener("click", prev);
+  $("am-shuf").addEventListener("click", () => { st.shuffle = !st.shuffle; save(); render(); });
+  const vol = $("am-volume"); vol.value = Math.round(st.volume * 100);
+  vol.addEventListener("input", () => { st.volume = vol.value / 100; el.volume = st.volume; if (wa) wa.volume = st.volume; save(); });
+  el.volume = 0.5; if (el.volume !== 0.5) $("am-volwrap").classList.add("am-hide");   // iPhones fix media volume to the hardware buttons
+  el.volume = st.volume;
+  // ---------- the panel ----------
+  const panelEvent = (open) => window.dispatchEvent(new CustomEvent("arcademusicpanel", { detail: { open } }));   // games can pause while it is open
+  function open() { opener = document.activeElement; root.hidden = false; render(); panelEvent(true); setTimeout(() => $("am-close").focus(), 30); }
+  function close() { root.hidden = true; panelEvent(false); if (opener && opener.focus) try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  $("am-close").addEventListener("click", close);
+  root.addEventListener("click", (e) => { if (e.target === root) close(); });
+  // keep taps and keys inside the panel away from the game underneath
+  for (const t of ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "touchstart", "touchmove", "touchend", "click", "contextmenu", "wheel"]) root.addEventListener(t, (e) => e.stopPropagation());
+  addEventListener("keydown", (e) => {
+    if (root.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+    if (e.key === "Tab") {                                       // keep keyboard focus inside the panel
+      const f = [...root.querySelectorAll("button, input, [tabindex='0']")].filter((x) => x.offsetParent !== null);
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    }
+    if (!root.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+  addEventListener("keyup", (e) => { if (!root.hidden && !root.contains(e.target)) e.stopImmediatePropagation(); }, true);
+  root.addEventListener("keydown", (e) => e.stopPropagation()); root.addEventListener("keyup", (e) => e.stopPropagation());
+  const add = root.querySelector(".am-add");
+  add.addEventListener("click", unlock);
+  add.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unlock(); $("am-file").click(); } });
+  // any button or link with data-am-open opens the panel
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-am-open]"); if (b) { e.preventDefault(); e.stopPropagation(); open(); } }, true);
+  // ---------- moving between games: remember the spot, and carry on at the first tap on the next page ----------
+  function armResume() {
+    const evs = ["touchend", "click", "keydown"];   // a tap counts once the finger lifts; phones ignore sound started on touch-down
+    const go = (e) => {
+      if (e.type === "keydown" && (e.repeat || e.key === "Escape" || e.key === "Tab")) return;
+      evs.forEach((t) => removeEventListener(t, go, true));
+      if (wa) try { wa.ctx.resume(); } catch (err) { /* resumed on play */ }   // inside the tap, so phones allow it
+      if (st.playing && cur >= 0 && (out.paused || quiet)) playIndex(cur, st.time);
+    };
+    evs.forEach((t) => addEventListener(t, go, true));
+  }
+  addEventListener("pagehide", () => { if (isPlaying()) { st.time = out.currentTime; st.playing = true; save(); } leaving = true; });
+  addEventListener("pageshow", (e) => { leaving = false; if (e.persisted && st.playing && cur >= 0 && out.paused) armResume(); });
+  dbReady.then(async () => {
+    const saved = (await idb("readonly", (s) => s.getAll())) || [];
+    const playingId = cur >= 0 ? tracks[cur].id : null;          // songs added while the library was still loading
+    tracks = saved.sort((a, b) => a.added - b.added).concat(tracks.filter((t) => !saved.some((s) => s.id === t.id)));
+    if (playingId) { cur = tracks.findIndex((t) => t.id === playingId); render(); return; }
+    const i = tracks.findIndex((t) => t.id === st.id);
+    if (i >= 0) { cur = i; media(tracks[i]); }               // nothing loads until you press play
+    render();
+    if (i >= 0 && st.playing && scfg.source === "my") armResume();
+  });
+  // ======================= game music =======================
+  // Every game asks for a style and gets a soundtrack synthesised live: kick, hats, claps, bass, chord stabs, pads and leads,
+  // all made from oscillators and noise, arranged in sections (intro, groove, chords, breakdown with a riser, drop) that loop.
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  // tempo, swing, the drum kit, the bass line, chord rhythm and lead, and a four-bar loop of [bass root, chord voicing] (MIDI notes)
+  const STYLES = {
+    house:   { label: "House", bpm: 124, swing: 0.55, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67, 71]], [41, [53, 57, 60, 64, 67]], [38, [53, 57, 60, 64]], [40, [55, 59, 62, 64]]] },
+    deep:    { label: "Deep house", bpm: 118, swing: 0.57, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[38, [53, 57, 60, 64]], [46, [50, 53, 57, 60]], [43, [55, 58, 62, 65, 69]], [45, [55, 62, 64, 69]]] },
+    electro: { label: "Electro house", bpm: 126, swing: 0.5, drums: "electro", bass: "pump", stab: "pump", lead: "arp",
+      prog: [[40, [56, 59, 64, 68]], [47, [54, 59, 63, 66]], [37, [56, 61, 64, 68]], [45, [57, 61, 64, 69]]] },
+    techno:  { label: "Techno", bpm: 130, swing: 0.5, drums: "techno", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[41, [56, 60, 63, 65]], [41, [56, 60, 63, 65]], [37, [56, 60, 61, 65]], [39, [55, 58, 63, 67]]] },
+    battle:  { label: "Battle techno", bpm: 128, swing: 0.5, drums: "battle", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[40, [55, 59, 64, 67]], [36, [55, 60, 64, 67]], [45, [57, 60, 64, 69]], [47, [54, 59, 63, 66]]] },
+    xmas:    { label: "Christmas house", bpm: 124, swing: 0.54, drums: "xmas", bass: "offbeat", stab: "chicago", lead: "jingle",
+      prog: [[36, [60, 64, 67, 72]], [45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [43, [55, 59, 62, 67]]] },
+    outrun:  { label: "Outrun", bpm: 108, swing: 0.5, drums: "electro", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]], [43, [55, 59, 62, 67]]] },
+    trance:  { label: "Trance", bpm: 138, swing: 0.5, drums: "techno", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[38, [57, 62, 65, 69]], [46, [58, 62, 65, 70]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]]] },
+    chill:   { label: "Chill house", bpm: 102, swing: 0.58, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [53, 57, 60, 64]], [40, [52, 55, 59, 62]], [38, [53, 57, 60, 62]], [36, [52, 55, 59, 60]]] },
+    reef:    { label: "Deep dub", bpm: 112, swing: 0.56, drums: "deep", bass: "deep", stab: "dub", lead: "pluck",
+      prog: [[40, [52, 55, 59, 62, 66]], [36, [52, 55, 59, 64]], [43, [55, 59, 62, 66]], [38, [54, 57, 62, 64]]] },
+    disco:   { label: "Space disco", bpm: 116, swing: 0.52, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 65]], [36, [52, 55, 59, 62]]] },
+    funk:    { label: "City funk", bpm: 112, swing: 0.58, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[41, [52, 57, 60, 64, 67]], [40, [55, 59, 62, 64]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    lounge:  { label: "Night lounge", bpm: 94, swing: 0.62, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 66]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    progressive: { label: "Progressive house", bpm: 122, swing: 0.5, drums: "house", bass: "rolling", stab: "deep", lead: "arp",
+      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] },
+    bigroom: { label: "Big room electro", bpm: 128, swing: 0.5, drums: "electro", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[42, [57, 61, 66, 69]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 64, 68]]] },
+    uplift:  { label: "Uplifting trance", bpm: 136, swing: 0.5, drums: "techno", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [60, 64, 69, 72]], [41, [60, 65, 69, 72]], [43, [59, 62, 67, 71]], [40, [59, 64, 67, 71]]] },
+    rooftop: { label: "Rooftop funk", bpm: 104, swing: 0.6, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[38, [60, 65, 69, 72]], [43, [59, 62, 65, 69]], [36, [60, 64, 67, 70]], [45, [60, 64, 67, 72]]] },
+    garage:  { label: "Garage house", bpm: 126, swing: 0.64, drums: "house", bass: "deep", stab: "chicago", lead: "pluck",
+      prog: [[42, [57, 61, 64, 68]], [44, [56, 59, 63, 66]], [40, [56, 59, 63, 68]], [37, [56, 61, 64, 68]]] },
+    glass:   { label: "Glass house", bpm: 100, swing: 0.55, drums: "deep", bass: "deep", stab: "deep", lead: "arp",
+      prog: [[39, [55, 58, 62, 65]], [44, [56, 60, 63, 67]], [46, [58, 62, 65, 69]], [43, [55, 58, 62, 65]]] },
+    noir:    { label: "Noir deep house", bpm: 116, swing: 0.6, drums: "deep", bass: "deep", stab: "dub", lead: "pluck",
+      prog: [[38, [53, 57, 60, 65]], [41, [56, 60, 63, 68]], [36, [55, 58, 63, 67]], [43, [55, 59, 62, 65]]] },
+    cosmic:  { label: "Cosmic disco", bpm: 110, swing: 0.54, drums: "deep", bass: "rolling", stab: "deep", lead: "arp",
+      prog: [[38, [57, 62, 65, 69]], [43, [55, 59, 62, 66]], [36, [55, 60, 64, 67]], [41, [57, 60, 64, 69]]] },
+    volt:    { label: "Volt techno", bpm: 132, swing: 0.5, drums: "battle", bass: "offbeat", stab: "pump", lead: "acid",
+      prog: [[38, [57, 62, 65, 69]], [38, [57, 62, 65, 69]], [41, [57, 60, 65, 68]], [36, [55, 60, 63, 67]]] },
+    tether:  { label: "Tether trance", bpm: 140, swing: 0.5, drums: "techno", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[40, [59, 64, 67, 71]], [36, [60, 64, 67, 72]], [43, [59, 62, 67, 71]], [38, [57, 62, 66, 69]]] },
+    tunnel:  { label: "Tunnel techno", bpm: 134, swing: 0.5, drums: "techno", bass: "pump", stab: "dub", lead: "acid",
+      prog: [[40, [55, 59, 64, 67]], [41, [57, 60, 65, 69]], [38, [57, 62, 65, 69]], [40, [56, 59, 64, 68]]] }
+  };
+  let mctx = null, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle = null, mnextStyle = null;
+  let mwant = false, mpaused = false, mmuted = false, mrunning = false, mtimer = 0, mnext = 0, mstep = 0, mbar = 0, mbeats = [];
+  function mbuild(c) {                                           // the mixer: drums and a ducking bus for the rest, an echo, a room, a compressor
+    mctx = c;
+    mout = c.createGain(); mout.gain.value = 0; mout.connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2; comp.connect(mout);
+    mbus = c.createGain(); mbus.gain.value = 0.9; mbus.connect(comp);
+    mduck = c.createGain(); mduck.connect(mbus);                 // bass, chords and leads dip under every kick
+    mdelay = c.createDelay(1.5); mdelay.delayTime.value = 0.36;
+    const fb = c.createGain(), lp = c.createBiquadFilter(), wet = c.createGain();
+    fb.gain.value = 0.36; lp.type = "lowpass"; lp.frequency.value = 2600; wet.gain.value = 0.55;
+    mdelay.connect(lp); lp.connect(fb); fb.connect(mdelay); lp.connect(wet); wet.connect(mduck);
+    mverb = c.createConvolver(); const len = Math.floor(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    mverb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.32; mverb.connect(vg); vg.connect(mbus);
+    mnoise = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = mnoise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  }
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  function osc(type, f, t, end, dest, detune = 0) { const o = mctx.createOscillator(); o.type = type; o.frequency.value = f; if (detune) o.detune.value = detune; o.connect(dest); o.start(t); o.stop(end); return o; }
+  function noise(t, end, dest) { const s = mctx.createBufferSource(); s.buffer = mnoise; s.loop = true; s.connect(dest); s.start(t, Math.random() * 0.5); s.stop(end); }
+  function filt(type, f, q = 1) { const b = mctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+  function kick(t, v) {
+    const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.95 * v, 0.38);
+    const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.09); o.connect(g); o.start(t); o.stop(t + 0.42);
+    const cg = mctx.createGain(), hp = filt("highpass", 2500); hp.connect(cg); cg.connect(mbus); env(cg, t, 0.001, 0.3 * v, 0.012); noise(t, t + 0.02, hp);
+    mduck.gain.cancelScheduledValues(t); mduck.gain.setValueAtTime(0.3, t); mduck.gain.linearRampToValueAtTime(1, t + 0.24);
+  }
+  function hat(t, open, v, tone) { const g = mctx.createGain(), hp = filt("highpass", tone); hp.connect(g); g.connect(mbus); env(g, t, 0.002, (open ? 0.2 : 0.15) * v, open ? 0.22 : 0.045); noise(t, t + (open ? 0.3 : 0.08), hp); }
+  function clap(t, v, rim) {
+    const g = mctx.createGain(); g.connect(mbus);
+    if (rim) { const bp = filt("bandpass", 1800, 3); bp.connect(g); env(g, t, 0.001, 0.38 * v, 0.05); osc("triangle", 1700, t, t + 0.06, bp); noise(t, t + 0.05, bp); return; }
+    const bp = filt("bandpass", 1300, 0.9); bp.connect(g); const s = mctx.createGain(); s.gain.value = 0.25; g.connect(s); s.connect(mverb);
+    g.gain.setValueAtTime(0.0001, t);
+    for (const k of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.45 * v, t + k); g.gain.exponentialRampToValueAtTime(0.05, t + k + 0.009); }
+    g.gain.setValueAtTime(0.42 * v, t + 0.032); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); noise(t, t + 0.25, bp);
+  }
+  function bass(t, m, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, kind === "rolling" ? 8 : 5);
+    lp.frequency.setValueAtTime(kind === "deep" ? 520 : 1150, t); lp.frequency.exponentialRampToValueAtTime(kind === "deep" ? 180 : 240, t + len * 0.9);
+    lp.connect(g); g.connect(mduck);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3 * v, t + 0.006); g.gain.setTargetAtTime(0.0001, t + len * 0.7, len * 0.15);
+    const f = mtof(m); osc("sawtooth", f, t, t + len + 0.12, lp); osc(kind === "deep" ? "sine" : "square", f / 2, t, t + len + 0.12, lp);
+  }
+  function chord(t, notes, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 1.5), top = kind === "pad" ? 1800 : kind === "pump" ? 3200 : 2400;
+    if (kind === "pad") { lp.frequency.setValueAtTime(450, t); lp.frequency.linearRampToValueAtTime(top, t + len * 0.6); }
+    else { lp.frequency.setValueAtTime(top, t); lp.frequency.exponentialRampToValueAtTime(500, t + len); }
+    lp.connect(g); g.connect(mduck);
+    const send = mctx.createGain(); send.gain.value = kind === "pad" ? 0.45 : 0.22; g.connect(send); send.connect(kind === "pad" ? mverb : mdelay);
+    const peak = (kind === "pad" ? 0.06 : 0.11) * v / Math.sqrt(notes.length);
+    if (kind === "pad") { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + len * 0.4); g.gain.setTargetAtTime(0.0001, t + len * 0.85, len * 0.1); }
+    else env(g, t, 0.004, peak, len);
+    for (const m of notes) { const f = mtof(m); osc("sawtooth", f, t, t + len + 0.3, lp, -8); osc("sawtooth", f, t, t + len + 0.3, lp, 8); if (kind !== "pad") osc("square", f, t, t + len + 0.3, lp); }
+  }
+  function pluck(t, m, v, bell) {
+    const g = mctx.createGain(); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.35; g.connect(send); send.connect(mdelay);
+    if (bell) { env(g, t, 0.002, 0.13 * v, 0.6); osc("sine", mtof(m), t, t + 0.7, g); const g2 = mctx.createGain(); g2.gain.value = 0.22; g2.connect(g); osc("sine", mtof(m) * 2.76, t, t + 0.3, g2); return; }   // glockenspiel
+    const lp = filt("lowpass", 1); lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.18); lp.connect(g);
+    env(g, t, 0.003, 0.085 * v, 0.22); osc("square", mtof(m), t, t + 0.3, lp); osc("triangle", mtof(m) * 2, t, t + 0.3, lp);
+  }
+  function acid(t, m, len, accent, cutoff) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 14); lp.frequency.setValueAtTime(cutoff * (accent ? 2.2 : 1.3), t); lp.frequency.exponentialRampToValueAtTime(cutoff * 0.5, t + len);
+    lp.connect(g); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.2; g.connect(send); send.connect(mdelay);
+    env(g, t, 0.003, accent ? 0.1 : 0.065, len * 0.95); osc("sawtooth", mtof(m), t, t + len + 0.05, lp);
+  }
+  function bells(t, v) { const g = mctx.createGain(), hp = filt("highpass", 6000), pk = filt("peaking", 9500); pk.gain.value = 10; hp.connect(pk); pk.connect(g); g.connect(mbus); env(g, t, 0.001, 0.15 * v, 0.09); noise(t, t + 0.12, hp); }   // sleigh bells
+  function riser(t, dur) { const g = mctx.createGain(), bp = filt("bandpass", 400, 2); bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(7000, t + dur); bp.connect(g); g.connect(mbus); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05); noise(t, t + dur + 0.1, bp); }
+  function tom(t, m) { const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.42, 0.3); const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(mtof(m) * 1.6, t); o.frequency.exponentialRampToValueAtTime(mtof(m), t + 0.1); o.connect(g); o.start(t); o.stop(t + 0.35); }
+  // the song: 4 bars of intro, then a 28-bar loop: groove (8), chords (8), breakdown with a riser (4), drop (8)
+  const section = (bar) => { if (bar < 4) return "intro"; const b = (bar - 4) % 28; return b < 8 ? "A" : b < 16 ? "B" : b < 20 ? "break" : "drop"; };
+  const JINGLE = [[[76, 0], [76, 4], [76, 8]], [[76, 0], [76, 4], [76, 8]], [[76, 0], [79, 4], [72, 8], [74, 12]], [[76, 0]]];   // an old public-domain sleigh-ride tune
+  function schedStep(t, s, bar) {
+    const S = STYLES[mstyle], sec = section(bar), [root, ch] = S.prog[bar % 4], sd = 60 / S.bpm / 4, d = S.drums;
+    const inLoop = bar < 4 ? bar : (bar - 4) % 28, fill = sec !== "break" && sec !== "intro" && inLoop % 8 === 7;
+    if (sec !== "break" && !(fill && s >= 14) && s % 4 === 0) kick(t, d === "deep" ? 0.85 : 1);
+    if (d === "techno" || d === "battle") {
+      if (sec !== "intro" || bar >= 2) hat(t, false, s % 4 === 2 ? 1 : 0.45, 9000);
+      if ((sec === "drop" || sec === "B") && s % 4 === 2) hat(t, true, 0.6, 7000);
+      if (sec === "drop" && s % 4 === 0) hat(t, true, 0.22, 11000);
+      if ((d === "battle" ? sec !== "intro" && sec !== "break" : sec === "drop") && (s === 4 || s === 12)) clap(t, 0.9, false);
+      if (d === "battle" && fill && s >= 12) tom(t, [45, 43, 40, 36][s - 12]);
+    } else {
+      if (s % 4 === 2 && sec !== "intro") hat(t, true, d === "deep" ? 0.5 : 0.8, 7500);
+      if (s % 2 === 1) { if (d === "xmas") bells(t, s % 4 === 3 ? 0.9 : 0.6); else hat(t, false, d === "deep" ? 0.35 : 0.5, 9000); }
+      if (d === "xmas" && s % 2 === 0 && sec !== "intro") bells(t, 0.4);
+      if (sec !== "intro" && sec !== "break" && (s === 4 || s === 12)) clap(t, d === "deep" ? 0.8 : 1, d === "deep");
+      if (d === "electro" && fill && s >= 8) clap(t, 0.35 + (s - 8) * 0.08, false);
+    }
+    if (sec === "break" && inLoop === 19 && s === 0) riser(t, sd * 16);
+    if (sec !== "break" && (sec !== "intro" || bar >= 2)) {
+      if (S.bass === "offbeat" && s % 4 === 2) bass(t, root + (s === 10 && bar % 2 ? 12 : 0), sd * 1.6, 1, "offbeat");
+      if (S.bass === "deep" && [0, 3, 6, 10, 11, 14].includes(s)) bass(t, root + (s === 11 ? 12 : s === 14 ? 7 : 0), sd * (s === 0 ? 2.5 : 1.5), s === 0 ? 1 : 0.75, "deep");
+      if (S.bass === "pump" && s % 4 === 2) bass(t, root, sd * 1.4, 1, "pump");
+      if (S.bass === "pump" && s % 4 === 3) bass(t, root + 12, sd * 0.9, 0.6, "pump");
+      if (S.bass === "rolling" && s % 4 !== 0) bass(t, root + (s % 4 === 3 && s > 8 ? 12 : 0), sd * 0.9, s % 4 === 2 ? 1 : 0.7, "rolling");
+    }
+    if (sec === "break") { if (s === 0) chord(t, ch, sd * 16, 1, "pad"); }
+    else if (sec === "B" || sec === "drop") {
+      if (S.stab === "chicago" && [0, 3, 6, 10, 13].includes(s)) chord(t, ch, sd * 1.2, s === 0 ? 1 : 0.8, "stab");
+      if (S.stab === "deep" && [2, 7, 10].includes(s)) chord(t, ch, sd * 2.5, 0.9, "stab");
+      if (S.stab === "pump" && s % 4 === 2) chord(t, ch, sd * 1.6, 1, "pump");
+      if (S.stab === "dub" && (s === 3 || s === 11 || (sec === "drop" && s === 14))) chord(t, ch.slice(0, 3), sd * 1.5, 0.9, "stab");
+    }
+    if (sec === "drop" || (sec === "B" && S.lead === "acid")) {
+      if (S.lead === "arp") pluck(t, ch[[0, 1, 2, 3, 2, 1, 3, 1][s % 8] % ch.length] + 12, s % 4 === 0 ? 1 : 0.7, false);
+      if (S.lead === "pluck" && [0, 3, 6, 8, 11, 14].includes(s)) pluck(t, ch[(s * 3 + bar) % ch.length] + 12, 0.8, false);
+      if (S.lead === "acid") { const seq = [0, 0, 12, 0, 3, 0, 15, 0, 7, 0, 12, 10, 0, 3, 0, 5], acc = [1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]; if (seq[s] || s % 2 === 0) acid(t, root + 12 + seq[s], sd * 0.9, acc[s], 350 + 900 * (0.5 + 0.5 * Math.sin((bar * 16 + s) / 40))); }
+      if (S.lead === "jingle") { for (const [m, at] of JINGLE[bar % 4]) if (at === s) pluck(t, m, 1, true); if (s % 4 === 2) pluck(t, ch[(s / 2 + bar) % ch.length] + 24, 0.4, true); }
+    } else if (S.lead === "jingle" && (sec === "A" || sec === "B") && s % 4 === 0) pluck(t, ch[(s / 4 + bar) % ch.length] + 24, 0.5, true);   // a glockenspiel twinkle
+  }
+  function mtick() {
+    if (!mctx || !mstyle) return;
+    while (mnext < mctx.currentTime + 0.14) {
+      const S = STYLES[mstyle], sd = 60 / S.bpm / 4, sw = mstep % 2 ? (S.swing - 0.5) * 2 * sd : 0;
+      try { schedStep(mnext + sw, mstep, mbar); } catch (e) { /* one bad note never stops the beat */ }
+      if (mstep % 4 === 0) { mbeats.push(mnext); if (mbeats.length > 8) mbeats.shift(); }   // when each beat sounds, for visuals that pulse in time
+      mnext += sd;
+      if (++mstep >= 16) { mstep = 0; mbar++; if (mnextStyle) { mstyle = mnextStyle; mnextStyle = null; } }
+    }
+  }
+  const musicPlaying = () => mrunning;
+  function mapply() {                                            // play exactly when this game wants music, it's on, and nothing stops it
+    const run = mwant && !!mstyle && !mpaused && !mmuted && scfg.source === "game" && !document.hidden && !!mctx && mctx.state === "running";
+    if (run && !mrunning) {
+      mrunning = true; mnext = mctx.currentTime + 0.06; mstep = 0; mbeats = [];
+      clearInterval(mtimer); mtimer = setInterval(mtick, 25); mtick();
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.08);
+    } else if (!run && mrunning) {
+      mrunning = false; clearInterval(mtimer);
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0, mctx.currentTime, 0.05);
+    }
+    session(isPlaying() || mrunning ? "playback" : "ambient");
+  }
+  function mensure() {
+    if (!mctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { mbuild(new AC()); } catch (e) { mctx = null; return; } }
+    if (mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* needs a tap */ }
+    mapply();
+  }
+  // phones only start sound on a finished tap: if the music is waiting, the next one starts it
+  for (const ev of ["pointerup", "touchend", "click", "keydown"]) addEventListener(ev, () => { if (mwant && scfg.source === "game" && mctx && mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* later */ } }, true);
+  document.addEventListener("visibilitychange", mapply);
+  // ---------- the Music & sound settings in the panel ----------
+  const fireSound = () => window.dispatchEvent(new CustomEvent("arcadesound", { detail: { sfx: scfg.sfx, source: scfg.source } }));
+  function setSource(v) {
+    if (scfg.source === v) return;
+    scfg.source = v; ssave();
+    if (v !== "my" && isPlaying()) { wantPlay = false; out.pause(); }
+    mapply(); renderSound(); fireSound();
+  }
+  function renderSound() {
+    for (const b of root.querySelectorAll("[data-src]")) b.setAttribute("aria-checked", String(b.dataset.src === scfg.source));
+    $("am-sheet").classList.toggle("am-notmine", scfg.source !== "my");
+    $("am-gm").classList.toggle("am-hide", scfg.source !== "game");
+    $("am-style").textContent = mstyle ? `This game: ${STYLES[mstyle].label} · ${STYLES[mstyle].bpm} BPM` : "Every game has its own soundtrack";
+    const fx = $("am-sfx"); fx.setAttribute("aria-checked", String(scfg.sfx));
+  }
+  for (const b of root.querySelectorAll("[data-src]")) b.addEventListener("click", () => { setSource(b.dataset.src); if (b.dataset.src === "game") mensure(); });
+  $("am-sfx").addEventListener("click", () => { scfg.sfx = !scfg.sfx; ssave(); renderSound(); fireSound(); });
+  const gvol = $("am-gvol"); gvol.value = Math.round(scfg.vol * 100);
+  gvol.addEventListener("input", () => { scfg.vol = gvol.value / 100; ssave(); if (mctx && mrunning) mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.05); });
+  renderSound();
+  window.ArcadeSound = {
+    get sfx() { return scfg.sfx; }, get music() { return scfg.source === "game"; }, get source() { return scfg.source; }, get playing() { return musicPlaying(); },
+    // where the soundtrack is in its beat (0 on the kick, rising to 1 just before the next), or -1 when it isn't playing
+    get beat() { if (!mrunning || !mctx || !mstyle) return -1; const now = mctx.currentTime - (mctx.outputLatency || mctx.baseLatency || 0); let k = -1;
+      for (const b of mbeats) if (b <= now) k = b; return k < 0 ? -1 : ((now - k) * STYLES[mstyle].bpm / 60) % 1; },
+    style(name) { if (!STYLES[name]) return; if (mrunning && mstyle && name !== mstyle) mnextStyle = name; else mstyle = name; renderSound(); },
+    play() { mwant = true; mensure(); },                      // call from the tap that starts a game
+    pause(on) { mpaused = !!on; mapply(); },
+    mute(on) { mmuted = !!on; mapply(); },
+    stop() { mwant = false; mapply(); },
+    // test hook: render a few bars of a style without a speaker, to check levels
+    render(name, bars = 8, from = 4) {
+      const S = STYLES[name], OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!S || !OAC) return Promise.resolve(null);
+      const sd = 60 / S.bpm / 4, dur = bars * 16 * sd + 2, off = new OAC(2, Math.ceil(dur * 44100), 44100);
+      const keep = { mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle };
+      mbuild(off); mout.gain.value = 0.7 * scfg.vol; mstyle = name;
+      for (let b = 0; b < bars; b++) for (let s = 0; s < 16; s++) schedStep(0.05 + (b * 16 + s) * sd + (s % 2 ? (S.swing - 0.5) * 2 * sd : 0), s, b + from);
+      ({ mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle } = keep);
+      return off.startRendering();
+    }
+  };
+  window.ArcadeMusic = { open, close, toggle, next, get playing() { return isPlaying(); }, get count() { return tracks.length; }, get engine() { return out === el ? "element" : "webaudio"; } };
+})();
+</script>
+<script>
+/* Arcade Pad: play any Night Arcade page with a game controller. The pad becomes the keys each game already understands
+   (stick or D-pad = arrow keys, A = Space, B = B, X = Shift, Start = Escape, Y = Music & sound), and wherever buttons are on
+   screen (menus, pause, results, the hub) the D-pad moves between them and A presses the highlighted one. Phone-style
+   vibration from a game also rumbles the pad. A page tunes it with window.ArcadePad = { a, b, x, lt, rt, repeat: [codes held
+   keys repeat], pads: [null, { ArrowLeft: "KeyA", ... }] for a second player, menuOnly (games with their own controls), off }. */
+(() => {
+  const KEY = { ArrowLeft: ["ArrowLeft", 37], ArrowRight: ["ArrowRight", 39], ArrowUp: ["ArrowUp", 38], ArrowDown: ["ArrowDown", 40], Space: [" ", 32], Enter: ["Enter", 13],
+    Escape: ["Escape", 27], ShiftLeft: ["Shift", 16], KeyA: ["a", 65], KeyB: ["b", 66], KeyD: ["d", 68], KeyP: ["p", 80], KeyS: ["s", 83], KeyW: ["w", 87], KeyX: ["x", 88] };
+  const cfg = () => window.ArcadePad || {};
+  const send = (type, code, repeat = false) => { const k = KEY[code] || [code, 0];
+    (document.body || document).dispatchEvent(new KeyboardEvent(type, { code, key: k[0], keyCode: k[1], which: k[1], repeat, shiftKey: code === "ShiftLeft" && type === "keydown", bubbles: true, cancelable: true })); };
+  const tap = (code) => { send("keydown", code); send("keyup", code); };
+  const panel = () => { const r = document.getElementById("am-root"); return r && !r.hidden ? r : null; };
+  const shown = (el) => { if (!el || el.disabled || el.closest("[hidden]")) return false; const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
+    const cs = getComputedStyle(el); return cs.visibility !== "hidden" && +cs.opacity > 0.05; };
+  // the buttons a player can choose between right now (the in-game icon row never counts: it is there during play)
+  const choices = () => { const p = panel(); if (p) return [...p.querySelectorAll("button, input[type=range]")].filter(shown);
+    return [...document.querySelectorAll(cfg().menu || ".cta, .seg, .mode, .shopbtn, a.play, button.music, [data-pad]")].filter((b) => !b.closest("#am-root") && shown(b)); };
+  const primary = (list) => list.find((b) => b.matches(".cta:not(.ghost), a.play")) || list[0];
+  const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  let ring = null;
+  const focusOn = (b) => { if (!b) return; if (ring && ring !== b) ring.classList.remove("pad-focus"); ring = b; b.classList.add("pad-focus"); try { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* fine */ } };
+  const move = (list, dx, dy) => { const cur = list.includes(document.activeElement) ? document.activeElement : null; if (!cur) return focusOn(primary(list));
+    const c = mid(cur); let best = null, score = Infinity;
+    for (const b of list) { if (b === cur) continue; const p = mid(b), vx = p.x - c.x, vy = p.y - c.y, along = vx * dx + vy * dy; if (along <= 4) continue;
+      const s = along + Math.abs(vx * dy - vy * dx) * 2.5; if (s < score) { score = s; best = b; } }
+    if (best) focusOn(best); };
+  // pad rumble wherever a game asks the phone to vibrate
+  const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };   // an embedding frame may refuse the Gamepad API
+  const rumble = (pattern) => { const ms = Array.isArray(pattern) ? pattern.reduce((a, v, i) => a + (i % 2 ? 0 : v), 0) : +pattern || 0; if (!ms) return;
+    for (const p of pads()) try { p.vibrationActuator && p.vibrationActuator.playEffect("dual-rumble", { duration: Math.min(ms, 700), strongMagnitude: 0.8, weakMagnitude: 0.5 }); } catch (e) { /* no rumble */ } };
+  try { const nv = navigator.vibrate ? navigator.vibrate.bind(navigator) : null; navigator.vibrate = (pattern) => { rumble(pattern); return nv ? nv(pattern) : false; }; } catch (e) { /* read-only: no rumble */ }
+  const musicPanel = () => { const M = window.ArcadeMusic; if (M) { if (panel()) M.close(); else M.open(); } };   // Y opens and closes Music & sound
+  const prev = [], held = new Set(), rep = {};
+  let menu = null, navDir = "", navT = 0, used = false, raf = 0;
+  const loop = (t) => {
+    raf = 0; const list0 = pads(); if (!list0.length) { for (const c of held) send("keyup", c); held.clear(); return; }
+    raf = requestAnimationFrame(loop);
+    const c = cfg(); if (c.off) return;
+    const list = choices(), isMenu = list.length > 0;
+    if (isMenu !== menu) { for (const k of held) send("keyup", k); held.clear(); menu = isMenu; navDir = ""; }   // moving between play and a menu lets go of every key
+    const want = new Set();
+    list0.forEach((p) => {
+      const i = p.index, was = prev[i] || {}, b = (k) => !!(p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > 0.5));
+      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+      const now = { A: b(0), B: b(1), X: b(2), Y: b(3), LT: b(6), RT: b(7), Start: b(9), L: b(14) || ax < (was.L ? -0.3 : -0.5), R: b(15) || ax > (was.R ? 0.3 : 0.5), U: b(12) || ay < (was.U ? -0.3 : -0.5), D: b(13) || ay > (was.D ? 0.3 : 0.5) };
+      prev[i] = now; const edge = (k) => now[k] && !was[k];
+      if (Object.values(now).some(Boolean)) used = true;
+      if (isMenu) {
+        const dir = now.L ? "L" : now.R ? "R" : now.U ? "U" : now.D ? "D" : "";
+        if (dir && (dir !== navDir || t >= navT)) { navT = t + (dir !== navDir ? 380 : 150); navDir = dir; const [dx, dy] = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] }[dir]; move(list, dx, dy); }
+        else if (!dir && i === 0) navDir = "";
+        if (edge("A")) { const f = list.includes(document.activeElement) ? document.activeElement : primary(list); if (f) f.click(); }
+        if (edge("B") || edge("Start")) { if (panel()) { if (window.ArcadeMusic) window.ArcadeMusic.close(); } else if (!c.menuOnly) tap("Escape"); }
+        if (edge("Y") && !c.menuOnly) musicPanel();
+        return;
+      }
+      if (c.menuOnly) return;
+      const map = c.pads && c.pads[i]; if (i > 0 && !map) return;   // a second pad plays only where the game has a second player
+      const k = (code) => (map && code in map ? map[code] : code), add = (code, on) => { if (on && code) want.add(code); };
+      add(k("ArrowLeft"), now.L); add(k("ArrowRight"), now.R); add(k("ArrowUp"), now.U); add(k("ArrowDown"), now.D);
+      if (i === 0 || (map && map.buttons)) {
+        add("a" in c ? c.a : "Space", now.A); add("b" in c ? c.b : "KeyB", now.B); add("x" in c ? c.x : "ShiftLeft", now.X); add(c.rt, now.RT); add(c.lt, now.LT);
+        if (edge("Start")) tap("Escape");
+        if (edge("Y")) musicPanel();
+      }
+    });
+    for (const code of want) if (!held.has(code)) { held.add(code); send("keydown", code); rep[code] = t + 260; }
+    for (const code of [...held]) if (!want.has(code)) { held.delete(code); send("keyup", code); }
+    for (const code of c.repeat || []) if (held.has(code) && t >= rep[code]) { send("keydown", code, true); rep[code] = t + 33; }
+    if (isMenu && used && !list.includes(document.activeElement)) focusOn(primary(list));
+  };
+  addEventListener("gamepadconnected", () => { if (!raf) raf = requestAnimationFrame(loop); });
+  if (pads().length && !raf) raf = requestAnimationFrame(loop);
+  window.ArcadePadState = () => ({ pads: pads().length, menu, held: [...held], used });
+})();
+</script>
+<!-- arcade-music:end -->
+<script>
+"use strict";
+// =====================================================================================================================
+// Neon Depths. Bite-sized dungeon dives on a 7 x 9 glowing grid. Every step you take, the monsters take one too, and
+// every attack is shown on the floor a turn before it lands. Bump a monster to hit it and shove it one tile; a shoved
+// monster carries its attack with it, so you can turn one monster's blow onto another. One monster on each floor carries
+// the gold sigil that opens the stairs. Every second floor you pick a relic that lasts the dive. The rules (and the test
+// players used to tune them) are in the block below; nothing in it touches the page.
+// =====================================================================================================================
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+const DEBUG = /debug/.test(location.hash);
+if (DEBUG) addEventListener("error", (e) => { const d = document.createElement("pre"); d.style.cssText = "position:fixed;left:0;bottom:0;z-index:99;margin:0;padding:6px;max-width:100vw;white-space:pre-wrap;font:11px monospace;color:#fff;background:#a00"; d.textContent = `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`; document.body.appendChild(d); });
+const TOUCH = matchMedia("(pointer: coarse)").matches;
+const CALM = () => !!window.ARCADE_CALM;
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked: the game still runs */ } } };
+
+// ---------- the rules ----------
+// The rules of Neon Depths. A floor is a 7 x 9 grid (x right, y down). Every action the hero takes (a step, a bump or a
+// wait) is one turn, and then the monsters take theirs. Monsters never hit without warning: an attack is shown on the
+// tiles it will strike one turn ahead (its "intent"), and the intent moves with the monster if you shove it, so it can
+// land on another monster instead. Nothing here touches the page; act() returns events the page turns into sound.
+const ND = (() => {
+  const W = 7, H = 9, DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const idx = (x, y) => y * W + x, inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  function hash(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0 || 1; }
+  // xorshift kept as a number in the state, so a whole run can be copied with structuredClone
+  function rnd(o) { let s = o.s >>> 0 || 1; s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; o.s = s; return s / 4294967296; }
+  const pick = (o, a) => a[Math.floor(rnd(o) * a.length)];
+
+  // ---------- monsters ----------
+  // hp, how often they move (every turn or every other), damage, and when they show an attack
+  const MON = {
+    mite:   { name: "Mite",   hp: 1, slow: false, rest: false, dmg: 1, from: 1, w: 6, col: "#ff6a8a", what: "hits the tile next to it" },
+    lancer: { name: "Lancer", hp: 2, slow: false, rest: true, dmg: 1, from: 3, w: 3, col: "#ffb14a", what: "thrusts two tiles in a line" },
+    prism:  { name: "Prism",  hp: 1, slow: true,  rest: true, dmg: 1, from: 5, w: 2, col: "#6ee7ff", what: "fires a beam down a whole row or column" },
+    spore:  { name: "Spore",  hp: 2, slow: true,  rest: true, dmg: 1, from: 4, w: 2, col: "#8dffc2", what: "bursts on the four tiles around it" },
+    brute:  { name: "Brute",  hp: 3, slow: true,  rest: true, dmg: 2, from: 7, w: 2, col: "#b48cff", what: "slams three tiles in front for 2" },
+  };
+  const RELICS = [
+    { id: "ember", name: "Ember Edge", what: "Your bumps deal 2 damage." },
+    { id: "heavy", name: "Heavy Shove", what: "Shoved monsters slide until they hit something." },
+    { id: "thorns", name: "Thorn Mail", what: "A monster that hits you takes 1 damage." },
+    { id: "glass", name: "Glass Heart", what: "Two more hearts, filled now." },
+    { id: "wind", name: "Second Wind", what: "Once, a blow that would end the run leaves you on 1 heart." },
+    { id: "fang", name: "Night Fang", what: "Every third kill mends a heart." },
+    { id: "pockets", name: "Deep Pockets", what: "Shards count double." },
+    { id: "quake", name: "Quake Step", what: "Waiting shoves every monster next to you." },
+    { id: "stun", name: "Static Palm", what: "A monster you shove loses its attack and skips a turn." },
+  ];
+  const RBY = Object.fromEntries(RELICS.map((r) => [r.id, r]));
+  const has = (R, id) => R.relics.includes(id);
+
+  // ---------- a run ----------
+  function newRun(seed) {
+    const R = { seed: seed >>> 0 || 1, depth: 1, hp: 4, maxHp: 4, shards: 0, mended: 0, kills: 0, relics: [], turns: 0, over: false, wind: false, fangN: 0, offer: null, F: null, hits: 0 };
+    R.F = makeFloor(R); return R;
+  }
+  const score = (R) => (R.depth - 1) * 100 + R.shards * 10 + R.kills * 5;
+
+  function makeFloor(R) {
+    const d = R.depth, o = { s: hash(R.seed + ":" + d) };
+    for (let tries = 0; tries < 60; tries++) {
+      const F = { o: { s: 0 }, wall: new Array(W * H).fill(0), item: {}, mons: [], vents: [], hx: 3, hy: H - 1, ex: 0, ey: 0, turn: 0, nid: 1, key: 0, open: false };
+      F.ex = Math.floor(rnd(o) * W);
+      const np = 3 + Math.floor(rnd(o) * 4);
+      for (let k = 0; k < np; k++) { const x = Math.floor(rnd(o) * W), y = 1 + Math.floor(rnd(o) * (H - 3)); if (Math.abs(x - F.hx) + Math.abs(y - F.hy) < 2) continue; F.wall[idx(x, y)] = 1; }
+      F.wall[idx(F.ex, F.ey)] = 0;
+      // every open tile must connect
+      const open = F.wall.reduce((a, w) => a + (w ? 0 : 1), 0), reach = bfs(F, F.hx, F.hy, true);
+      if (reach.filter((v) => v >= 0).length !== open) continue;
+      const free = () => { for (let i = 0; i < 200; i++) { const x = Math.floor(rnd(o) * W), y = Math.floor(rnd(o) * H), k = idx(x, y); if (!F.wall[k] && !(x === F.hx && y === F.hy) && !(x === F.ex && y === F.ey) && !F.item[k] && !monAt(F, x, y)) return [x, y]; } return null; };
+      // monsters, kept away from the stairs down you arrive on
+      const n = Math.min(9, 2 + Math.floor((d - 1) * 0.6)), pool = Object.entries(MON).filter(([, m]) => m.from <= d);
+      for (let k = 0; k < n; k++) {
+        let p = null; for (let i = 0; i < 40 && !p; i++) { const q = free(); if (q && Math.abs(q[0] - F.hx) + Math.abs(q[1] - F.hy) >= 5) p = q; }
+        if (!p) continue;
+        let tw = pool.reduce((a, [, m]) => a + m.w, 0), r = rnd(o) * tw, type = pool[0][0];
+        for (const [id, m] of pool) { r -= m.w; if (r < 0) { type = id; break; } }
+        spawn(F, type, p[0], p[1], d);
+      }
+      // one of them carries the sigil that opens the stairs: the one nearest the stairs
+      const kb = F.mons.slice().sort((a, b) => (Math.abs(a.x - F.ex) + Math.abs(a.y - F.ey)) - (Math.abs(b.x - F.ex) + Math.abs(b.y - F.ey)))[0];
+      if (kb) F.key = kb.id; else F.open = true;
+      for (let k = 0; k < 3; k++) { const p = free(); if (p) F.item[idx(p[0], p[1])] = "shard"; }
+      if (d % 3 === 0) { const p = free(); if (p) F.item[idx(p[0], p[1])] = "heart"; }
+      if (d >= 3) {
+        const nv = d >= 7 ? 2 : 1;
+        for (let k = 0; k < nv; k++) { for (let i = 0; i < 30; i++) { const x = rnd(o) < 0.5 ? 0 : W - 1, y = 1 + Math.floor(rnd(o) * 4); if (!F.wall[idx(x, y)] && !F.vents.some((v) => v.x === x && v.y === y)) { F.vents.push({ x, y, t: 8 + k * 4 }); break; } } }
+      }
+      F.o.s = rnd(o) * 4294967296 >>> 0 || 7;
+      plan(R, F, []);
+      return F;
+    }
+    throw new Error("no floor");
+  }
+  function spawn(F, type, x, y, d = 1) { const m = { id: F.nid++, type, x, y, hp: MON[type].hp + (d >= 10 ? Math.floor((d - 5) / 5) : 0), it: null, tick: 0, stun: 0, rest: 0 }; F.mons.push(m); return m; }
+  const monAt = (F, x, y) => F.mons.find((m) => m.hp > 0 && m.x === x && m.y === y) || null;
+  const blocked = (F, x, y) => !inb(x, y) || F.wall[idx(x, y)];
+
+  // shortest steps from (x, y) to every tile; monsters block unless ignoreMons
+  function bfs(F, x, y, ignoreMons) {
+    const dist = new Array(W * H).fill(-1), q = [[x, y]]; dist[idx(x, y)] = 0;
+    while (q.length) { const [cx, cy] = q.shift(); for (const [dx, dy] of DIRS) { const nx = cx + dx, ny = cy + dy; if (blocked(F, nx, ny)) continue; const k = idx(nx, ny); if (dist[k] >= 0) continue; if (!ignoreMons && monAt(F, nx, ny) && !(nx === F.hx && ny === F.hy)) continue; dist[k] = dist[idx(cx, cy)] + 1; q.push([nx, ny]); } }
+    return dist;
+  }
+
+  // the tiles an intent will strike, worked out from where the monster stands now (so a shove carries it along)
+  function tiles(F, m) {
+    const it = m.it; if (!it) return [];
+    const [dx, dy] = it.dir, px = -dy, py = dx, out = [];
+    const add = (x, y) => { if (inb(x, y) && !F.wall[idx(x, y)]) out.push([x, y]); };
+    if (m.type === "mite") add(m.x + dx, m.y + dy);
+    else if (m.type === "lancer") { add(m.x + dx, m.y + dy); if (!blocked(F, m.x + dx, m.y + dy)) add(m.x + 2 * dx, m.y + 2 * dy); }
+    else if (m.type === "prism") { let x = m.x + dx, y = m.y + dy; while (!blocked(F, x, y)) { out.push([x, y]); x += dx; y += dy; } }
+    else if (m.type === "spore") for (const [ax, ay] of DIRS) add(m.x + ax, m.y + ay);
+    else if (m.type === "brute") { add(m.x + dx, m.y + dy); add(m.x + dx + px, m.y + dy + py); add(m.x + dx - px, m.y + dy - py); }
+    return out;
+  }
+  // can this monster aim at the hero from where it stands? returns a direction or null
+  function aim(F, m) {
+    const ddx = F.hx - m.x, ddy = F.hy - m.y, man = Math.abs(ddx) + Math.abs(ddy);
+    const line = ddx === 0 || ddy === 0, dir = [Math.sign(ddx), Math.sign(ddy)];
+    const clear = () => { let x = m.x + dir[0], y = m.y + dir[1]; while (!(x === F.hx && y === F.hy)) { if (blocked(F, x, y)) return false; x += dir[0]; y += dir[1]; } return true; };
+    switch (m.type) {
+      case "mite": return man === 1 ? dir : null;
+      case "lancer": return line && man <= 2 && clear() ? dir : null;
+      case "prism": return line && man >= 1 && clear() ? dir : null;
+      case "spore": return man === 1 ? [0, 0] : null; // bursts on the four tiles around it once you stand on one
+      case "brute": { if (man === 1) return dir; if (Math.abs(ddx) === 1 && Math.abs(ddy) === 1) return [0, Math.sign(ddy)]; return null; }
+    }
+    return null;
+  }
+
+  // the monsters' turn: first every shown attack lands, then each monster moves (if it may) and shows its next attack
+  function enemyTurn(R, ev) {
+    const F = R.F;
+    for (const m of F.mons) {
+      if (m.hp <= 0 || !m.it) continue;
+      const dmg = MON[m.type].dmg; ev.push({ k: "strike", id: m.id, type: m.type, tiles: tiles(F, m) });
+      for (const [x, y] of tiles(F, m)) {
+        if (x === F.hx && y === F.hy) { hurt(R, dmg, ev, m); if (has(R, "thorns") && m.hp > 0) damage(R, m, 1, ev, "thorns"); }
+        const o = monAt(F, x, y); if (o && o !== m) damage(R, o, dmg, ev, "friendly");
+      }
+      m.it = null; if (MON[m.type].rest) m.rest = 1; if (R.over) return;
+    }
+    F.mons = F.mons.filter((m) => m.hp > 0);
+    plan(R, F, ev);
+    // vents breathe out a new monster now and then; the count shows on the vent
+    for (const v of F.vents) {
+      v.t--; if (v.t > 0) continue;
+      if (monAt(F, v.x, v.y) || (F.hx === v.x && F.hy === v.y)) { v.t = 1; continue; }
+      if (F.mons.length >= Math.min(7, 3 + Math.floor(R.depth / 3))) { v.t = 2; continue; } // a crowded floor holds its vents shut
+      const pool = Object.entries(MON).filter(([, m]) => m.from <= R.depth); const type = pick(F.o, pool.map(([id]) => id));
+      const m = spawn(F, type, v.x, v.y, R.depth); m.tick = 1; m.vent = 1; ev.push({ k: "vent", x: v.x, y: v.y, id: m.id }); v.t = Math.max(3, 10 - Math.floor(R.depth / 3));
+    }
+  }
+  function plan(R, F, ev) {
+    const order = F.mons.filter((m) => m.hp > 0).sort((a, b) => (Math.abs(a.x - F.hx) + Math.abs(a.y - F.hy)) - (Math.abs(b.x - F.hx) + Math.abs(b.y - F.hy)));
+    const dist = bfs(F, F.hx, F.hy, true);
+    for (const m of order) {
+      if (m.stun) { m.stun = 0; continue; }
+      if (m.rest) { m.rest = 0; continue; }
+      let d = aim(F, m);
+      if (!d) {
+        m.tick++;
+        if (!MON[m.type].slow || m.tick % 2 === 0) {
+          // step to the open neighbour that is closest to the hero (prisms prefer a tile that lines up)
+          let best = null, bv = dist[idx(m.x, m.y)] >= 0 ? dist[idx(m.x, m.y)] : 99;
+          for (const [dx, dy] of DIRS) {
+            const nx = m.x + dx, ny = m.y + dy; if (blocked(F, nx, ny) || monAt(F, nx, ny) || (nx === F.hx && ny === F.hy)) continue;
+            let v = dist[idx(nx, ny)]; if (v < 0) continue;
+            if (m.type === "prism") v = (nx === F.hx || ny === F.hy) ? 0 : v;
+            // ties go to the step that closes the longer gap, so monsters come at you instead of shadowing you
+            const ax = Math.abs(F.hx - m.x) >= Math.abs(F.hy - m.y) ? (dx !== 0 ? -0.1 : 0) : (dy !== 0 ? -0.1 : 0); v += ax;
+            if (v < bv) { bv = v; best = [nx, ny]; }
+          }
+          if (best) { m.x = best[0]; m.y = best[1]; ev.push({ k: "move", id: m.id }); }
+        }
+        d = aim(F, m);
+      }
+      if (d) { m.it = { dir: d }; ev.push({ k: "aim", id: m.id, type: m.type }); }
+    }
+  }
+  function hurt(R, dmg, ev, m) {
+    R.hp -= dmg; R.hits++; ev.push({ k: "hurt", dmg, type: m && m.type });
+    if (R.hp <= 0 && has(R, "wind") && !R.wind) { R.wind = true; R.hp = 1; ev.push({ k: "wind" }); }
+    if (R.hp <= 0) { R.hp = 0; R.over = true; ev.push({ k: "dead" }); }
+  }
+  function damage(R, m, n, ev, why) {
+    if (m.hp <= 0) return; m.hp -= n; ev.push({ k: "dmg", id: m.id, n, why, x: m.x, y: m.y });
+    if (m.hp <= 0) {
+      // monsters from a vent give nothing (no score, no shard, no fang), so waiting by a vent to farm never pays
+      R.slain = (R.slain || 0) + 1; if (!m.vent) R.kills++; m.it = null; ev.push({ k: "kill", id: m.id, type: m.type, x: m.x, y: m.y, why, vent: !!m.vent });
+      const F = R.F, k = idx(m.x, m.y);
+      if (m.id === F.key && !F.open) { F.open = true; ev.push({ k: "open", x: m.x, y: m.y }); }
+      if (!m.vent && !F.item[k] && !(m.x === F.ex && m.y === F.ey) && rnd(F.o) < 0.45) { F.item[k] = "shard"; ev.push({ k: "drop", x: m.x, y: m.y }); }
+      if (!m.vent && has(R, "fang") && ++R.fangN % 3 === 0 && R.hp < R.maxHp) { R.hp++; ev.push({ k: "heal", why: "fang" }); }
+    }
+  }
+  function shove(R, m, dx, dy, ev) {
+    const F = R.F; if (m.hp <= 0) return;
+    const heavy = has(R, "heavy"); let moved = 0;
+    for (;;) {
+      const nx = m.x + dx, ny = m.y + dy, o = blocked(F, nx, ny) ? null : monAt(F, nx, ny);
+      if (blocked(F, nx, ny)) { ev.push({ k: "crash", id: m.id }); damage(R, m, 1, ev, "crash"); break; }
+      if (o) { ev.push({ k: "crash", id: m.id, into: o.id }); damage(R, m, 1, ev, "crash"); damage(R, o, 1, ev, "crash"); break; }
+      if (nx === F.hx && ny === F.hy) break;
+      m.x = nx; m.y = ny; moved++; if (!heavy) break;
+    }
+    ev.push({ k: "shove", id: m.id, n: moved });
+    if (has(R, "stun") && m.hp > 0) { m.it = null; m.stun = 1; }
+  }
+
+  // the hero's turn. a = [dx, dy] to step or bump, or null to wait. returns events, or null if the move isn't possible
+  function act(R, a) {
+    if (R.over || R.offer) return null;
+    const F = R.F, ev = [];
+    if (a) {
+      const nx = F.hx + a[0], ny = F.hy + a[1];
+      if (blocked(F, nx, ny)) return null;
+      const m = monAt(F, nx, ny);
+      if (m) { ev.push({ k: "bump", id: m.id, x: nx, y: ny }); damage(R, m, has(R, "ember") ? 2 : 1, ev, "bump"); if (m.hp > 0) shove(R, m, a[0], a[1], ev); }
+      else {
+        F.hx = nx; F.hy = ny; ev.push({ k: "step" });
+        const k = idx(nx, ny), it = F.item[k];
+        if (it === "shard") { delete F.item[k]; const n = has(R, "pockets") ? 2 : 1; R.shards += n; ev.push({ k: "shard", n }); if (Math.floor(R.shards / 10) > R.mended) { R.mended = Math.floor(R.shards / 10); if (R.hp < R.maxHp) { R.hp++; ev.push({ k: "heal", why: "shards" }); } } }
+        if (it === "heart") { delete F.item[k]; if (R.hp < R.maxHp) R.hp++; ev.push({ k: "heal", why: "potion" }); }
+        if (nx === F.ex && ny === F.ey && F.open) { descend(R, ev); R.turns++; return ev; }
+      }
+    } else {
+      ev.push({ k: "wait" });
+      if (has(R, "quake")) for (const [dx, dy] of DIRS) { const m = monAt(F, F.hx + dx, F.hy + dy); if (m) shove(R, m, dx, dy, ev); }
+    }
+    F.mons = F.mons.filter((m) => m.hp > 0);
+    F.turn++; R.turns++;
+    enemyTurn(R, ev);
+    return ev;
+  }
+  function descend(R, ev) {
+    R.depth++; ev.push({ k: "down", depth: R.depth });
+    if ((R.depth - 1) % 2 === 0) {
+      const o = { s: hash(R.seed + ":relic:" + R.depth) }, left = RELICS.filter((r) => !has(R, r.id)).map((r) => r.id), offer = [];
+      while (offer.length < 3 && left.length) offer.push(left.splice(Math.floor(rnd(o) * left.length), 1)[0]);
+      if (offer.length) R.offer = offer;
+    }
+    R.F = makeFloor(R);
+  }
+  function choose(R, id) {
+    if (!R.offer || !R.offer.includes(id)) return false;
+    R.relics.push(id); R.offer = null;
+    if (id === "glass") { R.maxHp += 2; R.hp += 2; }
+    return true;
+  }
+  const daily = (day) => hash("neon-depths:" + day);
+
+  // ---------- a test player: looks one turn ahead and weighs hearts, kills, shards and the stairs ----------
+  function player(skill = 1, seed = 9) {
+    const o = { s: seed >>> 0 || 3 };
+    const value = (R, R0) => {
+      if (R.over) return -1e6;
+      const F = R.F;
+      const K = 4, B = R.hp >= 3 ? 5 : R.hp >= 2 ? 2 : 0;
+      const hw = 60 * (1 - 0.7 * clamp((R0.F.turn - 40) / 40, 0, 1)); // a stuck player starts trading hearts for progress
+      let v = R.hp * hw + R.kills * 6 + (R.slain || 0) * 3 + R.shards * (K * 5 + 6) + (R.depth - R0.depth) * 500 + R.relics.length * 30 + (R.maxHp - R0.maxHp) * 60;
+      if (R.depth === R0.depth) {
+        const dH = bfs(F, F.hx, F.hy, true), dE = bfs(F, F.ex, F.ey, true);
+        // the shortest way to the stairs, taking a shard (or a heart when hurt) on the way if the detour is small
+        let cost = dE[idx(F.hx, F.hy)];
+        const kb = F.open ? null : F.mons.find((m) => m.id === F.key);
+        if (kb) cost = dH[idx(kb.x, kb.y)] + dE[idx(kb.x, kb.y)] + kb.hp * 3 + 4;
+        else for (const k of Object.keys(F.item)) { const it = F.item[k]; if (it === "heart" && R.hp >= R.maxHp) continue; if (dH[k] < 0) continue; cost = Math.min(cost, dH[k] + dE[k] - (it === "heart" ? 8 : B)); }
+        v -= cost * K + F.turn * 1.2;
+        if (F.hx === R0.F.hx && F.hy === R0.F.hy) v -= 4 + Math.min(20, R0.F.turn / 10); // standing still gets old
+        // danger now shown on the hero's tile and next to it
+        for (const m of F.mons) for (const [x, y] of tiles(F, m)) { if (x === F.hx && y === F.hy) v -= hw * 0.5 * MON[m.type].dmg; }
+        for (const m of F.mons) { const md = Math.abs(m.x - F.hx) + Math.abs(m.y - F.hy); if (md === 1) v -= 3; }
+      }
+      return v;
+    };
+    return (R) => {
+      if (R.offer) return { relic: R.offer[0] };
+      const opts = [null, ...DIRS]; let best = null, bv = -Infinity;
+      // a less careful player sometimes just heads for its goal and doesn't read the shown attacks
+      if ((skill < 1 && rnd(o) < (1 - skill) * 0.6) || (R.F.turn > 150 && rnd(o) < 0.3)) { // and anyone stuck on a floor for long starts to push on
+        const F = R.F, dE = bfs(F, F.ex, F.ey, true); let bd = 1e9;
+        for (const [dx, dy] of DIRS) { const nx = F.hx + dx, ny = F.hy + dy; if (!inb(nx, ny) || F.wall[idx(nx, ny)]) continue; const kb = F.open ? null : F.mons.find((m) => m.id === F.key); const tgt = kb ? bfs(F, kb.x, kb.y, true) : dE; const d = tgt[idx(nx, ny)] + rnd(o) * 0.5; if (d < bd) { bd = d; best = [dx, dy]; } }
+        return { act: best };
+      }
+      for (const a of opts) {
+        const C = structuredClone(R), ev = act(C, a); if (!ev) continue;
+        if (C.offer) choose(C, C.offer[0]);
+        let v = value(C, R);
+        // the careful player also looks at its best reply one turn further on
+        if (skill >= 1 && !C.over && C.depth === R.depth) { let b2 = -Infinity; for (const a2 of opts) { const C2 = structuredClone(C); if (!act(C2, a2)) continue; if (C2.offer) choose(C2, C2.offer[0]); b2 = Math.max(b2, value(C2, R)); } if (b2 > -Infinity) v = v * 0.4 + b2 * 0.6; }
+        v += rnd(o);
+        if (v > bv) { bv = v; best = a; }
+      }
+      return { act: best };
+    };
+  }
+  return { W, H, DIRS, MON, RELICS, RBY, idx, inb, newRun, act, choose, score, tiles, monAt, bfs, daily, player, hash, has, clamp };
+})();
+const { W, H, MON, RBY } = ND;
+const HERO = "#6ee7ff", GOLD = "#ffd23f", DANGER = "#ff4f6a";
+
+// ---------- saved progress ----------
+const KEY = "neon-depths.v1";
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const blank = () => ({ best: 0, bestScore: 0, dives: 0, seen: [], daily: { day: "", best: 0, tries: 0 } });
+const save = (() => { try { return Object.assign(blank(), JSON.parse(store.get(KEY)) || {}); } catch (e) { return blank(); } })();
+const persist = () => store.set(KEY, JSON.stringify(save));
+function dailyNow() { const d = today(); if (save.daily.day !== d) save.daily = { day: d, best: 0, tries: 0 }; return d; }
+
+// ---------- state ----------
+let R = null, state = "menu", t = 0, frameDt = 0, isDaily = false, flash = 0, shake = 0, lastAct = -1, hoverT = null, floorT = 0;
+const disp = new Map();            // monster id -> where it is drawn (slides toward where it stands)
+const hero = { x: 3, y: 8, lx: 0, ly: 0, lunge: 0 };
+const parts = [], pops = [], strikes = [];
+
+// ---------- canvas and the board ----------
+const canvas = $("c"), g = canvas.getContext("2d");
+let VW = 0, VH = 0, DPR = 1;
+const view = { ts: 40, ox: 0, oy: 0 };
+function layout() {
+  DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; canvas.width = Math.round(VW * DPR); canvas.height = Math.round(VH * DPR);
+  const top = 74, bot = 52, ts = Math.floor(Math.min((VW - 20) / W, (VH - top - bot) / H, 76));
+  view.ts = ts; view.ox = Math.round((VW - ts * W) / 2); view.oy = Math.round(top + (VH - top - bot - ts * H) / 2);
+}
+const D3 = () => !!(window.ND3D && window.ND3D.ok);
+// screen point of a tile centre, and the tile under a screen point (the 3D mode tilts the board, so it answers both)
+function toScreen(x, y) { if (D3() && window.ND3D.project) return window.ND3D.project(x, y); return [view.ox + (x + 0.5) * view.ts, view.oy + (y + 0.5) * view.ts]; }
+function toTile(cx, cy) { if (D3() && window.ND3D.pick) return window.ND3D.pick(cx, cy); const x = Math.floor((cx - view.ox) / view.ts), y = Math.floor((cy - view.oy) / view.ts); return ND.inb(x, y) ? [x, y] : null; }
+
+// ---------- a dive ----------
+function begin(daily) {
+  isDaily = daily; const seed = daily ? ND.daily(dailyNow()) : (Math.random() * 2 ** 32) >>> 0;
+  R = ND.newRun(seed); save.dives++; if (daily) save.daily.tries++; persist();
+  state = "run"; parts.length = 0; pops.length = 0; strikes.length = 0; flash = 0; shake = 0;
+  syncDisp(true); showOnly(null); setPlayUI(true); hud(); sfx.start();
+  arrive();
+}
+// a new floor: the banner, and a note the first time each kind of monster turns up
+function arrive() {
+  floorT = 0; banner(`Floor ${R.depth}`, HERO, R.F.open ? "The stairs are open" : "Find the gold sigil");
+  const fresh = [...new Set(R.F.mons.map((m) => m.type))].filter((ty) => !save.seen.includes(ty));
+  for (const ty of fresh) { save.seen.push(ty); banner(`New: ${MON[ty].name}`, MON[ty].col, MON[ty].what); }
+  persist(); canvas.setAttribute("aria-label", `Neon Depths, floor ${R.depth}.`);
+  say(`Floor ${R.depth}. ${R.F.mons.length} monsters. ${R.F.open ? "The stairs are open." : "One of them carries the gold sigil that opens the stairs."} ${fresh.length ? `New here: ${fresh.map((ty) => `${MON[ty].name}, which ${MON[ty].what}`).join("; ")}.` : ""}`);
+}
+function syncDisp(snap) {
+  const F = R.F, alive = new Set();
+  for (const m of F.mons) { alive.add(m.id); const d = disp.get(m.id); if (!d || snap) disp.set(m.id, { x: m.x, y: m.y, born: snap ? 1 : 0, hit: 0 }); }
+  for (const id of [...disp.keys()]) if (!alive.has(id)) disp.delete(id);
+  if (snap) { hero.x = F.hx; hero.y = F.hy; }
+}
+function setPlayUI(on) { $("hud").hidden = !on; $("pauseBtn").hidden = !on; $("hint").hidden = !on; if (on) hint(); }
+function hint(txt) { const el = $("hint"); const v = txt || (TOUCH ? "Tap a tile to step · bump to hit and shove · tap yourself to wait" : "Arrows step · bump to hit and shove · Space waits"); if (el.textContent !== v) el.textContent = v; }
+
+// ---------- a turn ----------
+function act(a) {
+  if (state !== "run" || !R || R.over || R.offer) return false;
+  const depth = R.depth, ev = ND.act(R, a);
+  if (!ev) { sfx.no(); return false; }
+  lastAct = t;
+  for (const e of ev) onEvent(e);
+  if (R.depth !== depth) { syncDisp(true); if (R.offer) offerRelics(); else arrive(); }
+  else syncDisp(false);
+  hud(); if (!R.over) warn();
+  if (R.over) { state = "dying"; setTimeout(finish, 1100); }
+  return true;
+}
+function onEvent(e) {
+  const F = R.F;
+  const at = (id) => { const d = disp.get(id), m = F.mons.find((q) => q.id === id); return d ? [d.x, d.y] : m ? [m.x, m.y] : [F.hx, F.hy]; };
+  switch (e.k) {
+    case "step": sfx.step(); break;
+    case "bump": { hero.lx = e.x - F.hx; hero.ly = e.y - F.hy; hero.lunge = 1; sfx.bump(); const d = disp.get(e.id); if (d) d.hit = 1; burst(e.x, e.y, "#ffffff", 8, 2.2); break; }
+    case "dmg": { const d = disp.get(e.id); if (d) d.hit = 1; pop(e.x, e.y, `-${e.n}`, e.why === "friendly" ? GOLD : "#fff"); if (e.why === "friendly") sfx.friendly(); break; }
+    case "kill": { burst(e.x, e.y, MON[e.type].col, 22, 3.4); sfx.kill(e.type); if (e.why === "friendly") say(`The ${MON[e.type].name} was struck down by another monster.`); break; }
+    case "crash": { const [x, y] = at(e.id); burst(x, y, "#ffb14a", 6, 1.6); sfx.crash(); break; }
+    case "open": { burst(e.x, e.y, GOLD, 26, 4); banner("Stairs open", GOLD, "The sigil is yours"); sfx.open(); say("You took the gold sigil. The stairs are open."); break; }
+    case "drop": sfx.drop(); break;
+    case "shard": { pop(F.hx, F.hy, `+${e.n} shard${e.n > 1 ? "s" : ""}`, "#8ff0ff"); burst(F.hx, F.hy, "#8ff0ff", 10, 2); sfx.shard(); break; }
+    case "heal": { pop(F.hx, F.hy, "+1 heart", "#ff7aa8"); sfx.heal(); say(e.why === "shards" ? "Ten shards: one heart mended." : "One heart mended."); break; }
+    case "strike": strikes.push({ tiles: e.tiles, col: MON[e.type].col, life: 1 }); break;
+    case "hurt": { flash = 1; if (!CALM()) shake = 0.5; sfx.hurt(); pop(F.hx, F.hy, `-${e.dmg}`, DANGER); say(`Hit by a ${MON[e.type] ? MON[e.type].name : "monster"} for ${e.dmg}. ${Math.max(0, R.hp)} heart${R.hp === 1 ? "" : "s"} left.`); break; }
+    case "wind": { banner("Second Wind", "#8dffc2", "Back up on 1 heart"); sfx.relic(); break; }
+    case "dead": sfx.dead(); break;
+    case "wait": sfx.wait(); break;
+    case "shove": break;
+    case "vent": { burst(e.x, e.y, "#b48cff", 14, 2.6); sfx.vent(); break; }
+    case "down": sfx.down(); break;
+  }
+}
+// after every turn: say out loud what the floor shows (for screen readers), and light the hint if you stand in danger
+function warn() {
+  const F = R.F; let dmg = 0; const who = [];
+  for (const m of F.mons) for (const [x, y] of ND.tiles(F, m)) if (x === F.hx && y === F.hy) { dmg += MON[m.type].dmg; who.push(MON[m.type].name); }
+  if (dmg) { sfx.danger(); say(`Danger: a ${who.join(" and a ")} will hit your tile for ${dmg} if you stay.`); hint(`Your tile will be hit for ${dmg}. Step out of the red.`); }
+  else hint();
+}
+
+// ---------- relics ----------
+function offerRelics() {
+  state = "relic"; const box = $("relics");
+  box.innerHTML = R.offer.map((id) => `<button class="relic" data-relic="${id}"><canvas width="108" height="108" aria-hidden="true"></canvas><span><b>${RBY[id].name}</b><small>${RBY[id].what}</small></span></button>`).join("");
+  for (const el of box.children) { const c = el.querySelector("canvas"), x = c.getContext("2d"); x.setTransform(2, 0, 0, 2, 0, 0); drawRelic(x, el.dataset.relic, 27, 27, 20); }
+  $("relicNote").textContent = `You reached floor ${R.depth}. Take one relic with you; it lasts the whole dive.`;
+  $("owned").textContent = R.relics.length ? `You carry: ${R.relics.map((id) => RBY[id].name).join(", ")}.` : "";
+  setPlayUI(false); showOnly("relicMenu"); sfx.offer();
+  say(`Pick a relic: ${R.offer.map((id) => `${RBY[id].name}. ${RBY[id].what}`).join(" ")}`);
+}
+$("relics").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-relic]"); if (!b || state !== "relic") return;
+  ND.choose(R, b.dataset.relic); sfx.relic(); state = "run"; showOnly(null); setPlayUI(true); hud();
+  banner(RBY[b.dataset.relic].name, "#b48cff", RBY[b.dataset.relic].what); arrive();
+});
+
+// ---------- the end of a dive ----------
+function finish() {
+  if (!R) return; state = "result";
+  const sc = ND.score(R), d = R.depth, pb = d > save.best || (d === save.best && sc > save.bestScore), prev = save.best;
+  if (d > save.best) save.best = d; save.bestScore = Math.max(save.bestScore, sc);
+  let dnote = ""; if (isDaily) { const was = save.daily.best; save.daily.best = Math.max(save.daily.best, d); dnote = d > was && was ? `A new best for today's dive: floor <b>${d}</b>.` : `Today's dive: your best is floor <b>${save.daily.best}</b>. Everyone gets the same floors today.`; }
+  persist();
+  $("resTitle").textContent = pb && prev ? "Deepest yet!" : "The depths took you"; $("resTitle").style.setProperty("--bc", pb && prev ? GOLD : "#ff4fb8");
+  $("resScore").textContent = `Floor ${d}`; $("resSub").textContent = `${sc} points`;
+  const st = [["Floor reached", d], ["Monsters beaten", R.kills], ["Shards", R.shards], ["Turns", R.turns], ["Deepest ever", save.best]];
+  $("resStats").innerHTML = st.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join("");
+  $("resNote").innerHTML = dnote || (R.relics.length ? `Relics this dive: <b>${R.relics.map((id) => RBY[id].name).join(", ")}</b>.` : "Every second floor you'll pick a <b>relic</b> that changes the dive.");
+  setPlayUI(false); showOnly("result");
+  say(`The dive is over on floor ${d}. ${sc} points.`);
+}
+
+// ---------- input: a step, a bump or a wait each turn ----------
+const KEYMAP = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowRight: [1, 0], KeyD: [1, 0], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0] };
+const WAIT = { Space: 1, Period: 1, Enter: 1, KeyZ: 1, Numpad5: 1 };
+addEventListener("keydown", (e) => {
+  if (e.target.closest && e.target.closest("#am-root")) return;
+  if (e.code === "Escape" || e.code === "KeyP") { if (state === "run") { e.preventDefault(); setPaused(true); } else if (state === "pause") { e.preventDefault(); setPaused(false); } return; }
+  if (state !== "run" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const d = KEYMAP[e.code], w = WAIT[e.code]; if (!d && !w) return;
+  e.preventDefault();
+  // a held key repeats, but no faster than the pieces can slide
+  if (e.repeat && t - lastAct < 0.18) return;
+  act(d || null);
+});
+window.ArcadePad = { a: "Space", b: "Space", repeat: 0.2, menu: ".cta:not([hidden]), .mode, .relic, [data-gfx]" };   // controller: stick or d-pad steps, A waits, Start pauses
+canvas.addEventListener("pointerdown", (e) => {
+  if (state !== "run") return; const p = toTile(e.clientX, e.clientY); if (!p) return;
+  const F = R.F, dx = p[0] - F.hx, dy = p[1] - F.hy;
+  if (!dx && !dy) { act(null); return; }
+  // step toward the tile you touched, along the longer gap (the other way if that one is a wall)
+  const a = Math.abs(dx) >= Math.abs(dy) ? [[Math.sign(dx), 0], [0, Math.sign(dy)]] : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
+  for (const d of a) if ((d[0] || d[1]) && act(d)) return;
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (state !== "run" || e.pointerType === "touch") return; const p = toTile(e.clientX, e.clientY); hoverT = p;
+  const m = p && ND.monAt(R.F, p[0], p[1]);
+  if (m) { const M = MON[m.type]; hint(`${M.name}: ${M.what}. ${m.hp} hp${m.id === R.F.key ? " · carries the sigil" : ""}${m.rest ? " · resting this turn" : ""}`); } else warn();
+});
+canvas.addEventListener("pointerleave", () => { hoverT = null; });
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+// ---------- HUD ----------
+function hud() {
+  if (!R) return;
+  const h = "♥".repeat(Math.max(0, R.hp)) + `<i>${"♥".repeat(Math.max(0, R.maxHp - R.hp))}</i>`;
+  if ($("hearts").innerHTML !== h) $("hearts").innerHTML = h;
+  $("bVal").setAttribute("aria-label", `${R.hp} of ${R.maxHp} hearts`);
+  const top = R.relics.length ? `Hearts · ${R.relics.length} relic${R.relics.length > 1 ? "s" : ""}` : "Hearts"; if ($("bTop").textContent !== top) $("bTop").textContent = top;
+  const sc = String(ND.score(R)); if ($("score").textContent !== sc) $("score").textContent = sc;
+  const sub = `Floor ${R.depth}${isDaily ? " · daily" : ""}`; if ($("sSub").textContent !== sub) $("sSub").textContent = sub;
+}
+const say = (txt) => { $("srStat").textContent = ""; setTimeout(() => ($("srStat").textContent = txt), 30); };
+
+// ---------- banners and screens ----------
+const bannerQ = []; let bannerT = 0;
+function banner(txt, color = "#ff4fb8", subtxt = "") { bannerQ.push({ txt, color, subtxt }); if (bannerQ.length > 3) bannerQ.splice(0, 1); bannerT = Math.min(bannerT, 0.15); }
+function bannerTick(dt) { bannerT -= dt; if (bannerT <= 0 && bannerQ.length) { const b = bannerQ.shift(); showBanner(b.txt, b.color, b.subtxt); bannerT = 1.1; } }
+function showBanner(txt, color, subtxt) { const el = $("banner"); el.querySelector("b").textContent = txt; el.querySelector("span").textContent = subtxt || ""; el.style.setProperty("--bc", color); el.style.setProperty("--by", `${Math.max(14, (view.oy + view.ts * 2.2) / VH * 100)}%`); el.hidden = false; el.className = ""; void el.offsetWidth; el.className = "go"; clearTimeout(showBanner.h); showBanner.h = setTimeout(() => (el.hidden = true), 1400); }
+const SCREENS = ["menu", "relicMenu", "pauseMenu", "result"];
+function showOnly(id) { for (const o of SCREENS) $(o).hidden = o !== id; if (id) { if (id !== "relicMenu") { $("banner").hidden = true; bannerQ.length = 0; } const b = $(id).querySelector(".relic, .mode, .cta:not([hidden])"); if (b) try { b.focus({ preventScroll: true }); } catch (e) { } } }
+function toMenu() { state = "menu"; R = null; setPlayUI(false); showOnly("menu"); refreshMenu(); canvas.setAttribute("aria-label", "Neon Depths: a glowing dungeon grid in the dark."); }
+function setPaused(on) { if (on && state !== "run") return; if (!on && state !== "pause") return; state = on ? "pause" : "run"; showOnly(on ? "pauseMenu" : null); }
+function refreshMenu() {
+  dailyNow();
+  $("record").innerHTML = save.best ? `Deepest dive: floor <b>${save.best}</b> · best score <b>${save.bestScore}</b>` : "Your first dive. Most people reach floor 4 or 5 at first.";
+  $("dailySub").textContent = save.daily.best ? `Today's best: floor ${save.daily.best}` : "The same floors for everyone today";
+  $("how").innerHTML = `${TOUCH ? "<b>Tap</b> a tile next to you to step there" : "Step with the <b>arrow keys</b> (or WASD), or click a tile"}. Walk into a monster to <b>hit it and shove it</b> one tile. ${TOUCH ? "Tap yourself" : "Press <b>Space</b>"} to wait a turn. <b>Red tiles</b> are where monsters will strike after your move: step off them, or shove a monster so its blow lands on another. Beat the one with the <b>gold sigil</b> to open the stairs.`;
+  const box = $("legend");
+  if (!box.children.length) { box.innerHTML = Object.entries(MON).map(([id, M]) => `<li><canvas width="60" height="60" aria-hidden="true" data-m="${id}"></canvas><span><b>${M.name}</b> ${M.what}${M.dmg > 1 ? "" : ""}.${M.from > 1 ? ` From floor ${M.from}.` : ""}</span></li>`).join("");
+    for (const c of box.querySelectorAll("canvas")) { const x = c.getContext("2d"); x.setTransform(2, 0, 0, 2, 0, 0); drawMon(x, c.dataset.m, 15, 15, 11, 0); } }
+}
+$("diveBtn").addEventListener("click", () => { SW("select-item", 0.45); begin(false); });
+$("dailyBtn").addEventListener("click", () => { SW("select-item", 0.45); begin(true); });
+$("pauseBtn").addEventListener("click", () => setPaused(true));
+$("resume").addEventListener("click", () => setPaused(false));
+$("restart").addEventListener("click", () => begin(isDaily));
+$("quit").addEventListener("click", toMenu);
+$("again").addEventListener("click", () => begin(isDaily));
+$("resMenu").addEventListener("click", toMenu);
+document.addEventListener("visibilitychange", () => { if (document.hidden && state === "run") setPaused(true); });
+addEventListener("resize", layout);
+if (window.ArcadeSound) window.ArcadeSound.style("reef");   // this game's soundtrack: deep dub
+
+// ---------- drawing: monsters and relics are drawn, so they stay sharp at any size ----------
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+function drawMon(x, type, cx, cy, r, tt) {
+  const c = MON[type].col; x.save(); x.translate(cx, cy); x.lineJoin = "round";
+  x.shadowColor = c; x.shadowBlur = r * 0.8; x.fillStyle = rgba(c, 0.92); x.strokeStyle = "#fff"; x.lineWidth = Math.max(1, r * 0.08);
+  if (type === "mite") { x.beginPath(); for (let i = 0; i < 16; i++) { const a = i * TAU / 16 + tt * 0.6, rr = i % 2 ? r * 0.55 : r * 0.95; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); }
+  else if (type === "lancer") { x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.85, r * 0.7); x.lineTo(-r * 0.85, r * 0.7); x.closePath(); x.fill(); }
+  else if (type === "prism") { x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.7, 0); x.lineTo(0, r); x.lineTo(-r * 0.7, 0); x.closePath(); x.fill(); x.shadowBlur = 0; x.fillStyle = "rgba(255,255,255,.55)"; x.beginPath(); x.moveTo(0, -r * 0.7); x.lineTo(r * 0.3, 0); x.lineTo(0, 0); x.fill(); }
+  else if (type === "spore") { x.beginPath(); x.arc(0, 0, r * 0.62, 0, TAU); x.fill(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + tt * 0.4; x.beginPath(); x.arc(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, r * 0.14, 0, TAU); x.fill(); } }
+  else if (type === "brute") { x.beginPath(); x.roundRect ? x.roundRect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7, r * 0.25) : x.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7); x.fill(); }
+  // eyes, so every shape reads as a creature
+  x.shadowBlur = 0; x.fillStyle = "#08051a"; const ey = type === "lancer" ? r * 0.2 : -r * 0.05;
+  x.beginPath(); x.arc(-r * 0.24, ey, r * 0.13, 0, TAU); x.arc(r * 0.24, ey, r * 0.13, 0, TAU); x.fill();
+  x.restore();
+}
+function drawRelic(x, id, cx, cy, s) {
+  const k = s / 20; x.save(); x.translate(cx, cy); x.scale(k, k); x.lineJoin = "round"; x.lineCap = "round";
+  const c = { ember: "#ff8a3d", heavy: "#6ee7ff", thorns: "#8dffc2", glass: "#ff7aa8", wind: "#c9f7ff", fang: "#ffffff", pockets: GOLD, quake: "#b48cff", stun: "#fff36b" }[id];
+  x.strokeStyle = rgba(c, 0.35); x.lineWidth = 1.4; x.beginPath(); x.arc(0, 0, 20, 0, TAU); x.stroke();
+  x.shadowColor = c; x.shadowBlur = 8; x.fillStyle = c; x.strokeStyle = c; x.lineWidth = 2.6;
+  if (id === "ember") { x.beginPath(); x.moveTo(0, -14); x.quadraticCurveTo(11, -2, 7, 7); x.quadraticCurveTo(3, 13, 0, 13); x.quadraticCurveTo(-9, 12, -8, 3); x.quadraticCurveTo(-7, -4, 0, -14); x.fill(); }
+  else if (id === "heavy") { x.beginPath(); x.moveTo(-13, 0); x.lineTo(5, 0); x.moveTo(-1, -6); x.lineTo(6, 0); x.lineTo(-1, 6); x.stroke(); x.fillRect(9, -9, 5, 18); }
+  else if (id === "thorns") { x.beginPath(); for (let i = 0; i < 12; i++) { const a = i * TAU / 12, r = i % 2 ? 7 : 14; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); }
+  else if (id === "glass") { x.beginPath(); x.moveTo(0, 12); x.bezierCurveTo(-16, 1, -10, -14, 0, -5); x.bezierCurveTo(10, -14, 16, 1, 0, 12); x.stroke(); }
+  else if (id === "wind") { x.beginPath(); x.arc(0, 0, 10, 0.3, TAU - 0.6); x.stroke(); x.beginPath(); x.arc(0, 0, 4.5, 2, TAU + 1); x.stroke(); }
+  else if (id === "fang") { x.beginPath(); x.moveTo(-9, -10); x.lineTo(9, -10); x.lineTo(2, 13); x.lineTo(0, 9); x.closePath(); x.fill(); }
+  else if (id === "pockets") { x.beginPath(); x.moveTo(-11, -4); x.lineTo(11, -4); x.lineTo(9, 12); x.lineTo(-9, 12); x.closePath(); x.fill(); x.beginPath(); x.moveTo(-6, -4); x.quadraticCurveTo(0, -15, 6, -4); x.stroke(); }
+  else if (id === "quake") { for (const r of [5, 10, 15]) { x.beginPath(); x.arc(0, 8, r, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); } }
+  else if (id === "stun") { x.beginPath(); x.moveTo(3, -15); x.lineTo(-8, 2); x.lineTo(0, 2); x.lineTo(-3, 15); x.lineTo(8, -3); x.lineTo(0, -3); x.closePath(); x.fill(); }
+  x.restore();
+}
+
+// ---------- drawing the floor ----------
+function burst(gx, gy, col, n, sp) { if (CALM()) n = Math.ceil(n / 3); for (let k = 0; k < n; k++) { const a = Math.random() * TAU, s = sp * (0.3 + Math.random()); parts.push({ x: gx, y: gy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, fade: 1.4 + Math.random() * 1.2, col, r: 0.04 + Math.random() * 0.05 }); } }
+function pop(gx, gy, txt, col) { pops.push({ x: gx, y: gy, txt, col, life: 1 }); if (pops.length > 10) pops.shift(); }
+function step(dt) {
+  t += dt; floorT += dt;
+  const k = 1 - Math.exp(-dt * (CALM() ? 30 : 18));
+  if (R) { for (const m of R.F.mons) { const d = disp.get(m.id); if (!d) continue; d.x += (m.x - d.x) * k; d.y += (m.y - d.y) * k; d.born = Math.min(1, d.born + dt * 4); d.hit = Math.max(0, d.hit - dt * 4); }
+    hero.x += (R.F.hx - hero.x) * k; hero.y += (R.F.hy - hero.y) * k; hero.lunge = Math.max(0, hero.lunge - dt * 6); }
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 3; p.vy *= 1 - dt * 3; p.life -= dt * p.fade; if (p.life <= 0) parts.splice(i, 1); }
+  for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.y -= dt * 0.7; p.life -= dt * 1.1; if (p.life <= 0) pops.splice(i, 1); }
+  for (let i = strikes.length - 1; i >= 0; i--) { strikes[i].life -= dt * 3; if (strikes[i].life <= 0) strikes.splice(i, 1); }
+  flash = Math.max(0, flash - dt * 2.5); shake = Math.max(0, shake - dt * 2); bannerTick(dt);
+}
+function drawBack() {
+  const sky = g.createRadialGradient(VW / 2, VH * 0.45, 0, VW / 2, VH * 0.45, Math.max(VW, VH) * 0.75);
+  sky.addColorStop(0, "#110b2e"); sky.addColorStop(0.6, "#07051a"); sky.addColorStop(1, "#020109");
+  g.fillStyle = sky; g.fillRect(0, 0, VW, VH);
+  // slow lines falling into the dark, like a shaft you are diving down
+  g.strokeStyle = "rgba(159,140,255,.08)"; g.lineWidth = 1; const cx = VW / 2, cy = VH * 0.45;
+  g.beginPath(); for (let i = 0; i < 24; i++) { const a = i * TAU / 24; g.moveTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30); g.lineTo(cx + Math.cos(a) * VW, cy + Math.sin(a) * VW); } g.stroke();
+  const z = CALM() ? 0 : (t * 0.15) % 1;
+  for (let i = 0; i < 6; i++) { const f = ((i + z) / 6) ** 2, w = 30 + f * Math.max(VW, VH) * 1.2; g.strokeStyle = `rgba(110,231,255,${0.08 * (1 - f)})`; g.strokeRect(cx - w / 2, cy - w * 0.38, w, w * 0.76); }
+}
+function drawBoard() {
+  const F = R.F, ts = view.ts, X = (x) => view.ox + x * ts, Y = (y) => view.oy + y * ts;
+  // the tiles and the walls
+  g.fillStyle = "rgba(6,4,20,.9)"; g.fillRect(X(0) - 4, Y(0) - 4, ts * W + 8, ts * H + 8);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (F.wall[ND.idx(x, y)]) { g.fillStyle = "#2a1f5c"; g.fillRect(X(x) + 2, Y(y) + 2, ts - 4, ts - 4); g.fillStyle = "#4a3a9a"; g.fillRect(X(x) + 2, Y(y) + 2, ts - 4, 3); g.strokeStyle = "rgba(180,140,255,.55)"; g.lineWidth = 1; g.strokeRect(X(x) + 2.5, Y(y) + 2.5, ts - 5, ts - 5); continue; }
+    g.fillStyle = (x + y) % 2 ? "rgba(26,22,64,.75)" : "rgba(20,16,52,.75)"; g.fillRect(X(x) + 1, Y(y) + 1, ts - 2, ts - 2);
+  }
+  g.strokeStyle = "rgba(110,231,255,.16)"; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= W; x++) { g.moveTo(X(x) + 0.5, Y(0)); g.lineTo(X(x) + 0.5, Y(H)); } for (let y = 0; y <= H; y++) { g.moveTo(X(0), Y(y) + 0.5); g.lineTo(X(W), Y(y) + 0.5); } g.stroke();
+  g.strokeStyle = "rgba(110,231,255,.5)"; g.lineWidth = 2; g.strokeRect(X(0) - 1, Y(0) - 1, ts * W + 2, ts * H + 2);
+  // the stairs: sealed with a gold ring until the sigil is taken, then a cyan well
+  { const cx = X(F.ex) + ts / 2, cy = Y(F.ey) + ts / 2, pul = CALM() ? 1 : 0.75 + 0.25 * Math.sin(t * 4);
+    if (F.open) { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, ts * 0.6); gr.addColorStop(0, rgba(HERO, 0.9 * pul)); gr.addColorStop(1, rgba(HERO, 0)); g.fillStyle = gr; g.fillRect(X(F.ex), Y(F.ey), ts, ts);
+      g.strokeStyle = "#dffbff"; g.lineWidth = 2; for (let i = 0; i < 3; i++) { const w = ts * (0.62 - i * 0.16); g.strokeRect(cx - w / 2, cy - w / 2, w, w); } }
+    else { g.strokeStyle = rgba(GOLD, 0.8); g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.arc(cx, cy, ts * 0.32, 0, TAU); g.stroke(); g.setLineDash([]); g.fillStyle = rgba(GOLD, 0.85); g.font = `800 ${Math.round(ts * 0.22)}px Jost, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SEALED", cx, cy); }
+  }
+  // vents: a countdown when a monster is about to come out
+  for (const v of F.vents) { const cx = X(v.x) + ts / 2, cy = Y(v.y) + ts / 2; g.strokeStyle = "rgba(180,140,255,.7)"; g.lineWidth = 2; g.beginPath(); for (let i = -1; i <= 1; i++) { g.moveTo(cx - ts * 0.28, cy + i * ts * 0.14); g.lineTo(cx + ts * 0.28, cy + i * ts * 0.14); } g.stroke();
+    if (v.t <= 3) { g.fillStyle = "#e9e0ff"; g.font = `800 ${Math.round(ts * 0.3)}px Jost, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(v.t), cx, cy - ts * 0.3); } }
+  // shards and hearts
+  for (const [k, it] of Object.entries(F.item)) { const x = +k % W, y = Math.floor(+k / W), cx = X(x) + ts / 2, cy = Y(y) + ts / 2 + (CALM() ? 0 : Math.sin(t * 3 + +k) * ts * 0.03);
+    if (it === "shard") { g.fillStyle = "#8ff0ff"; g.shadowColor = HERO; g.shadowBlur = 10; g.beginPath(); g.moveTo(cx, cy - ts * 0.18); g.lineTo(cx + ts * 0.1, cy); g.lineTo(cx, cy + ts * 0.18); g.lineTo(cx - ts * 0.1, cy); g.closePath(); g.fill(); g.shadowBlur = 0; }
+    else { g.fillStyle = "#ff7aa8"; g.shadowColor = "#ff4f8c"; g.shadowBlur = 10; g.font = `${Math.round(ts * 0.42)}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("♥", cx, cy); g.shadowBlur = 0; } }
+  // where the monsters will strike: red tiles (a number when two blows land on one tile)
+  const hitMap = new Map();
+  for (const m of F.mons) for (const [x, y] of ND.tiles(F, m)) { const kk = ND.idx(x, y); hitMap.set(kk, (hitMap.get(kk) || 0) + MON[m.type].dmg); }
+  const pul = CALM() ? 0.8 : 0.65 + 0.35 * Math.sin(t * 6);
+  for (const [kk, n] of hitMap) { const x = kk % W, y = Math.floor(kk / W);
+    g.fillStyle = rgba(DANGER, 0.2 + 0.14 * pul); g.fillRect(X(x) + 2, Y(y) + 2, ts - 4, ts - 4);
+    g.strokeStyle = rgba(DANGER, 0.9); g.lineWidth = 2; g.strokeRect(X(x) + 3, Y(y) + 3, ts - 6, ts - 6);
+    g.save(); g.beginPath(); g.rect(X(x) + 3, Y(y) + 3, ts - 6, ts - 6); g.clip(); g.strokeStyle = rgba(DANGER, 0.35); g.lineWidth = 2; g.beginPath(); for (let i = -ts; i < ts; i += 8) { g.moveTo(X(x) + i, Y(y) + ts); g.lineTo(X(x) + i + ts, Y(y)); } g.stroke(); g.restore();
+    if (n > 1) { g.fillStyle = "#ffe0e5"; g.font = `800 ${Math.round(ts * 0.26)}px Jost, system-ui, sans-serif`; g.textAlign = "right"; g.textBaseline = "top"; g.fillText(String(n), X(x) + ts - 6, Y(y) + 5); } }
+  // the blows that just landed
+  for (const s of strikes) for (const [x, y] of s.tiles) { g.fillStyle = rgba(s.col, 0.55 * s.life); g.fillRect(X(x) + 1, Y(y) + 1, ts - 2, ts - 2); }
+  // a thin line from each monster to the attack it shows, so you can tell whose blow is whose
+  for (const m of F.mons) { const d = disp.get(m.id); if (!d || !m.it) continue; const tl = ND.tiles(F, m); if (!tl.length) continue; const [tx, ty] = tl[0];
+    g.strokeStyle = rgba(MON[m.type].col, 0.6); g.lineWidth = 1.5; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(d.x) + ts / 2, Y(d.y) + ts / 2); g.lineTo(X(tx) + ts / 2, Y(ty) + ts / 2); g.stroke(); g.setLineDash([]); }
+  if (hoverT) { g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 1.5; g.strokeRect(X(hoverT[0]) + 1.5, Y(hoverT[1]) + 1.5, ts - 3, ts - 3); }
+  // monsters
+  for (const m of F.mons) { const d = disp.get(m.id); if (!d) continue; const cx = X(d.x) + ts / 2, cy = Y(d.y) + ts / 2, r = ts * 0.3 * (0.4 + 0.6 * d.born) * (1 + d.hit * 0.15);
+    if (m.id === F.key) { g.strokeStyle = GOLD; g.lineWidth = 2; g.shadowColor = GOLD; g.shadowBlur = 10; g.beginPath(); g.arc(cx, cy, ts * 0.42, 0, TAU); g.stroke(); g.shadowBlur = 0; const a = CALM() ? 0 : t * 2; g.fillStyle = GOLD; g.beginPath(); g.arc(cx + Math.cos(a) * ts * 0.42, cy + Math.sin(a) * ts * 0.42, 3, 0, TAU); g.fill(); }
+    drawMon(g, m.type, cx, cy, r, CALM() ? 0 : t);
+    if (d.hit > 0) { g.fillStyle = `rgba(255,255,255,${d.hit * 0.6})`; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); }
+    // hp pips under it
+    const n = m.hp, pw = Math.min(8, ts * 0.12); for (let i = 0; i < n; i++) { g.fillStyle = "#fff"; g.fillRect(cx - (n * (pw + 2)) / 2 + i * (pw + 2), cy + ts * 0.36, pw, 3); }
+    if (m.rest || m.stun) { g.fillStyle = m.stun ? "#fff36b" : "#cfc6ff"; g.font = `800 ${Math.round(ts * 0.24)}px Jost, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(m.stun ? "⚡" : "z", cx + ts * 0.3, cy - ts * 0.3); } }
+  // the hero
+  { const lx = hero.lunge * hero.lx * 0.3, ly = hero.lunge * hero.ly * 0.3, cx = X(hero.x + lx) + ts / 2, cy = Y(hero.y + ly) + ts / 2;
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, ts * 0.6); gr.addColorStop(0, "rgba(110,231,255,.5)"); gr.addColorStop(1, "rgba(110,231,255,0)"); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, ts * 0.6, 0, TAU); g.fill();
+    g.fillStyle = "#e9fbff"; g.shadowColor = HERO; g.shadowBlur = 14; g.beginPath(); g.arc(cx, cy, ts * 0.22, 0, TAU); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = HERO; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, ts * 0.3, 0, TAU); g.stroke();
+    if (hitMap.has(ND.idx(F.hx, F.hy))) { g.strokeStyle = rgba(DANGER, pul); g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, ts * 0.38, 0, TAU); g.stroke(); } }
+}
+// in 3D the board is drawn by the 3D layer; the small marks that must stay readable are drawn here, on top
+function drawMarks3D() {
+  const F = R.F, ts = window.ND3D.tileSize || view.ts, f = (n) => `800 ${Math.max(12, Math.round(ts * n))}px Jost, system-ui, sans-serif`;
+  g.textAlign = "center"; g.textBaseline = "middle";
+  const hm = new Map(); for (const m of F.mons) for (const [x, y] of ND.tiles(F, m)) { const k = ND.idx(x, y); hm.set(k, (hm.get(k) || 0) + MON[m.type].dmg); }
+  for (const [k, n] of hm) if (n > 1) { const [sx, sy] = toScreen(k % W + 0.32, Math.floor(k / W) - 0.3); g.font = f(0.26); g.fillStyle = "#ffe0e5"; g.fillText(String(n), sx, sy); }
+  for (const v of F.vents) if (v.t <= 3) { const [sx, sy] = toScreen(v.x, v.y - 0.35); g.font = f(0.3); g.fillStyle = "rgba(4,2,9,.7)"; g.fillText(String(v.t), sx + 1, sy + 1); g.fillStyle = "#e9e0ff"; g.fillText(String(v.t), sx, sy); }
+  for (const m of F.mons) { const d = disp.get(m.id); if (!d) continue; const [sx, sy] = toScreen(d.x, d.y + 0.36), pw = Math.min(8, ts * 0.12);
+    for (let i = 0; i < m.hp; i++) { g.fillStyle = "rgba(4,2,9,.7)"; g.fillRect(sx - (m.hp * (pw + 2)) / 2 + i * (pw + 2) - 1, sy - 1, pw + 2, 5); g.fillStyle = "#fff"; g.fillRect(sx - (m.hp * (pw + 2)) / 2 + i * (pw + 2), sy, pw, 3); }
+    if (m.rest || m.stun) { const [zx, zy] = toScreen(d.x + 0.3, d.y - 0.55); g.font = f(0.26); g.fillStyle = m.stun ? "#fff36b" : "#cfc6ff"; g.fillText(m.stun ? "⚡" : "z", zx, zy); } }
+}
+function drawFx() {
+  // sparks and numbers, placed through toScreen so they sit right in either mode
+  const ts = D3() ? (window.ND3D.tileSize || view.ts) : view.ts;
+  g.globalCompositeOperation = "lighter";
+  for (const p of parts) { const [sx, sy] = toScreen(p.x, p.y); g.fillStyle = rgba(p.col, Math.max(0, p.life) * 0.9); g.beginPath(); g.arc(sx, sy, p.r * ts, 0, TAU); g.fill(); }
+  g.globalCompositeOperation = "source-over";
+  g.textAlign = "center"; g.textBaseline = "middle"; g.font = `800 ${Math.max(14, Math.round(ts * 0.3))}px Jost, system-ui, sans-serif`;
+  for (const p of pops) { const [sx, sy] = toScreen(p.x, p.y - 0.3); g.globalAlpha = Math.min(1, p.life * 1.6); g.fillStyle = "rgba(4,2,9,.8)"; g.fillText(p.txt, sx + 1.5, sy + 1.5); g.fillStyle = p.col; g.fillText(p.txt, sx, sy); } g.globalAlpha = 1;
+}
+function draw() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const playing = !!R && state !== "menu";
+  if (D3()) { g.clearRect(0, 0, VW, VH); window.ND3D.render(frameDt); }
+  else { drawBack(); if (playing) { const sx = shake ? (Math.random() - 0.5) * shake * 10 : 0, sy = shake ? (Math.random() - 0.5) * shake * 10 : 0; g.setTransform(DPR, 0, 0, DPR, DPR * sx, DPR * sy); drawBoard(); g.setTransform(DPR, 0, 0, DPR, 0, 0); } }
+  if (!playing) return;
+  if (D3()) drawMarks3D();
+  drawFx();
+  if (flash > 0 && !CALM()) { g.fillStyle = `rgba(255,60,90,${flash * 0.18})`; g.fillRect(0, 0, VW, VH); }
+}
+
+// ---------- sound: real recorded effects from the SoundWeaver library ----------
+const sfxOn = () => !window.ArcadeSound || window.ArcadeSound.sfx;
+const SW = (id, gn = 1, rate = 1) => { if (window.NASFX && sfxOn()) window.NASFX.play(id, gn, rate); };
+let dangerT = -9;
+const sfx = {
+  start() { SW("transition-glide", 0.5); }, step() { SW("click-soft-tap", 0.32, 0.9 + Math.random() * 0.15); }, no() { SW("invalid-thunk", 0.22, 1.3); },
+  bump() { SW("click-deep", 0.5); }, kill(ty) { SW(ty === "brute" ? "trash-crumple" : "pop-bubble", 0.5, ty === "mite" ? 1.25 : 1); }, friendly() { SW("coin-double", 0.35, 1.3); },
+  crash() { SW("error-soft-thud", 0.35, 1.4); }, open() { SW("confirm-unlock", 0.55); }, drop() { }, shard() { SW("coin-collect", 0.38); }, heal() { SW("success-subtle-ping", 0.45); },
+  hurt() { SW("error-soft-thud", 0.6); }, dead() { setTimeout(() => SW("invalid-thunk", 0.6, 0.8), 120); }, wait() { SW("click-soft-tap", 0.3, 0.7); },
+  danger() { if (t - dangerT < 0.5) return; dangerT = t; SW("warning-buzz", 0.18); }, vent() { SW("popover-pop", 0.4, 0.8); }, down() { SW("transition-glide", 0.55, 0.9); },
+  offer() { SW("level-up", 0.45); }, relic() { SW("achievement", 0.5); },
+};
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".cta, #pauseBtn")) SW("click-soft-tap", 0.5); });
+
+// ---------- the loop ----------
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; frameDt = dt;
+  if (state !== "pause") step(dt);
+  draw();
+}
+layout(); refreshMenu(); requestAnimationFrame(frame);
+window.NDS = { ND, disp, hero, view, parts, strikes, get R() { return R; }, get state() { return state; }, get t() { return t; }, get hover() { return hoverT; } };
+if (DEBUG) window.__NDD = { ND, act, step, begin, finish, toMenu, setPaused, save, persist, refreshMenu, get R() { return R; }, get state() { return state; } };
+</script>
+<script>
+if (window.NAGFX && window.NAGFX.is3D) import("./js/hd.js").then((m) => { window.ND3D = m.attach(window.NDS); }).catch((e) => { console.warn("3D mode unavailable:", e); window.NAGFX.fallback(String((e && e.message) || e)); });
+if (window.NAGFX) { window.NAGFX.mountRow("#menu"); window.NAGFX.mountRow("#pauseMenu"); }
+</script>
+</body>
+</html>
