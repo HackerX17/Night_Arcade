@@ -66,7 +66,8 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 .how { max-width: 52ch; font-size: 14px; line-height: 1.5; text-align: left; background: rgba(7,4,15,.62); border: 1px solid rgba(255,255,255,.12); padding: 10px 16px; border-radius: 16px; margin: 0; }
 .how b { color: #fff0c2; }
 .tix { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; background: rgba(40,20,8,.7); box-shadow: inset 0 0 0 1px rgba(255,210,63,.6); font: 800 14px var(--body); letter-spacing: .1em; text-transform: uppercase; color: #fff0c2; margin: 0; }
-.tix b { font: 400 20px var(--display); color: var(--gold); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.tix b { font: 800 20px var(--body); color: var(--gold); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
 /* the five booths */
 .booths { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: min(760px, 100%); }
 .booth { position: relative; min-height: 86px; border-radius: 16px; border: 1px solid rgba(255,255,255,.22); background: rgba(12,6,22,.74); color: #fff; cursor: pointer; padding: 10px 8px 8px; font: 800 14px/1.2 var(--body); letter-spacing: .06em; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
@@ -97,10 +98,10 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 @media (max-width: 700px) { .booths { grid-template-columns: repeat(2, minmax(0, 1fr)); } .booth:last-child { grid-column: 1 / -1; } .booth { min-height: 70px; } .prizes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 380px) { .prizes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-aspect-ratio: 5/4) and (max-height: 760px) {
-  #menu { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 400px); justify-content: center; align-content: start; align-content: safe center; column-gap: 28px; row-gap: 10px; }
-  #menu::before, #menu::after { display: none; } #menu > * { justify-self: center; }
-  #menu .logo { grid-area: 1 / 1; font-size: clamp(28px, 7.5vh, 48px); } #menu .tag { grid-area: 2 / 1; font-size: 15px; } #menu .tix { grid-area: 3 / 1; } #menu .booths { grid-area: 4 / 1; grid-template-columns: repeat(3, minmax(0, 1fr)); } #menu .booth:nth-child(4) { grid-column: auto; } #menu .daily { grid-area: 5 / 1; }
-  #menu #standWrap { grid-area: 1 / 2 / 3 / 3; align-self: end; } #menu .ctarow { grid-area: 3 / 2; } #menu .how { grid-area: 4 / 2 / 6 / 3; align-self: start; } #menu .gfx-row { grid-area: 6 / 1 / 7 / 3; }
+  #menu { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 400px); justify-content: center; align-content: start; align-content: safe center; align-items: center; column-gap: 32px; }
+  #menu::before, #menu::after { display: none; }
+  #menu .col { gap: 11px; } #menu .logo { font-size: clamp(28px, 7.5vh, 50px); } #menu .tag { font-size: 15px; }
+  #menu .booths { grid-template-columns: repeat(3, minmax(0, 1fr)); } #menu .booth:last-child { grid-column: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .cta:active { transform: none; } #banner.go { animation-duration: .01s; opacity: 0; } }
 </style>
@@ -120,17 +121,21 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 </div>
 
 <div class="overlay" id="menu">
+  <div class="col colL">
   <h1 class="logo">MIDNIGHT<em>CARNIVAL</em></h1>
   <p class="tag">A neon fair after dark. Five booths, one minute each. Win tickets and trade them for prizes for your stand.</p>
   <p class="tix">Tickets <b id="tixN">0</b></p>
   <div class="booths" role="group" aria-label="Booths" id="booths"></div>
   <p class="daily" id="daily"></p>
+  </div>
+  <div class="col colR">
   <div id="standWrap"><canvas id="stand" role="img" aria-label="Your stand"></canvas><p id="standNote"></p></div>
   <div class="ctarow">
     <button class="cta ghost" id="prizeBtn">Prize counter</button>
     <button class="cta ghost music" data-am-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>Music &amp; sound</button>
   </div>
   <p class="how" id="how"></p>
+  </div>
 </div>
 <div class="overlay result" id="intro" hidden>
   <h2 id="inTitle">Star Shooter</h2>
