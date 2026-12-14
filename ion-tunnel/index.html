@@ -885,10 +885,13 @@ const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const ION = [60, 140, 255], CY = [95, 246, 255], AMBER = [255, 190, 40], WALL = [255, 40, 100], SPIN = [176, 102, 255], WHITE = [236, 244, 255], LIME = [182, 255, 0];
 
 // ---------- tuning: every number the fairness check depends on lives here ----------
-const MAXW = 4.2;          // how fast the craft turns round the tube, radians a second (keys, stick, tilt)
+const MAXW = 4.2;          // the turn rate the course is built around, radians a second
+const TURNW = 2.9;         // how fast keys, the stick and tilt actually turn you: the course is built for MAXW, so this leaves room to be late
 const TOUCHW = 7;          // a drag can turn it faster
+// steering help: as a wall comes up, a gap you are in holds you a little and a gap you are next to draws you in. Off in the menu.
+const ASSIST = { on: true, look: 0.9, pull: 1.6, hold: 0.1, edge: 0.3 };
 const ACC = 30;            // how quickly turning gets up to speed
-const HALF = 0.07;         // forgiveness: the craft clears a gap if its centre is this far inside the edge
+const HALF = 0.03;         // forgiveness: the craft clears a gap if its centre is this far inside the edge
 const BOOSTMAX = 0.35, GATEBOOST = 0.22;
 const SHIFT = 0.6;         // the generator never asks for more than 60% of the turn you could make between two walls
 const DRAW = 250;          // metres of tube you can see ahead
@@ -942,7 +945,7 @@ function extend(upto) {
         opts = o.gaps.map((gp) => gp.c); gen.sym = (rnd() * 3) | 0;           // 0 to 2 echo walls follow
       } else {
         const w = lerp(1.75, 0.82, d) + rnd() * 0.25;
-        const c = p1 + (rnd() * 2 - 1) * (w / 2 - HALF - 0.12);
+        const c = p1 + (rnd() * 2 - 1) * (w / 2 - 0.19);   // fixed, so the trial courses stay the same as when their times were set
         o = { s: s1, kind: "wall", spin: 0, gaps: [{ c, w }] }; opts = [p1];
         // a second way through, close enough that whichever you take, the next wall is still in reach
         const w2 = w * (0.8 + rnd() * 0.2), minSep = w / 2 + w2 / 2 + 0.45, maxSep = 2 * rate * lerp(1.0, 0.56, d) * 0.85 - 0.1;
@@ -984,8 +987,9 @@ function step(h) {
   if (state === "count") { count -= h; if (count <= 0) { state = "play"; sfx.go(); } }
   const live = state === "play" || state === "menu";
   // turning: keys and the stick ask for a turn rate, a drag asks for an angle and the craft chases it
-  let want = input * MAXW;
+  let want = input * TURNW;
   if (touchTarget !== null) { const d = touchTarget - a; want = clamp(d * 14, -TOUCHW, TOUCHW); }
+  if (state === "play" && ASSIST.on) want = helped(want);
   if (state !== "play" && state !== "menu" && state !== "count") want = 0;
   w += clamp(want - w, -ACC * h * (touchTarget !== null ? 2 : 1), ACC * h * (touchTarget !== null ? 2 : 1));
   a += w * h;
@@ -1006,6 +1010,18 @@ function step(h) {
   }
   for (const io of ions) if (!io.got && io.s > s0 - 0.5 && io.s <= s + 0.5 && Math.abs(wrap(a - io.a)) <= 0.24) { io.got = true; if (state === "play") { ionsGot++; sfx.ion(); burst(io.a, CY, 5); } }
   if (mode === "trial" && state === "play" && s >= track.len) finishTrial();
+}
+// the help: look at the next wall; if it is close, ease off a turn that would carry you out of the gap you are in,
+// and with nothing held, drift into a gap you are about to clip. It never turns you into a wall.
+function helped(want) {
+  const next = obs.find((o) => !o.passed && o.s > s); if (!next) return want;
+  const tt = (next.s - s) / speed(); if (tt > ASSIST.look) return want;
+  let d = 0, room = -1, bd = 1e9;
+  for (const gp of next.gaps) { const c = gapAt(next, gp, s), dd = wrap(c - a), r = gp.w / 2 - HALF - Math.abs(dd); if (Math.abs(dd) < bd) { bd = Math.abs(dd); d = dd; room = r; } }
+  const near = 1 - tt / ASSIST.look;
+  if (Math.abs(want) < 0.05 && touchTarget === null) return room > -ASSIST.edge ? clamp(d * 8, -ASSIST.pull, ASSIST.pull) : 0;   // only a near miss is drawn in
+  if (room > 0 && Math.sign(want) !== Math.sign(d)) return want * (1 - (1 - ASSIST.hold) * near * clamp(1 - room / ASSIST.edge, 0, 1));
+  return want;
 }
 function crash(o) {
   o.hit = true; crashes++; slow = mode === "trial" ? 0.4 : 0.5; boost = 0; inv = 1.1; flash = 1; shake = 1; burst(a, WALL, 22);
@@ -1032,7 +1048,7 @@ function autopilot() {
   // take a gate on the way if it costs no more than half the time left
   const gt = gates.find((g) => !g.got && g.s > s + 2 && g.s < next.s);
   let target = best;
-  if (gt) { const dg = wrap(gt.a - a), tg = (gt.s - s) / v; if (Math.abs(dg) / MAXW < tg * 0.8 && Math.abs(wrap(gt.a + 0 - (a + best))) / MAXW < (tt - tg) * 0.8) target = dg; }
+  if (gt) { const dg = wrap(gt.a - a), tg = (gt.s - s) / v; if (Math.abs(dg) / TURNW < tg * 0.8 && Math.abs(wrap(gt.a + 0 - (a + best))) / TURNW < (tt - tg) * 0.8) target = dg; }
   pilotTarget = target; input = Math.abs(target) < 0.03 ? 0 : clamp(target / 0.12, -1, 1);
 }
 let pilotTarget = 0;
@@ -1111,7 +1127,7 @@ addEventListener("keyup", (e) => { if (KEYS[e.code] !== undefined) { held.delete
 addEventListener("blur", () => { held.clear(); if (state !== "menu") input = 0; });
 let pd = null;
 const canvas = $("c");
-const dragGain = () => 4.2 / clamp(W, 340, 900);   // radians per pixel: a drag across most of a phone screen turns you half way round
+const dragGain = () => 3.4 / clamp(W, 340, 900);   // radians per pixel: a drag across most of a phone screen turns you half way round
 addEventListener("pointerdown", (e) => { if ((state !== "play" && state !== "count") || paused || e.target.closest("button, .overlay, #am-root")) return; pd = { x: e.clientX, id: e.pointerId, a0: a }; touchTarget = a; audioInit(); });
 addEventListener("pointermove", (e) => { if (!pd || e.pointerId !== pd.id) return; touchTarget = pd.a0 + (e.clientX - pd.x) * dragGain(); });
 const endDrag = (e) => { if (!pd || (e && e.pointerId !== pd.id)) return; pd = null; touchTarget = null; };

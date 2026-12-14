@@ -152,6 +152,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
   <p class="optlbl" id="viewLbl">View and steering</p>
   <div class="opts" role="group" aria-label="View and steering" id="viewRow">
     <button class="pick" data-view="chase">Chase<small>Turns with you</small></button><button class="pick" data-view="map">Map<small>North stays up</small></button>
+    <button class="pick" data-help="1">Steering help<small>Eases you round bends</small></button>
     <button class="pick" data-tilt="1" hidden>Tilt<small>Steer by tilting</small></button>
   </div>
   <div class="ctarow"><button class="cta" id="playBtn">Start the race</button></div>
@@ -974,7 +975,7 @@ const WG = (() => {
     const P = me(G);
     for (const b of G.boats) {
       if (b.done && b.ai) { drive(G, b, ai(G, b), dt, ev); continue; }
-      const inp = b.ai ? ai(G, b) : b.done ? { steer: aiSteer(G, b), brake: false, boost: false, auto: true } : input;
+      const inp = b.ai ? ai(G, b) : b.done ? { steer: aiSteer(G, b), brake: false, boost: false, auto: true } : helped(G, b, input);
       drive(G, b, inp, dt, ev);
       if (!b.done) b.time += dt, b.lapT += dt;
     }
@@ -993,6 +994,19 @@ const WG = (() => {
     G.order.forEach((b, i) => { if (!b.done) b.place = i + 1; });
     if (P.done && !G.over) { G.over = true; finishRest(G); ev.push({ k: "finish", place: P.place }); }
     G.events = ev; return ev;
+  }
+  // steering help for your boat only: let go and it follows the course, steering that fights the course is softened,
+  // and close to a bank it eases you off before you hit. The rivals never get it.
+  const HELP = { on: true, follow: 0.7, damp: 0.8, cushion: 0.6, edge: 3 };
+  function helped(G, b, input) {
+    if (!HELP.on || b.air > 0) return input;
+    const K = G.K, as = aiSteer(G, b); let s = clamp(input.steer || 0, -1, 1);
+    if (Math.abs(s) < 0.15) s = as * HELP.follow;
+    else if (Math.sign(as) !== Math.sign(s)) s *= 1 - HELP.damp * Math.min(1, Math.abs(as));
+    const lim = K.w / 2 - BOAT.rad * RULES.wallKeep, room = lim - Math.abs(b.lat || 0);
+    if (room < HELP.edge) { const toward = Math.sign(Math.sin(b.va - K.ang[b.i])) === Math.sign(b.lat);
+      s -= Math.sign(b.lat) * HELP.cushion * (1 - Math.max(0, room) / HELP.edge) * (toward ? 1 : 0.4); }
+    return Object.assign({}, input, { steer: clamp(s, -1, 1) });
   }
   function drive(G, b, inp, dt, ev) {
     const K = G.K, isMe = !b.ai;
@@ -1075,7 +1089,7 @@ const WG = (() => {
   // the cup: points for each place, standings after each race
   function cupAdd(cup, G) { for (const b of G.boats) cup.pts[b.k] = (cup.pts[b.k] || 0) + POINTS[b.place - 1]; cup.results.push(G.boats.map((b) => b.place)); cup.race++; return cup; }
   const fmt = (t) => { if (!isFinite(t) || t <= 0) return "--:--.--"; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? "0" : ""}${s.toFixed(2)}`; };
-  return { BOAT, RULES, SKIPPERS, LEVELS, POINTS, build, nearest, fresh, step, ai, aiSteer, me, cupAdd, fmt, wrapA, rng };
+  return { BOAT, RULES, HELP, SKIPPERS, LEVELS, POINTS, build, nearest, fresh, step, ai, aiSteer, me, cupAdd, fmt, wrapA, rng };
 })();
 // Wakeglow courses: closed loops of control points (a smooth curve runs through them), the water's width, ramps and buoys.
 // Ramps and buoys sit at a fraction t of the way round and an offset across the water (-1 left bank, +1 right bank).
@@ -1106,7 +1120,7 @@ const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 // ---------- saved progress ----------
 const KEY = "wakeglow.v1";
-const blank = () => ({ best: {}, trial: {}, cupBest: 0, level: "easy", view: "chase", tilt: false, races: 0, wins: 0 });
+const blank = () => ({ best: {}, trial: {}, cupBest: 0, level: "easy", view: "chase", tilt: false, help: true, races: 0, wins: 0 });
 const save = (() => { try { return Object.assign(blank(), JSON.parse(store.get(KEY)) || {}); } catch (e) { return blank(); } })();
 const persist = () => store.set(KEY, JSON.stringify(save));
 
@@ -1323,6 +1337,7 @@ function refreshMenu() {
   $("lvlRow").hidden = $("lvlLbl").hidden = mode === "trial";
   for (const b of document.querySelectorAll("[data-lvl]")) b.setAttribute("aria-pressed", String(b.dataset.lvl === save.level));
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === save.view));
+  document.querySelector("[data-help]").setAttribute("aria-pressed", String(save.help !== false)); WG.HELP.on = save.help !== false;
   const tb = document.querySelector("[data-tilt]"); tb.hidden = !TOUCH; tb.setAttribute("aria-pressed", String(tiltOn));
   $("playBtn").textContent = cupM ? (cup && !cup.done && cup.race > 0 ? `Continue the cup: race ${cup.race + 1}` : "Start the Night Cup") : mode === "trial" ? "Start the trial" : "Start the race";
   const parts = []; if (save.wins) parts.push(`${save.wins} win${save.wins > 1 ? "s" : ""}`); if (save.cupBest) parts.push(`best cup ${ORD(save.cupBest)}`);
@@ -1333,6 +1348,7 @@ document.querySelectorAll(".mode").forEach((b) => b.addEventListener("click", ()
 $("trackRow").addEventListener("click", (e) => { const b = e.target.closest("[data-track]"); if (!b) return; trackId = b.dataset.track; demo = false; refreshMenu(); SW("select-item", 0.4); });
 document.querySelectorAll("[data-lvl]").forEach((b) => b.addEventListener("click", () => { save.level = b.dataset.lvl; persist(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); }));
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => { save.view = b.dataset.view; persist(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); }));
+document.querySelector("[data-help]").addEventListener("click", () => { save.help = save.help === false; persist(); refreshMenu(); SW("click-soft-tap", 0.4, 1.3); });
 document.querySelector("[data-tilt]").addEventListener("click", async () => { if (tiltOn) { tiltOn = false; removeEventListener("deviceorientation", onTilt); } else { tiltOn = await askTilt(); if (!tiltOn) say("Tilt steering isn't available on this device."); } save.tilt = tiltOn; persist(); refreshMenu(); });
 $("playBtn").addEventListener("click", () => begin(mode, mode === "cup" ? (cup && !cup.done ? "" : "new") : trackId));
 $("pauseBtn").addEventListener("click", () => setPaused(true));
