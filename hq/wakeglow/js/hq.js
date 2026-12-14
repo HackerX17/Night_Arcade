@@ -295,7 +295,7 @@ export function attach(S) {
     const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(lp, 3)); lg.setAttribute("color", new THREE.BufferAttribute(lc, 3)); lg.setAttribute("sb", new THREE.BufferAttribute(ls, 2));
     const lampPts = add(new THREE.Points(lg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
       uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { time: G0.time, map: { value: T_GLOW }, px: pxU, calm: calmU }),
-      vertexShader: "attribute vec3 color; attribute vec2 sb; uniform float time, px, calm; varying vec3 vC; varying float vA;\n#include <fog_pars_vertex>\nvoid main(){ vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vC = color; vA = sb.y < 0.0 || calm > 0.5 ? 1.0 : 0.35 + 0.65 * smoothstep(-0.2, 0.6, sin(time * 2.2 + sb.y)); gl_PointSize = clamp(px * sb.x / -mvPosition.z, 1.5, 220.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}",
+      vertexShader: "attribute vec3 color; attribute vec2 sb; uniform float time, px, calm; varying vec3 vC; varying float vA;\n#include <fog_pars_vertex>\nvoid main(){ vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vC = color; vA = sb.y < 0.0 || calm > 0.5 ? 1.0 : 0.35 + 0.65 * smoothstep(-0.2, 0.6, sin(time * 2.2 + sb.y)); gl_PointSize = clamp(px * sb.x / -mvPosition.z, 1.5, 90.0); vA *= smoothstep(4.0, 14.0, -mvPosition.z); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}",
       fragmentShader: "uniform sampler2D map; varying vec3 vC; varying float vA;\n#include <fog_pars_fragment>\nvoid main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC * t.r * vA, 1.0);\n#ifdef USE_FOG\n float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth); gl_FragColor.rgb *= 1.0 - fogFactor;\n#endif\n}" })), root);
     lampPts.frustumCulled = false; lampPts.renderOrder = 5;
 
@@ -482,22 +482,22 @@ export function attach(S) {
         // the wake ribbon: newest first; foam widens and fades, the coloured core stays thin
         const W = b.wake, n = Math.min(W.length, MAXW - 1), F = u.w.foam, Co = u.w.core; let j = 0;
         const tail = (px, pz, pa, age, w, isAir) => {
-          const f = Math.max(0, 1 - age / 2.6), ff = isAir ? 0 : f * f, half = (0.4 + age * 0.85) * w, cHalf = 0.14 * w + age * 0.06;
+          const f = Math.max(0, 1 - age / 2.6), ff = isAir ? 0 : f * f, half = (0.4 + age * 0.85) * w, cHalf = 0.07 * w + age * 0.035;
           const dx = Math.cos(pa), dz = Math.sin(pa), sx = -dz, sz = dx;
           F.pos.set([px - sx * half, 0.07, pz - sz * half, px + sx * half, 0.07, pz + sz * half], j * 6);
           const fa = ff * 0.4; F.clr.set([1, 1, 1, fa, 1, 1, 1, fa], j * 8);
           const ux = (G.t - age) * 1.3; F.uv.set([ux, 0, ux, 1], j * 4);
           Co.pos.set([px - sx * cHalf, 0.08, pz - sz * cHalf, px + sx * cHalf, 0.08, pz + sz * cHalf], j * 6);
-          const cc = lin(b.col, (b.boosting && age < 0.8 ? 0.9 : 0.5) * ff * (pref.fx === "soft" ? 0.7 : 1)); Co.clr.set([cc.r, cc.g, cc.b, 1, cc.r, cc.g, cc.b, 1], j * 8); j++; };
+          const cc = lin(b.col, (b.boosting && age < 0.8 ? 0.8 : 0.42) * ff * f * (pref.fx === "soft" ? 0.7 : 1)); Co.clr.set([cc.r, cc.g, cc.b, 1, cc.r, cc.g, cc.b, 1], j * 8); j++; };
         if (b.spd > 3) tail(x - Math.cos(a) * 2.3, z - Math.sin(a) * 2.3, a, 0, 0.8 + sN * (b.boosting ? 1.5 : 1), air);
         for (let i = W.length - 1; i >= W.length - n; i--) { const p = W[i], q = W[Math.max(0, i - 1)], pa = Math.atan2(p.y - q.y, p.x - q.x) || a; tail(p.x, p.y, i === 0 ? a : pa, G.t - p.t, p.w, p.air); }
         for (; j < MAXW; j++) { F.pos.fill(0, j * 6, j * 6 + 6); F.clr.fill(0, j * 8, j * 8 + 8); Co.pos.fill(0, j * 6, j * 6 + 6); Co.clr.fill(0, j * 8, j * 8 + 8); }
         for (const R of [F, Co]) { const at = R.m.geometry.attributes; at.position.needsUpdate = at.color.needsUpdate = true; if (R === F) at.uv.needsUpdate = true; }
         // spray: a rooster tail behind each boat at speed, bigger when boosting
         if (!air && b.spd > 10) {
-          const near = Math.hypot(x - camPos.x, z - camPos.z) < 70, rate = (b === me ? 70 : near ? 26 : 0) * fx * (sN * sN) * (b.boosting ? 1.8 : 1);
-          u.em += rate * dt; while (u.em >= 1) { u.em -= 1; const bx = x - Math.cos(a) * 2.6, bz = z - Math.sin(a) * 2.6, sd = (Math.random() - 0.5) * 2.4, back = 3 + Math.random() * 4;
-            emit(bx, 0.3, bz, -Math.cos(a) * back - Math.sin(a) * sd + Math.cos(a) * b.spd * 0.55, 3.5 + Math.random() * 3.5 * sN, -Math.sin(a) * back + Math.cos(a) * sd + Math.sin(a) * b.spd * 0.55, 0.5 + Math.random() * 0.45, 0.45 + Math.random() * 0.5); }
+          const near = Math.hypot(x - camPos.x, z - camPos.z) < 70, rate = (b === me ? 130 : near ? 40 : 0) * fx * (sN * sN) * (b.boosting ? 1.8 : 1);
+          u.em += rate * dt; while (u.em >= 1) { u.em -= 1; const bx = x - Math.cos(a) * 2.6, bz = z - Math.sin(a) * 2.6, sd = (Math.random() - 0.5) * 3.2, back = 2 + Math.random() * 5;
+            emit(bx, 0.3, bz, -Math.cos(a) * back - Math.sin(a) * sd + Math.cos(a) * b.spd * 0.55, 3.5 + Math.random() * 3.5 * sN, -Math.sin(a) * back + Math.cos(a) * sd + Math.sin(a) * b.spd * 0.55, 0.4 + Math.random() * 0.5, 0.25 + Math.random() * 0.35); }
           // bow spray in a hard turn
           if (Math.abs(b.steer) > 0.6 && sN > 0.5 && Math.random() < dt * 30 * fx) { const s = Math.sign(b.steer); emit(x + Math.cos(a) * 1.4, 0.3, z + Math.sin(a) * 1.4, Math.sin(a) * s * 5 + Math.cos(a) * b.spd * 0.7, 2.5 + Math.random() * 2, -Math.cos(a) * s * 5 + Math.sin(a) * b.spd * 0.7, 0.5, 0.9); }
         } else u.em = 0;
