@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script src="./js/sfx.js"></script>
+<script src="./js/sfx.js?v=e4224445"></script>
 <script type="importmap">{ "imports": { "three": "../kit/three.module.min.js" } }</script>
 <title>Wakeglow HQ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1522,7 +1522,7 @@ window.WGS = { get alpha() { return alpha; }, get shake() { return shake; }, get
 if (DEBUG) window.__WGD = { WG, step, begin, finish, toMenu, setPaused, input, keys, tch, save, course, set simOn(v) { simOn = v; }, get G() { return G; }, get state() { return state; }, get mode() { return mode; }, get cup() { return cup; }, get trackId() { return trackId; } };
 </script>
 <script>
-import("./js/hq.js").then((m) => { window.WG3D = m.attach(window.WGS); prefs(); refreshMenu(); }).catch((e) => {
+import("./js/hq.js?v=a0b21ee4").then((m) => { window.WG3D = m.attach(window.WGS); prefs(); refreshMenu(); }).catch((e) => {
   console.info("HQ 3D unavailable here, playing the flat look:", e && e.message);
   const n = document.createElement("div"); n.textContent = "HQ graphics need WebGL 2, so this device plays the flat look."; n.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;padding:10px 16px;border-radius:999px;background:rgba(5,6,15,.9);border:1px solid rgba(238,242,255,.2);font:600 13px Jost,system-ui,sans-serif;color:#eef2ff"; document.body.appendChild(n); setTimeout(() => n.remove(), 5000);
 });
