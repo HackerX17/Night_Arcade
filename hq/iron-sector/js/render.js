@@ -62,6 +62,8 @@ export class Renderer {
     this.gtao.output = GTAOPass.OUTPUT.Default; this.gtao.blendIntensity = 1;
     this.vmPass = new RenderPass(this.vmScene, this.vmCam); this.vmPass.clear = false; this.vmPass.clearDepth = true;
     this.bloom = STYLE.neon ? new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.5, 0.84) : new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.88);
+    // the HQ sheet's Effects setting: Softer glow scales the bloom down
+    this.bloom0 = this.bloom.strength; if (window.NAHQ && window.NAHQ.on) window.NAHQ.on(() => this.applyQuality());
     this.output = new OutputPass();
     this.grade = new ShaderPass(STYLE.neon ? NeonGrade : GradeShader);
     this.smaa = new SMAAPass(2, 2);
@@ -124,7 +126,7 @@ export class Renderer {
     this.r.setPixelRatio(this.pr); this.composer.setPixelRatio(this.pr);
     this.sun.castShadow = !!settings.shadows;
     if (this.sun.shadow.mapSize.x !== settings.shadowRes) { this.sun.shadow.mapSize.set(settings.shadowRes, settings.shadowRes); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
-    this.gtao.enabled = !!settings.ao && !this.aoShed; this.bloom.enabled = !!settings.bloom; this.smaa.enabled = !!settings.aa;
+    this.gtao.enabled = !!settings.ao && !this.aoShed; this.bloom.enabled = !!settings.bloom; this.bloom.strength = this.bloom0 * (window.NAHQ && window.NAHQ.prefs && window.NAHQ.prefs.fx === 'soft' ? 0.6 : 1); this.smaa.enabled = !!settings.aa;
     this.resize();
   }
   resize() {

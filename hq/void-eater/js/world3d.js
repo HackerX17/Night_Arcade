@@ -144,11 +144,17 @@ pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3)); pGeo.setAttri
 const sparks = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.7, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sparks.frustumCulled = false; scene.add(sparks);
 // ---------- post ----------
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), MOBILE ? 0.4 : 0.46, 0.45, 0.84); composer.addPass(bloom); composer.addPass(new OutputPass());
-function resize() { const dpr = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2), w = innerWidth, h = innerHeight;
+// Picture settings from the HQ sheet: Effects (softer glow) and Quality (sharpness cap)
+const HQP = () => (window.NAHQ && window.NAHQ.prefs) || {};
+const fxK = () => (HQP().fx === "soft" ? 0.6 : 1);
+const dprCap = () => ({ high: 2, medium: 1.5, low: 1 })[HQP().quality] || (MOBILE ? 1.5 : 2);
+const BLOOM0 = MOBILE ? 0.4 : 0.46;
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM0 * fxK(), 0.45, 0.84); composer.addPass(bloom); composer.addPass(new OutputPass());
+function resize() { const dpr = Math.min(devicePixelRatio || 1, dprCap()), w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); canvas.style.width = w + "px"; canvas.style.height = h + "px"; composer.setPixelRatio(dpr); composer.setSize(w, h);
   bloom.resolution.set(w * dpr * 0.5, h * dpr * 0.5); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
+if (window.NAHQ && window.NAHQ.on) window.NAHQ.on(() => { bloom.strength = BLOOM0 * fxK(); resize(); });
 
 let camX = SIZE / 2, camY = SIZE / 2, camD = 120, lastT = 0;
 function render(t) {

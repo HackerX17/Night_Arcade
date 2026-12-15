@@ -212,12 +212,18 @@ const sparks = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.16, map
 const tmpC = new THREE.Color();
 // ---------- post: bloom ----------
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), MOBILE ? 0.42 : 0.48, 0.48, 0.85); composer.addPass(bloom); composer.addPass(new OutputPass());
+// Picture settings from the HQ sheet: Effects (softer glow) and Quality (sharpness cap)
+const HQP = () => (window.NAHQ && window.NAHQ.prefs) || {};
+const fxK = () => (HQP().fx === "soft" ? 0.6 : 1);
+const dprCap = () => ({ high: 2, medium: 1.5, low: 1 })[HQP().quality] || (MOBILE ? 1.5 : 2);
+const BLOOM0 = MOBILE ? 0.42 : 0.48;
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM0 * fxK(), 0.48, 0.85); composer.addPass(bloom); composer.addPass(new OutputPass());
 const flashEl = document.createElement("div"); flashEl.style.cssText = "position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:1"; canvas.after(flashEl);
-function resize() { const dpr = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2), w = innerWidth, h = innerHeight;
+function resize() { const dpr = Math.min(devicePixelRatio || 1, dprCap()), w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); canvas.style.width = w + "px"; canvas.style.height = h + "px"; composer.setPixelRatio(dpr); composer.setSize(w, h);
   bloom.resolution.set(w * dpr * 0.5, h * dpr * 0.5); camera.aspect = w / h; camera.fov = w < h ? 72 : 60; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
+if (window.NAHQ && window.NAHQ.on) window.NAHQ.on(() => { bloom.strength = BLOOM0 * fxK(); resize(); });
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3();
 let lastT = 0, slideK = 0, lean = 0, wasAir = false;
@@ -272,7 +278,7 @@ function render(t) {
   camera.position.set(camX + (Math.random() - 0.5) * sh, camY + 0.75 + (Math.random() - 0.5) * sh, -5.0);
   camera.lookAt(camX * 0.8, 1.15 + ry * 0.45, 9);
   key.target.position.set(rx, 0.6, 0); rim.target.position.set(rx, 0.8, 0);
-  flashEl.style.opacity = String(Math.max(0, (S.flash || 0) * 0.5 * (window.ARCADE_CALM ? 0.15 : 1)));
+  flashEl.style.opacity = String(Math.max(0, (S.flash || 0) * 0.5 * fxK() * (window.ARCADE_CALM ? 0.15 : 1)));
   if (window.PR3D.hd) window.PR3D.hd.tick(dt, t, dist);
   composer.render(dt);
 }
