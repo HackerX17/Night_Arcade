@@ -90,12 +90,12 @@
   if (mode !== 'orig') mode = '3d';
   // On the Night Arcade site this page sits at hq/<game>/ beside the regular game at <game>/, so the switch
   // offers all three versions: Original and 3D open the regular game in that look, HQ is this page.
-  var siteURL = null;
+  var siteURL = null, siteHome = null;
   try {
     var src = new URL(me.src), hqRoot = new URL('../', src), here = new URL(location.href);
     if (/\/hq\/kit\/hqgfx\.js$/.test(src.pathname) && here.origin === hqRoot.origin && here.pathname.indexOf(hqRoot.pathname) === 0) {
       var rel = here.pathname.slice(hqRoot.pathname.length);
-      if (rel && rel.split('/')[0] !== 'kit') { here.searchParams.delete('gfx'); siteURL = new URL('../', hqRoot).href + rel + here.search; }
+      if (rel && rel.split('/')[0] !== 'kit') { here.searchParams.delete('gfx'); siteHome = new URL('../', hqRoot).href; siteURL = siteHome + rel + here.search; }
     }
   } catch (e) { siteURL = null; }
   if (siteURL) mode = '3d';
@@ -251,7 +251,7 @@
     noWebGL: function (name) {
       css(); if (document.getElementById('hqNoGL')) return;
       var d = document.createElement('div'); d.id = 'hqNoGL'; d.className = 'hq-dlg'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'hqNoGLt');
-      var home = siteURL ? new URL('../../', new URL(siteURL)).href : null;
+      var home = siteURL ? siteHome : null;
       d.innerHTML = '<div class="sheet"><h2 id="hqNoGLt"></h2><p class="lead"></p><p class="lead"></p><div class="row">' + (home ? '<a class="go" style="display:inline-flex;align-items:center;min-height:46px;padding:10px 18px;border-radius:999px;background:linear-gradient(90deg,#3ff0ff,#9fb4ff);color:#05060f;font:800 13px/1 Jost,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-decoration:none">Back to Night Arcade</a>' : '') + '<button type="button">Try again</button></div></div>';
       d.querySelector('h2').textContent = name + ' needs WebGL';
       var ps = d.querySelectorAll('p'); ps[0].textContent = 'This browser has WebGL turned off or doesn\u2019t offer it, so the game can\u2019t draw its world.'; ps[1].textContent = 'Turning on hardware acceleration in the browser\u2019s settings, or opening the game in another browser, usually fixes it.';
