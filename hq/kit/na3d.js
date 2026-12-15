@@ -9,6 +9,7 @@ import { ShaderPass } from './addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from './addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from './addons/geometries/RoundedBoxGeometry.js';
+import { build as buildTex } from './proctex.js';
 export { THREE, Reflector, RoundedBoxGeometry };
 
 export const ASSETS = new URL('./', import.meta.url).href;
@@ -36,18 +37,21 @@ let seed = 7;
 export const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
 // ---------- textures ----------
-const texLoader = new THREE.TextureLoader(), texCache = new Map();
+const texCache = new Map();
 export const pending = { n: 0 };
+// Surface textures are made in code (kit/proctex.js): 512 px on desktop, 256 px on touch devices and the Low tier.
 export function tex(name, map, { srgb = map === 'diff', repeat = [1, 1] } = {}) {
   const key = `${name}/${map}/${repeat}`;
   if (texCache.has(key)) return texCache.get(key);
-  pending.n++;
-  const t = texLoader.load(`${ASSETS}tex/${name}/${map}.jpg`, () => pending.n--, undefined, () => pending.n--);
+  const small = matchMedia('(pointer: coarse)').matches || (HQ.prefs || {}).quality === 'low';
+  const set = buildTex(name, small ? 256 : 512);
+  const t = new THREE.DataTexture(set[map] || set.diff, set.size, set.size, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); t.anisotropy = 8;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  texCache.set(key, t); return t;
+  t.needsUpdate = true; texCache.set(key, t); return t;
 }
-// A Poly Haven texture set as a lit material.
+// A made-in-code surface set as a lit material.
 export function pbr(name, { repeat = [1, 1], color = 0xffffff, normal = true, roughness = 1, metalness = 0, normalScale = 1, envMapIntensity = 1 } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: tex(name, 'diff', { repeat }), roughnessMap: tex(name, 'rough', { repeat }), color, roughness, metalness, envMapIntensity });
   if (normal) { m.normalMap = tex(name, 'nor', { repeat }); m.normalScale.setScalar(normalScale); }
