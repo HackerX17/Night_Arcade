@@ -364,6 +364,20 @@ export function attach(S) {
     return { meshes, mat, span, z };
   };
   const cityFar = cityLayer(44, -420, 1100, 9, 17, 18, 56, [2.4, 3.0], 0.42), cityMid = cityLayer(42, -200, 540, 4, 8, 6, 20, [1.1, 1.4], 0.85);
+  // the far shore: a stone embankment under each skyline row so the towers stand on land, a darker sea wall, and promenade lamps along the lip
+  const quayMat = new THREE.MeshStandardMaterial({ color: 0x4a3a6e, map: SURF.tower.map, roughnessMap: SURF.tower.rough, bumpMap: SURF.tower.bump, bumpScale: 1, roughness: 1, metalness: 0.1, envMapIntensity: 0.35 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xffc27a });
+  lampMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLX;").replace("#include <project_vertex>", "#include <project_vertex>\n vLX = (modelMatrix * vec4(transformed, 1.0)).x;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLX;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\n float lf = abs(fract(vLX * 0.22) - 0.5); diffuseColor.rgb *= 0.12 + 2.4 * (1.0 - smoothstep(0.05, 0.14, lf));");
+  };
+  const quay = (L, h, d, lip) => {
+    const w = L.span * 1.25, g = boxUV(parts([[rbox(w, h, d, Math.min(0.3, h * 0.2))], [rbox(w, h * 0.35, d * 0.06, 0.05), 0, h * 0.5, d * 0.47]]), 0.35);
+    const m = new THREE.Mesh(g, quayMat), lamp = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.16, 0.05), lampMat);
+    m.receiveShadow = true; m.frustumCulled = lamp.frustumCulled = false; scene.add(m, lamp);
+    Object.assign(L, { qh: h, quay: m, lamp, qd: d, lip }); };
+  quay(cityFar, 2.6, 70, 16); quay(cityMid, 1.2, 34, 9);
 
   // ---------- the islands: one dune strip rebuilt each frame from the game's own ground ----------
   const NC = q === "high" ? 330 : q === "medium" ? 250 : 180, CMAX = 900, R0 = 0.25;
@@ -383,18 +397,13 @@ export function attach(S) {
   const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMapIntensity: 0.5 });
   terrainMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, terrU);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aCrest; attribute float aPat, aDrop; varying vec3 vWS, vNW, vCrest; varying float vPat, vDrop; uniform float uWaterY;\n" + HASH_GLSL)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>
-        { vec3 w0 = (modelMatrix * vec4(position, 1.0)).xyz; float k = smoothstep(26.0, 150.0, aDrop) * (1.0 - smoothstep(-0.2, 1.2, uWaterY - w0.y));
-          vec2 q = vec2(mod(w0.x, 2048.0), w0.y);
-          float gully = sbF(vec2(q.x * 0.55, q.y * 0.07)), rock = sbF(q * vec2(0.32, 0.4) + 7.3);
-          transformed.z += ((gully - 0.5) * 2.6 + (rock - 0.5) * 1.6) * k; transformed.y += (rock - 0.5) * 0.5 * k; }`)
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aCrest; attribute float aPat, aDrop; varying vec3 vWS, vNW, vCrest; varying float vPat, vDrop;")
       .replace("#include <project_vertex>", "#include <project_vertex>\n vWS = (modelMatrix * vec4(transformed, 1.0)).xyz; vNW = normalize(mat3(modelMatrix) * objectNormal); vCrest = aCrest; vPat = aPat; vDrop = aDrop;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
         varying vec3 vWS, vNW, vCrest; varying float vPat, vDrop; uniform float uT, uWaterY; uniform vec3 uFoam;
         ${HASH_GLSL}
         float sbLine(float d, float hw, float fw){ return 1.0 - smoothstep(hw - fw, hw + fw, d); }
-        // each island's pattern, in game units below the crest (dr) and across the world (g), as the 2D game paints it
+        // each island's pattern, in game units below the crest (dr) and across the world (g), exactly as the 2D game paints it
         float sbPattern(float P, vec2 g, float dr, float fw){
           if (P < 0.5) { float k = floor(dr / 34.0 + 0.5); return (k >= 1.0 && k <= 6.0) ? sbLine(abs(dr - k * 34.0), 7.0, fw) * (mod(k, 2.0) > 0.5 ? 0.95 : 0.45) : 0.0; }
           if (P < 1.5) { float sp = 34.0, row = floor(g.y / sp + 0.5), off = mod(row, 2.0) * sp * 0.5; vec2 c = vec2(floor((g.x - off) / sp + 0.5) * sp + off, row * sp); return sbLine(length(g - c), 5.0, fw); }
@@ -406,36 +415,34 @@ export function attach(S) {
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 nWo = normalize(vNW);
         vec2 gW = vec2(mod(vWS.x * 40.0, 81600.0), -vWS.y * 40.0);
-        float fwD = fwidth(vDrop) + fwidth(gW.x) * 0.5 + 0.6;
-        float pat = vDrop > 0.0 ? sbPattern(floor(vPat + 0.5), gW, vDrop, fwD) : 0.0;
+        float fwD = fwidth(vDrop) * 0.8 + fwidth(gW.x) * 0.25 + 0.3, Pi = floor(vPat + 0.5);
+        float pat = vDrop > 0.0 ? sbPattern(Pi, gW, vDrop, fwD) : 0.0;
+        // a straight bevel on each stripe: lit along its upper edge, shaded along its lower edge
+        float bev = 3.5 + fwD, patU = vDrop > bev ? sbPattern(Pi, gW + vec2(0.0, bev), vDrop - bev, fwD) : 0.0, patD = vDrop > 0.0 ? sbPattern(Pi, gW - vec2(0.0, bev), vDrop + bev, fwD) : 0.0;
+        float bTop = clamp(pat - patU, 0.0, 1.0), bLow = clamp(pat - patD, 0.0, 1.0);
         vec2 rp = vec2(mod(vWS.x, 2040.0), vWS.y + vWS.z * 0.3);
         float gk = 1.0 - smoothstep(0.004, 0.03, fwidth(rp.x));
-        float grain = mix(0.5, sbH(floor(rp * 70.0)), gk);
-        float streak = sbF(vec2(rp.x * 1.4, vWS.y * 0.22)) * (1.0 - smoothstep(0.35, 0.75, nWo.y));
-        float steep = 1.0 - smoothstep(0.3, 0.7, nWo.y);
-        float strata = steep * smoothstep(0.2, 0.9, 0.5 + 0.5 * sin(vWS.y * 8.0 + sbN(vec2(rp.x * 0.7, vWS.y * 1.5)) * 5.0));
-        float wet = 1.0 - smoothstep(0.05, 1.4, vWS.y - uWaterY);
-        float dune = sbF(vec2(rp.x * 0.09, vWS.z * 0.12)) ;
-        diffuseColor.rgb *= (0.9 + 0.18 * grain) * (0.84 + 0.32 * streak) * (1.0 - strata * 0.3) * (0.82 + 0.36 * dune);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.48, 0.66), wet * 0.85);
-        float edge = clamp(pat * (1.0 - pat) * 4.0, 0.0, 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.42 + vCrest * 0.06, pat * 0.85);   // the island's pattern, carved in as grooves`)
+        float grain = mix(0.5, sbH(floor(rp * 70.0)), gk);                       // fine sand grain, too small to bend any line
+        float tone = sbN(vec2(rp.x * 0.04, 3.1));                                  // slow, even shifts in sand colour along the shore
+        float wet = 1.0 - smoothstep(0.05, 1.3, vWS.y - uWaterY);
+        diffuseColor.rgb *= (0.93 + 0.14 * grain) * (0.92 + 0.16 * tone);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.55, 0.72), wet * 0.75);   // darker wet sand at the waterline
+        float seam = clamp(pat * (1.0 - pat) * 4.0, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vCrest, pat * 0.4);                // the island's stripes, straight and even like the original
+        diffuseColor.rgb *= (1.0 - seam * 0.1) * (1.0 + 0.3 * bTop - 0.25 * bLow);  // laid into the sand with a clean bevel`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor * (0.86 + 0.26 * grain) - wet * 0.72, 0.1, 1.0);`)
+        roughnessFactor = clamp(roughnessFactor * (0.88 + 0.24 * grain) - wet * 0.62 - pat * 0.38, 0.12, 1.0);   // stripes and wet sand have a soft sheen`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        vec3 fN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-        normal = normalize(mix(normal, fN, smoothstep(20.0, 110.0, vDrop) * 0.85));
-        float rph = rp.y * 13.0 + sin(rp.x * 1.1) * 0.8 + sbN(rp * vec2(0.6, 1.4)) * 3.5;
-        float rk = (1.0 - smoothstep(0.6, 2.2, fwidth(rph))) * 0.32 * smoothstep(0.25, 0.7, nWo.y) * (1.0 - wet);
+        float rph = rp.y * 13.0 + sbN(rp * vec2(0.25, 0.6)) * 0.6;                  // low, even wind ripples on the gentle top slopes
+        float rk = (1.0 - smoothstep(0.6, 2.2, fwidth(rph))) * 0.22 * smoothstep(0.3, 0.75, nWo.y) * (1.0 - wet) * (1.0 - pat);
         vec3 pert = vec3(0.0, cos(rph) * rk, 0.0);
-        vec2 gc = floor(rp * 55.0); pert += vec3(sbH(gc) - 0.5, 0.0, sbH(gc + 3.7) - 0.5) * 0.22 * gk;
-        pert += vec3(0.0, strata * 0.0, (sbN(vec2(rp.x * 3.0, vWS.y * 14.0)) - 0.5) * 0.5 * steep);
+        vec2 gc = floor(rp * 55.0); pert += vec3(sbH(gc) - 0.5, 0.0, sbH(gc + 3.7) - 0.5) * 0.16 * gk * (1.0 - pat * 0.7);
         pert -= nWo * dot(nWo, pert);
         normal = normalize(normal + (viewMatrix * vec4(pert, 0.0)).xyz);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float foam = (1.0 - smoothstep(0.0, 0.55, vWS.y - uWaterY)) * smoothstep(0.35, 0.75, sbN(vec2(rp.x * 2.6 - uT * 0.8, vWS.z * 3.0 + uT * 0.5)));
         vec2 sc = floor(rp * 34.0); float spark = step(0.9968, sbH(sc)) * (0.5 + 0.5 * sin(uT * 5.0 + sbH(sc + 7.0) * 40.0)) * gk;
-        totalEmissiveRadiance = diffuseColor.rgb * 0.05 + vCrest * (edge * 1.1 * (0.8 + 0.2 * sin(uT * 2.0 + vWS.x * 0.4)) + pat * 0.04 + spark * 1.3) + uFoam * foam * 0.9;`);
+        totalEmissiveRadiance = diffuseColor.rgb * 0.1 + vCrest * (pat * 0.09 + spark * 1.1) + uFoam * foam * 0.9;`);
   };
   const terrain = new THREE.Mesh(tGeo, terrainMat); terrain.frustumCulled = false; terrain.receiveShadow = true; scene.add(terrain);
 
@@ -581,7 +588,6 @@ export function attach(S) {
     for (let k = Math.floor(xL / RS); k * RS <= xR; k++) { const x = (k + fhash(k) * 0.6) * RS, gY = S.groundY(x); if (gY >= S.ABYSS) continue;
       const top = Y(gY), full = top - YB, h1 = fhash(k + 1), h2 = fhash(k + 2), h3 = fhash(k + 3), I = info(S.isl(S.islandAt(x))), tint = I.hill ? I.hill[2] : [70, 40, 110];
       if (h1 < 0.55) { const z = -(1.8 + h2 * 12), dr = dropB(-z); if (dr < full - 0.2) put(X(x), top - dr + 0.08, z, 0.35 + h3 * (0.8 + h2 * 1.2), k, tint); }
-      else if (h1 < 0.8) { const dr = 1.3 + h2 * 7; if (dr < full - 0.3) put(X(x), top - dr + 0.05, zOfDrop(dr) + 0.1, 0.28 + h3 * 0.6, k, tint); }
       if (h3 > 0.7) { const z = -(4 + h1 * 9), dr = dropB(-z); if (dr < full - 0.2) put(X(x) + 0.8, top - dr + 0.06, z, 0.3 + h2 * 0.5, k + 50, tint); }
     }
     for (let e = 0; e < E.length; e++) { const x = E[e]; if (x < xL - 100 || x > xR + 100) continue; const I = info(S.isl(e)), tint = I.hill ? I.hill[2] : [70, 40, 110];
@@ -979,8 +985,9 @@ export function attach(S) {
       water.position.set(CX, waterY, -1700);
       for (const R of [mesaFar, mesaNear]) { const base = MSPAN * Math.floor(CX / MSPAN), other = CX - base > MSPAN / 2 ? base + MSPAN : base - MSPAN; R.meshes[0].position.x = base; R.meshes[1].position.x = other; }
       for (const L of [cityFar, cityMid]) { const half = (dist - L.z) * (tanH * asp + Math.abs(ox) / dist) + 20;
+        L.quay.position.set(CX, waterY - 0.4 + L.qh / 2, L.z + L.lip - L.qd / 2); L.lamp.position.set(CX, waterY - 0.4 + L.qh * 0.86, L.z + L.lip + 0.05);
         for (const { m, G } of L.meshes) { for (let j = 0; j < G.length; j++) { const b = G[j], x = b.bx + L.span * Math.floor((CX - b.bx) / L.span + 0.5), vis = Math.abs(x - CX) < half + b.w;
-            M.compose(V3.set(x, waterY - 0.5, L.z), Q.identity(), SC3.set(vis ? b.w : 0, vis ? b.h + 0.5 : 0, vis ? b.d : 0)); m.setMatrixAt(j, M); }
+            M.compose(V3.set(x, waterY - 0.6 + L.qh, L.z), Q.identity(), SC3.set(vis ? b.w : 0, vis ? b.h : 0, vis ? b.d : 0)); m.setMatrixAt(j, M); }
           m.instanceMatrix.needsUpdate = true; } }
 
       // ---------- the islands, their rail, pylons and rocks ----------
