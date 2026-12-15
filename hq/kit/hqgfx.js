@@ -29,7 +29,36 @@
     on: function (fn) { subs.push(fn); },
     set: function (k, v) { prefs[k] = v; put('na.hq.prefs', JSON.stringify(prefs)); classes(); subs.forEach(function (f) { try { f(prefs, k); } catch (e) { /* a listener's problem stays its own */ } }); },
   };
-  function classes() { var h = document.documentElement; h.classList.toggle('hq-big', !!prefs.big); h.classList.toggle('hq-hc', !!prefs.hc); h.classList.add('hq'); }
+  function classes() { var h = document.documentElement; h.classList.toggle('hq-big', !!prefs.big); h.classList.toggle('hq-hc', !!prefs.hc); h.classList.add('hq'); floorAll(); }
+
+  // ---------- readable text everywhere ----------
+  // Every piece of menu and HUD text is at least 11px, and at least 14px with Larger text on. The games size their own
+  // labels, some as small as 8px, so this checks what the browser actually draws and lifts only what is too small.
+  // Text drawn inside the game's canvas keeps its own sizes.
+  var fsMarked = [], fsQueue = new Set(), fsTimer = 0, fsMin = 0;
+  var SKIP = { CANVAS: 1, SCRIPT: 1, STYLE: 1, svg: 1, SVG: 1, NOSCRIPT: 1, TEMPLATE: 1, IMG: 1, VIDEO: 1, AUDIO: 1 };
+  function ownText(el) { for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && /\S/.test(c.nodeValue)) return true; return false; }
+  function floorEl(el) {
+    if (!el || el.nodeType !== 1 || SKIP[el.tagName] || el.closest('.hq-dlg, svg')) return;
+    if (el.hasAttribute('data-hq-fs')) return;
+    if (!ownText(el)) return;
+    var cs; try { cs = getComputedStyle(el); } catch (e) { return; }
+    var px = parseFloat(cs.fontSize); if (!(px > 0) || px >= fsMin) return;
+    el.setAttribute('data-hq-fs', el.style.fontSize || ''); el.style.fontSize = fsMin + 'px'; fsMarked.push(el);
+  }
+  function floorTree(root) { if (!root || root.nodeType !== 1) return; floorEl(root); var all = root.getElementsByTagName('*'); for (var i = 0; i < all.length; i++) floorEl(all[i]); }
+  function floorAll() {
+    if (!document.body) return;
+    for (var i = 0; i < fsMarked.length; i++) { var el = fsMarked[i]; el.style.fontSize = el.getAttribute('data-hq-fs') || ''; el.removeAttribute('data-hq-fs'); }
+    fsMarked = []; fsMin = prefs.big ? 14 : 11; floorTree(document.body);
+  }
+  function floorSoon() { if (fsTimer) return; fsTimer = setTimeout(function () { fsTimer = 0; var q = Array.from(fsQueue); fsQueue.clear(); q.forEach(function (n) { if (n.isConnected) floorTree(n); }); }, 300); }
+  function floorWatch() {
+    floorAll();
+    try { new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var t = ms[i].target; fsQueue.add(t.nodeType === 1 ? t : t.parentElement); } floorSoon(); }).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) { /* older browsers: the first pass still ran */ }
+    var rz = 0; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(floorAll, 400); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', floorWatch); else setTimeout(floorWatch, 0);
   classes();
   // calm motion: the games already turn off shake, flashes and fast camera moves when ARCADE_CALM is set
   var calmV = false;
@@ -150,6 +179,10 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { css(); badge(); }); else { css(); badge(); }
 
+  function picBtn() {
+    var pic = document.createElement('button'); pic.type = 'button'; pic.className = 'hq-pic'; pic.textContent = 'Picture'; pic.setAttribute('aria-label', 'Picture and reading settings'); pic.setAttribute('aria-haspopup', 'dialog');
+    guard(pic); pic.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); open(); }); return pic;
+  }
   var api = {
     id: id, mode: mode, is3D: mode === '3d', hq: true,
     site: !!siteURL,
@@ -176,14 +209,16 @@
         b.setAttribute('aria-pressed', String(siteURL ? g === 'hq' : g === api.mode));
         b.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); api.set(b.getAttribute('data-gfx')); });
       });
+      // a game that puts the switch in its menu on its own (not in the Music row) still gets the Picture button beside it
+      if (!opts.row) { var pb = picBtn(); pb.style.marginLeft = '8px'; w.appendChild(pb); }
       host.appendChild(w); return w;
     },
     // the switch and a Picture button share the row of the menu's Music & sound button, so the menu grows no taller
     mountRow: function (where, opts) {
       var host = typeof where === 'string' ? document.querySelector(where) : where; if (!host) return null;
+      opts = opts || {}; opts.row = true;
       var w = api.mount(host, opts); if (!w) return null;
-      var pic = document.createElement('button'); pic.type = 'button'; pic.className = 'hq-pic'; pic.textContent = 'Picture'; pic.setAttribute('aria-label', 'Picture and reading settings'); pic.setAttribute('aria-haspopup', 'dialog');
-      guard(pic); pic.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); open(); });
+      var pic = picBtn();
       var mus = host.querySelector('.cta[data-am-open], button.music[data-am-open]') || host.querySelector('button[data-am-open]');
       var row = document.createElement('div'); row.className = 'gfx-row';
       if (mus) { mus.parentNode.insertBefore(row, mus); row.appendChild(mus); } else host.appendChild(row);

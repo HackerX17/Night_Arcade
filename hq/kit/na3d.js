@@ -22,6 +22,7 @@ export function tier() {
   const p = HQ.prefs && HQ.prefs.quality; if (p === 'high' || p === 'medium' || p === 'low') return p;
   return TOUCH ? 'medium' : 'high';
 }
+export const calm = () => !!window.ARCADE_CALM;
 export const fxScale = () => (HQ.prefs && HQ.prefs.fx === 'soft' ? 0.6 : 1);
 export const can3D = (renderer) => !!(renderer && renderer.capabilities && renderer.capabilities.isWebGL2);
 
@@ -109,17 +110,29 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
   const B0 = Math.min(0.5, bloom[0]), TH = Math.max(0.82, bloom[2]);
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), B0 * fxScale(), Math.min(0.5, bloom[1]), TH);
   // a game that raises the bloom for a moment (a blast, a win) is held to the same gentle ceiling
-  let bStr = B0 * fxScale(); Object.defineProperty(bloomPass, 'strength', { get: () => bStr, set: (v) => { bStr = Math.min(0.75, v) * fxScale(); } });
+  let bStr = B0 * fxScale(); Object.defineProperty(bloomPass, 'strength', { get: () => bStr, set: (v) => { bStr = (calm() ? Math.min(B0, v) : Math.min(0.75, v)) * fxScale(); } });   // calm: no bloom pulses
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
   const gradePass = makeGrade({ vignette, grain });
   gradePass.enabled = grade; composer.addPass(gradePass);
   // the white flash is softened with the Effects setting, and never fills the whole screen
-  const fl = gradePass.uniforms.flash; let flV = 0; gradePass.uniforms.flash = { get value() { return flV; }, set value(v) { flV = Math.min(0.55, v) * fxScale(); } };
+  const fl = gradePass.uniforms.flash; let flV = 0; gradePass.uniforms.flash = { get value() { return flV; }, set value(v) { flV = Math.min(0.55, v) * fxScale() * (calm() ? 0.2 : 1); } };
+  // calm motion also steadies the speed blur, so nothing streaks or smears across the screen
+  let spV = 0; gradePass.uniforms.speed = { get value() { return spV; }, set value(v) { spV = Math.max(0, +v || 0) * (calm() ? 0.25 : 1) * (fxScale() < 1 ? 0.7 : 1); } };
   // automatic resolution: the game asks for a pixel ratio; HQ draws at that times a scale that drops when frames run
   // slow and climbs back when there is room, so play stays smooth on phones without losing sharpness on desktops
   const lim = { high: [0.7, 1], medium: [0.6, 1], low: [0.5, 0.9] }[T], cap = { high: 2, medium: 1.5, low: 1 }[T];
   let want = 1, scale = lim[1], slow = 0, fast = 0, lastNow = 0, sw = 1, sh = 1;
+  // shedding, after the resolution floor: 1 = reflections at half detail, 2 = reflections off, 3 = bloom off.
+  // Only what HQ itself turned off is turned back on, so a game's own choices (reflections off on low quality) stand.
+  let shed = 0; const shedOff = new Set();
+  const shedApply = () => {
+    for (const m of MIRRORS) {
+      if (shed >= 1 && !m.halved) { m.halved = true; m.resize(m.baseScale * 0.5); } else if (shed < 1 && m.halved) { m.halved = false; m.resize(m.baseScale); }
+      if (shed >= 2 && m.on && !shedOff.has(m)) { shedOff.add(m); m.on = false; } else if (shed < 2 && shedOff.has(m)) { shedOff.delete(m); m.on = true; }
+    }
+    if (shed >= 3 && bloomPass.enabled && !shedOff.has(bloomPass)) { shedOff.add(bloomPass); bloomPass.enabled = false; } else if (shed < 3 && shedOff.has(bloomPass)) { shedOff.delete(bloomPass); bloomPass.enabled = true; }
+  };
   const rawSetPR = renderer.setPixelRatio.bind(renderer), rawComposerPR = composer.setPixelRatio.bind(composer);
   const apply = () => { const pr = Math.max(0.5, Math.min(want, cap) * scale); rawSetPR(pr); rawComposerPR(pr); composer.setSize(sw, sh); };
   renderer.setPixelRatio = (p) => { want = p || 1; apply(); };
@@ -129,6 +142,8 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
     if (ms > 250 || document.hidden || window.__HQ_FIXED_RES) return;          // a pause or a background tab says nothing about speed
     if (ms > 20.5) { slow += ms; fast = 0; } else if (ms < 17.6) { fast += ms; slow = Math.max(0, slow - ms * 0.5); }
     if (slow > 1200 && scale > lim[0]) { scale = Math.max(lim[0], scale - 0.1); slow = 0; apply(); }
+    else if (slow > 2500 && shed < 3) { shed++; slow = 0; shedApply(); }            // at the lowest resolution and still slow: give up the costliest extras, one at a time
+    else if (fast > 4000 && shed > 0) { shed--; fast = 0; shedApply(); }            // room again: take them back in reverse order, before sharpness
     else if (fast > 4000 && scale < lim[1]) { scale = Math.min(lim[1], scale + 0.05); fast = 0; apply(); }
   };
   // a GPU reset (common on phones that switch apps): stop drawing until the context returns, then carry on
@@ -168,6 +183,7 @@ export function makeGrade({ vignette = 0.8, grain = 0.025 } = {}) {
 
 // ---------- wet ground: a real planar reflection any material can sample ----------
 // mirror() renders the scene upside-down into a texture (skipping the ground itself); WET_GLSL gives a shader the sampling code.
+const MIRRORS = new Set();   // every live reflection, so the frame guard in post() can lighten them
 export function mirror(renderer, { w, d, x = 0, y = 0, z = 0, scale = 0.5, hide = [] }) {
   const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
   const m = new Reflector(new THREE.PlaneGeometry(w, d), { textureWidth: Math.max(64, Math.round(sz.x * scale)), textureHeight: Math.max(64, Math.round(sz.y * scale)), clipBias: 0.003 });
@@ -184,11 +200,12 @@ export function mirror(renderer, { w, d, x = 0, y = 0, z = 0, scale = 0.5, hide 
     hide.forEach((o, k) => (o.visible = vis[k]));
     worldMat.copy(m.material.uniforms.textureMatrix.value).multiply(inv.copy(m.matrixWorld).invert());
   };
-  return { mesh: m, uniforms, hide,
+  const api = { mesh: m, uniforms, hide, baseScale: scale, halved: false,
     // games with several render passes per frame call this once per frame, so the reflection renders once
     beginFrame() { once = true; armed = true; },
-    resize(s = scale) { scale = s; const z2 = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(Math.max(64, Math.round(z2.x * s)), Math.max(64, Math.round(z2.y * s))); },
+    resize(s = scale) { if (!api.halved || s !== api.baseScale * 0.5) api.baseScale = s; if (api.halved) s = api.baseScale * 0.5; scale = s; const z2 = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(Math.max(64, Math.round(z2.x * s)), Math.max(64, Math.round(z2.y * s))); },
     set on(v) { uniforms.uMirrorOn.value = v ? 1 : 0; m.visible = !!v; }, get on() { return !!uniforms.uMirrorOn.value; } };
+  MIRRORS.add(api); return api;
 }
 export const NOISE_GLSL = `float naHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float naNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);

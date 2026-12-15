@@ -212,7 +212,7 @@ export class UI {
     const hurt = pl.alive ? clamp((1 - pl.health / 100) * 1.25, 0, 0.92) : 0.92;
     if (Math.abs((this.cache.blood || 0) - hurt) > 0.01) { this.cache.blood = hurt; e.bloodCv.style.opacity = hurt; }
     if (this.flashHold > 0) this.flashHold -= dt; else this.flashAmt = Math.max(0, this.flashAmt - dt * 0.55);
-    const fl = clamp(this.flashAmt * (this.flashHold > 0 ? 1 : 1), 0, 1);
+    const fl = clamp(this.flashAmt, 0, window.ARCADE_CALM ? 0.8 : 1);   // calm motion: a flashbang still blinds, but never a full white screen
     if (Math.abs((this.cache.fl || 0) - fl) > 0.005) { this.cache.fl = fl; e.flash.style.opacity = fl; }
     // scope overlay
     const scoped = ar.scoped, kind = w.att.optic === 'sniper' ? 'sniper' : 'acog';

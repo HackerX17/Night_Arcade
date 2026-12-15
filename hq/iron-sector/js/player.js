@@ -203,7 +203,7 @@ export class Player {
     // scope sway, steadied by holding breath
     if (ar && ar.scoped) { const amp = this.breathHeld ? 0.0004 : 0.0035 * (this.stance === 'prone' ? 0.4 : this.stance === 'crouch' ? 0.7 : 1); rp += Math.sin(G.t * 1.1) * amp + Math.sin(G.t * 2.3) * amp * 0.4; ry += Math.cos(G.t * 0.8) * amp * 1.2; }
     // explosion shake
-    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * this.shake * 0.03; rp += rand(-s, s); ry += rand(-s, s); rr += rand(-s, s); }
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.6); const s = this.shake * this.shake * 0.03 * (window.ARCADE_CALM ? 0.15 : 1); /* calm motion: a gentle nudge, not a shake */ rp += rand(-s, s); ry += rand(-s, s); rr += rand(-s, s); }
     if (!this.alive) { const k = clamp(this.deathT / 1.1, 0, 1); y = lerp(y, this.pos.y + 0.28, k * k); rr += k * 0.55; rp = lerp(rp, -0.2, k); }
     cam.position.set(x, y, z); cam.rotation.set(rp, ry, rr, 'YXZ');
     // field of view: zoom while aiming, widen a touch while sprinting

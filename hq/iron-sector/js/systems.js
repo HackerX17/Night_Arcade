@@ -95,7 +95,7 @@ export class Combat {
       if (pd < R && (W.clear(eye, pl.chest) || W.clear(eye, G.camera.position))) {
         const k = 1 - pd / R; pl.damage(dmg * (owner === 'player' ? 0.5 : 0.75) * (0.15 + 0.85 * k) * (pl.stance === 'prone' ? 0.6 : 1), pos, 'explosion');
       }
-      if (pd < R * 1.7) { G.audio.tinnitus(clamp(3 - pd / R, 0.6, 2.6)); G.renderer.grade.uniforms.uAberr.value = 1; }
+      if (pd < R * 1.7) { G.audio.tinnitus(clamp(3 - pd / R, 0.6, 2.6)); G.renderer.grade.uniforms.uAberr.value = window.ARCADE_CALM ? 0.25 : 1; }
     }
     G.props.blast(pos, R); G.pickups.blast(pos, R);
   }
