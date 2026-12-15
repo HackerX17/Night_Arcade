@@ -42,7 +42,7 @@ async function boot() {
   if (STYLE.neon) { document.body.classList.add('neon'); try { await Promise.race([document.fonts.load('600 56px Teko'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* sign art falls back to a system font */ } }
   let renderer;
   try { renderer = new Renderer($('view')); }
-  catch (e) { press.textContent = 'WebGL is not available'; note.textContent = 'Iron Sector needs a browser with WebGL 2 and hardware acceleration turned on.'; return; }
+  catch (e) { press.textContent = 'WebGL is not available'; note.textContent = 'Iron Sector needs a browser with WebGL 2 and hardware acceleration turned on.'; if (window.NAGFX && window.NAGFX.noWebGL) window.NAGFX.noWebGL('Iron Sector'); return; }
   G.renderer = renderer; G.scene = renderer.scene; G.camera = renderer.camera;
   G.audio = new AudioEngine(); G.input = new Input(); G.ui = new UI();
   const step = async (label, frac) => { press.textContent = `${label} · ${Math.round(frac * 100)}%`; await new Promise((r) => setTimeout(r, 0)); };

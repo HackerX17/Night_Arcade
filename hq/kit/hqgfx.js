@@ -234,13 +234,13 @@
       var home = siteURL ? new URL('../../', new URL(siteURL)).href : null;
       d.innerHTML = '<div class="sheet"><h2 id="hqNoGLt"></h2><p class="lead"></p><p class="lead"></p><div class="row">' + (home ? '<a class="go" style="display:inline-flex;align-items:center;min-height:46px;padding:10px 18px;border-radius:999px;background:linear-gradient(90deg,#3ff0ff,#9fb4ff);color:#05060f;font:800 13px/1 Jost,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-decoration:none">Back to Night Arcade</a>' : '') + '<button type="button">Try again</button></div></div>';
       d.querySelector('h2').textContent = name + ' needs WebGL';
-      var ps = d.querySelectorAll('p'); ps[0].textContent = 'This browser has WebGL turned off or doesn\u2019t offer it, so the game can\u2019t draw its city.'; ps[1].textContent = 'Turning on hardware acceleration in the browser\u2019s settings, or opening the game in another browser, usually fixes it.';
+      var ps = d.querySelectorAll('p'); ps[0].textContent = 'This browser has WebGL turned off or doesn\u2019t offer it, so the game can\u2019t draw its world.'; ps[1].textContent = 'Turning on hardware acceleration in the browser\u2019s settings, or opening the game in another browser, usually fixes it.';
       if (home) d.querySelector('a').href = home;
       d.querySelector('button').addEventListener('click', function () { location.reload(); });
       (document.body || document.documentElement).appendChild(d); var f = d.querySelector('a, button'); if (f) f.focus();
       var l = document.getElementById('loading'); if (l) l.hidden = true;
     },
-    fallback: function (why) { api.is3D = false; api.failed = why || true; document.documentElement.setAttribute('data-gfx', 'orig'); api.note('HQ 3D needs WebGL 2, which this device doesn’t offer, so this is the Original look.'); },
+    fallback: function (why) { api.is3D = false; api.failed = why || true; document.documentElement.setAttribute('data-gfx', 'orig'); if (api.fbNoted) return; api.fbNoted = true; var seen = false; try { seen = sessionStorage.getItem('hq.noGL2') === '1'; sessionStorage.setItem('hq.noGL2', '1'); } catch (e) {} if (!seen) api.note('HQ 3D needs WebGL 2, which this device doesn’t offer, so this is the Original look.'); },   // say it once, not again over the flippers when play starts
   };
   window.NAGFX = api;
 })();
