@@ -226,6 +226,20 @@
       badge(); return w;
     },
     note: function (text, ms) { css(); var n = document.createElement('div'); n.className = 'gfx-note'; n.setAttribute('role', 'status'); n.textContent = text; document.body.appendChild(n); setTimeout(function () { n.remove(); }, ms || 4500); },
+    // for games that are 3D at heart (no flat drawing to fall back on): when the browser offers no WebGL at all, say so
+    // plainly instead of leaving a frozen title screen, and keep a way back to the arcade
+    noWebGL: function (name) {
+      css(); if (document.getElementById('hqNoGL')) return;
+      var d = document.createElement('div'); d.id = 'hqNoGL'; d.className = 'hq-dlg'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'hqNoGLt');
+      var home = siteURL ? new URL('../../', new URL(siteURL)).href : null;
+      d.innerHTML = '<div class="sheet"><h2 id="hqNoGLt"></h2><p class="lead"></p><p class="lead"></p><div class="row">' + (home ? '<a class="go" style="display:inline-flex;align-items:center;min-height:46px;padding:10px 18px;border-radius:999px;background:linear-gradient(90deg,#3ff0ff,#9fb4ff);color:#05060f;font:800 13px/1 Jost,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-decoration:none">Back to Night Arcade</a>' : '') + '<button type="button">Try again</button></div></div>';
+      d.querySelector('h2').textContent = name + ' needs WebGL';
+      var ps = d.querySelectorAll('p'); ps[0].textContent = 'This browser has WebGL turned off or doesn\u2019t offer it, so the game can\u2019t draw its city.'; ps[1].textContent = 'Turning on hardware acceleration in the browser\u2019s settings, or opening the game in another browser, usually fixes it.';
+      if (home) d.querySelector('a').href = home;
+      d.querySelector('button').addEventListener('click', function () { location.reload(); });
+      (document.body || document.documentElement).appendChild(d); var f = d.querySelector('a, button'); if (f) f.focus();
+      var l = document.getElementById('loading'); if (l) l.hidden = true;
+    },
     fallback: function (why) { api.is3D = false; api.failed = why || true; document.documentElement.setAttribute('data-gfx', 'orig'); api.note('HQ 3D needs WebGL 2, which this device doesn’t offer, so this is the Original look.'); },
   };
   window.NAGFX = api;

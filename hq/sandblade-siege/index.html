@@ -1031,7 +1031,9 @@ const themeOf = (n) => (n % 15 === 0 ? SPECTRUM : THEMES[(n - 1) % THEMES.length
 // =====================================================================================
 // renderer, scene, lights
 // =====================================================================================
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { if (window.NAGFX && window.NAGFX.noWebGL) window.NAGFX.noWebGL('Sandblade Siege'); throw e; }   // no WebGL at all: say so instead of a Fire button that does nothing
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.04;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;

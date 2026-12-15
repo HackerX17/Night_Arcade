@@ -30,7 +30,9 @@ const toKmh = (v) => v * 3.6, spdUnit = (v) => (G.settings.units === "mph" ? v *
 
 // ---------- renderer and scene ----------
 const canvas = $("gl");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" }); }
+catch (e) { if (window.NAGFX && window.NAGFX.noWebGL) window.NAGFX.noWebGL("Redline Nights"); throw e; }   // no WebGL at all: say so instead of a frozen title
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const isGL2 = renderer.capabilities.isWebGL2;
 const scene = new THREE.Scene(); scene.background = FOG_COLOR.clone();
