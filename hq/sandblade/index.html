@@ -1,5 +1,6 @@
 <html lang="en">
 <meta charset="utf-8">
+<script>/* the rebuilt 3D world opens by default: clear an earlier "Original" choice once */ try { if (!localStorage.getItem('hq.na.sb.look2')) { localStorage.setItem('hq.na.sb.look2', '1'); if (localStorage.getItem('hq.na.gfx.sandblade') === 'orig') localStorage.removeItem('hq.na.gfx.sandblade'); } } catch (e) { /* storage blocked */ }</script>
 <script src="../kit/hqgfx.js" data-game="sandblade"></script>
 <script src="../kit/sfxvol.js"></script>
 <script type="importmap">{ "imports": { "three": "../kit/three.module.min.js" } }</script>
