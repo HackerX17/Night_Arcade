@@ -98,7 +98,7 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
 .music:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .music.on { color: #0a0420; background: var(--cyan); }
 .bar span { color: var(--dim); font-size: 14px; }
-/* Graphics for every game: the Original or the 3D version */
+/* Graphics for every game: the Original, the 3D version or the HQ edition */
 .bar.gfx { margin-top: -18px; }
 .gfx-hub { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(10,4,40,.7); border: 1px solid rgba(255,255,255,.22); }
 .gfx-hub button { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #cfc7ef; cursor: pointer; min-height: 38px; min-width: 52px; padding: 8px 16px;
@@ -118,8 +118,8 @@ footer { margin-top: 40px; color: var(--dim); font-size: 14px; }
     <span>Play your own songs while you game. They stay on your device.</span>
   </div>
   <div class="bar gfx">
-    <span class="gfx-hub" role="group" aria-label="Graphics for every game"><button type="button" data-gfx="orig" aria-pressed="true">Original</button><button type="button" data-gfx="3d" aria-pressed="false">3D</button></span>
-    <span id="gfxNote">Every game comes in two looks: the Original and a new 3D version. Pick one for all of them here, or switch on any game’s title screen.</span>
+    <span class="gfx-hub" role="group" aria-label="Graphics for every game"><button type="button" data-gfx="orig" aria-pressed="true">Original</button><button type="button" data-gfx="3d" aria-pressed="false">3D</button><button type="button" data-gfx="hq" aria-pressed="false" aria-label="H Q edition">HQ</button></span>
+    <span id="gfxNote">Every game comes in three versions: the Original, 3D, and HQ, a high-quality 3D edition. Pick one for all of them here, or switch on any game’s title screen.</span>
   </div>
   <h2 class="section" id="spot">Watch</h2>
   <figure class="spot">
@@ -423,15 +423,15 @@ addEventListener("arcademusic", (e) => { const b = document.getElementById("musi
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const btns = [...document.querySelectorAll(".gfx-hub button")], note = document.getElementById("gfxNote");
   const show = () => {
-    const all = get("na.gfx") === "3d" ? "3d" : "orig", own = IDS.map((id) => get("na.gfx." + id)).filter(Boolean);
+    const g = get("na.gfx"), all = g === "3d" || g === "hq" ? g : "orig", own = IDS.map((id) => get("na.gfx." + id)).filter(Boolean);
     btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.gfx === all)));
     const mixed = own.some((m) => m !== all);
-    note.textContent = mixed ? `Every game comes in two looks: the Original and a new 3D version. Some games are set on their own title screen; pick one here to set them all.`
-      : `Every game comes in two looks: the Original and a new 3D version. Pick one for all of them here, or switch on any game’s title screen.`;
+    note.textContent = mixed ? `Every game comes in three versions: the Original, 3D, and HQ, a high-quality 3D edition. Some games are set on their own title screen; pick one here to set them all.`
+      : `Every game comes in three versions: the Original, 3D, and HQ, a high-quality 3D edition. Pick one for all of them here, or switch on any game’s title screen.`;
   };
   btns.forEach((b) => b.addEventListener("click", () => {
     try { localStorage.setItem("na.gfx", b.dataset.gfx); IDS.forEach((id) => localStorage.removeItem("na.gfx." + id)); } catch (e) {}
-    show(); note.textContent = b.dataset.gfx === "3d" ? "Every game now opens in 3D. Each one can still switch back on its title screen." : "Every game now opens in the Original look. Each one can still switch to 3D on its title screen.";
+    show(); note.textContent = b.dataset.gfx === "hq" ? "Every game now opens as its HQ edition. Each one can still switch on its title screen." : b.dataset.gfx === "3d" ? "Every game now opens in 3D. Each one can still switch on its title screen." : "Every game now opens in the Original look. Each one can still switch on its title screen.";
   }));
   show();
 })();

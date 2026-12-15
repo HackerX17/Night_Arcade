@@ -39,6 +39,17 @@
   var KEY = 'na.gfx.' + id, mode = '3d';
   try { var q = new URLSearchParams(location.search).get('gfx'); if (q === '3d' || q === 'orig') { mode = q; put(KEY, q); } else mode = (LS && g0 ? g0.call(LS, 'hq.' + KEY) : null) || '3d'; } catch (e) { /* default */ }
   if (mode !== 'orig') mode = '3d';
+  // On the Night Arcade site this page sits at hq/<game>/ beside the regular game at <game>/, so the switch
+  // offers all three versions: Original and 3D open the regular game in that look, HQ is this page.
+  var siteURL = null;
+  try {
+    var src = new URL(me.src), hqRoot = new URL('../', src), here = new URL(location.href);
+    if (/\/hq\/kit\/hqgfx\.js$/.test(src.pathname) && here.origin === hqRoot.origin && here.pathname.indexOf(hqRoot.pathname) === 0) {
+      var rel = here.pathname.slice(hqRoot.pathname.length);
+      if (rel && rel.split('/')[0] !== 'kit') { here.searchParams.delete('gfx'); siteURL = new URL('../', hqRoot).href + rel + here.search; }
+    }
+  } catch (e) { siteURL = null; }
+  if (siteURL) mode = '3d';
   document.documentElement.setAttribute('data-gfx', mode);
 
   var CSS =
@@ -141,7 +152,12 @@
 
   var api = {
     id: id, mode: mode, is3D: mode === '3d', hq: true,
+    site: !!siteURL,
     set: function (m) {
+      if (siteURL) {
+        if (m === 'orig' || m === '3d') location.replace(siteURL + (siteURL.indexOf('?') < 0 ? '?' : '&') + 'gfx=' + m);
+        return;
+      }
       if (m !== '3d') m = 'orig'; if (m === api.mode) return; put(KEY, m);
       try { var u = new URL(location.href); if (u.searchParams.has('gfx')) { u.searchParams.delete('gfx'); location.replace(u.href); return; } } catch (e) { /* plain reload */ }
       location.reload();
@@ -151,10 +167,13 @@
       var host = typeof where === 'string' ? document.querySelector(where) : where; if (!host) return null;
       var w = document.createElement('div'); w.className = 'gfx-switch' + (opts.className ? ' ' + opts.className : '');
       var label = opts.label === undefined ? 'Graphics' : opts.label;
-      w.innerHTML = (label ? '<span class="gfx-label">' + label + '</span>' : '') + '<span class="gfx-pill" role="group" aria-label="Graphics"><button type="button" data-gfx="orig">Original</button><button type="button" data-gfx="3d">HQ 3D</button></span>';
+      w.innerHTML = (label ? '<span class="gfx-label">' + label + '</span>' : '') + '<span class="gfx-pill" role="group" aria-label="Graphics">' + (siteURL
+        ? '<button type="button" data-gfx="orig">Original</button><button type="button" data-gfx="3d">3D</button><button type="button" data-gfx="hq" aria-label="H Q edition">HQ</button>'
+        : '<button type="button" data-gfx="orig">Original</button><button type="button" data-gfx="3d">HQ 3D</button>') + '</span>';
       guard(w);
       Array.prototype.forEach.call(w.querySelectorAll('button'), function (b) {
-        b.setAttribute('aria-pressed', String(b.getAttribute('data-gfx') === api.mode));
+        var g = b.getAttribute('data-gfx');
+        b.setAttribute('aria-pressed', String(siteURL ? g === 'hq' : g === api.mode));
         b.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); api.set(b.getAttribute('data-gfx')); });
       });
       host.appendChild(w); return w;

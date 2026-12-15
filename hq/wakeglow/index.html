@@ -1581,5 +1581,35 @@ import("./js/hq.js?v=36ce8568").then((m) => { window.WG3D = m.attach(window.WGS)
   const n = document.createElement("div"); n.textContent = "HQ graphics need WebGL 2, so this device plays the flat look."; n.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;padding:10px 16px;border-radius:999px;background:rgba(5,6,15,.9);border:1px solid rgba(238,242,255,.2);font:600 13px Jost,system-ui,sans-serif;color:#eef2ff"; document.body.appendChild(n); setTimeout(() => n.remove(), 5000);
 });
 </script>
+<script>
+// Version switch for the Night Arcade site: Original and 3D open the regular Wakeglow in that look, HQ is this page.
+// It shows only where this page sits at hq/wakeglow/ beside the regular game, so a copy elsewhere is unchanged.
+(() => {
+  let base = null;
+  try { const u = new URL(location.href), m = u.pathname.match(/^(.*\/)hq\/(wakeglow\/(?:index\.html)?)$/); if (m) base = u.origin + m[1] + m[2]; } catch (e) { base = null; }
+  if (!base) return;
+  const css = document.createElement("style");
+  css.textContent = '.gfx-switch{display:inline-flex;align-items:center;gap:10px;font:800 12px/1 Jost,"Avenir Next","Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#cfd6f5;pointer-events:auto}' +
+    '.gfx-switch .gfx-pill{display:inline-flex;padding:2px;border-radius:999px;background:rgba(5,6,15,.85);border:1px solid rgba(238,242,255,.18)}' +
+    '.gfx-switch button{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:#b9c2e8;font:inherit;letter-spacing:.12em;padding:7px 12px;border-radius:999px;cursor:pointer;min-height:40px;min-width:44px;touch-action:manipulation}' +
+    '.gfx-switch button[aria-pressed="true"]{background:linear-gradient(90deg,#3ff0ff,#9fb4ff 55%,#ff3fa4);color:#05060f}' +
+    '.gfx-switch button:focus-visible{outline:2px solid #3ff0ff;outline-offset:2px}' +
+    '.gfx-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;max-width:100%}' +
+    '@media (max-width:540px){.gfx-row{gap:8px}.gfx-switch .gfx-label{display:none}.gfx-switch button{padding:7px 9px;min-width:40px;font-size:11px;letter-spacing:.06em}}';
+  document.head.appendChild(css);
+  const go = (m) => location.replace(base + "?gfx=" + m);
+  for (const sel of ["#menu", "#pauseMenu"]) {
+    const host = document.querySelector(sel); if (!host) continue;
+    const w = document.createElement("div"); w.className = "gfx-switch";
+    w.innerHTML = '<span class="gfx-label">Graphics</span><span class="gfx-pill" role="group" aria-label="Graphics"><button type="button" data-gfx="orig" aria-pressed="false">Original</button><button type="button" data-gfx="3d" aria-pressed="false">3D</button><button type="button" data-gfx="hq" aria-pressed="true" aria-label="H Q edition">HQ</button></span>';
+    for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "keydown"]) w.addEventListener(t, (e) => e.stopPropagation());
+    for (const b of w.querySelectorAll("button")) b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); if (b.dataset.gfx !== "hq") go(b.dataset.gfx); });
+    const mus = host.querySelector(":scope > .cta.music[data-am-open]");
+    const row = document.createElement("div"); row.className = "gfx-row";
+    if (mus) { mus.parentNode.insertBefore(row, mus); row.appendChild(mus); } else host.appendChild(row);
+    row.appendChild(w);
+  }
+})();
+</script>
 </body>
 </html>
