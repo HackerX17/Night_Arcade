@@ -990,7 +990,7 @@ const GR = (() => {
 
 // ---------- the word list ----------
 let wordsReady = false;
-const wordsP = (window.GLYPH_WORDS ? Promise.resolve(window.GLYPH_WORDS) : fetch("words.txt").then((r) => { if (!r.ok) throw new Error("word list " + r.status); return r.text(); }))
+const wordsP = (window.GLYPH_WORDS ? Promise.resolve(window.GLYPH_WORDS) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "words.js"; sc.async = true; sc.onload = () => window.GLYPH_WORDS ? ok(window.GLYPH_WORDS) : no(new Error("word list empty")); sc.onerror = () => no(new Error("word list")); document.head.appendChild(sc); }))
   .then((txt) => { GR.setWords(txt.split("\n").filter(Boolean)); wordsReady = true; refreshMenu(); })
   .catch((e) => { console.warn(e); $("playBtn").textContent = "Word list didn't load"; });
 

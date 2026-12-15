@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { edgeAA, visionPass } from '../../kit/na3d.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { settings, clamp, STYLE } from './core.js';
@@ -66,8 +66,9 @@ export class Renderer {
     this.bloom0 = this.bloom.strength; if (window.NAHQ && window.NAHQ.on) window.NAHQ.on(() => this.applyQuality());
     this.output = new OutputPass();
     this.grade = new ShaderPass(STYLE.neon ? NeonGrade : GradeShader);
-    this.smaa = new SMAAPass(2, 2);
-    for (const p of [this.worldPass, this.gtao, this.vmPass, this.bloom, this.output, this.grade, this.smaa]) this.composer.addPass(p);
+    this.vision = visionPass();
+    this.smaa = edgeAA();   // edge smoothing written for HQ (the stock SMAA carries its lookup images as embedded data)
+    for (const p of [this.worldPass, this.gtao, this.vmPass, this.bloom, this.output, this.grade, this.vision, this.smaa]) this.composer.addPass(p);
     if (STYLE.neon) { // keep glow halos, light cones and sprites out of the ambient-occlusion depth pass
       const ov = this.gtao.overrideVisibility.bind(this.gtao);
       this.gtao.overrideVisibility = () => { ov(); this.scene.traverse((o) => { if (o.userData.noAO) o.visible = false; }); };
@@ -131,7 +132,7 @@ export class Renderer {
   }
   resize() {
     const w = innerWidth, h = innerHeight;
-    this.r.setSize(w, h); this.composer.setSize(w, h);
+    this.r.setSize(w, h); this.composer.setSize(w, h); this.smaa.uniforms.texel.value.set(1 / (w * (this.pr || 1)), 1 / (h * (this.pr || 1)));
     this.camera.aspect = this.vmCam.aspect = w / h; this.camera.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix();
   }
   // keep the sun's shadow box centred on the player, snapped to texels so shadows don't shimmer

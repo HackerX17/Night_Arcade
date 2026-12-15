@@ -5,7 +5,7 @@
 // Look: deep blue-black water that mirrors the sky, the moon and the lights along the banks; wakes as white foam with a
 // thin glowing core in each racer's colour (so stacked wakes can never wash out to white); boats with clear-coat paint.
 // Lighting stays in the art direction's range: ACES tone mapping, exposure 1.0, soft bloom on what is lit.
-import { THREE, view as makeView, env, PAL, TIERS, startTier, CALM, TOUCH, rng, normalTexture, noiseTexture, glowTexture, windowsTexture, stoneTexture, textTexture, spring, merge } from "../../kit/hq.js?v=4646e2b2";
+import { THREE, view as makeView, env, PAL, TIERS, startTier, CALM, TOUCH, rng, normalTexture, noiseTexture, glowTexture, windowsTexture, stoneTexture, textTexture, spring, merge } from "../../kit/hq.js?v=e2c0b7a1";
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
 const wrapA = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };

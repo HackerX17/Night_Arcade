@@ -81,10 +81,12 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
   const fin = new THREE.ShaderMaterial({ vertexShader: FS_VS, depthTest: false, depthWrite: false,
     uniforms: { scene: { value: null }, bloom: { value: null }, bloomK: { value: 0.5 }, exposure: { value: 1.0 }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 },
       vig: { value: 0.5 }, grain: { value: 0.012 }, flash: { value: 0 }, flashCol: { value: new THREE.Color(1, 1, 1) }, speed: { value: 0 }, lift: { value: new THREE.Color(0.006, 0.008, 0.02) },
-      sat: { value: 1.0 } },
+      sat: { value: 1.0 }, ca: { value: 0 }, dirt: { value: 0 }, grainK: { value: 1 }, cbOn: { value: 0 }, cbM: { value: new THREE.Matrix3() } },
     defines: { SPEEDBLUR: 1 },
-    fragmentShader: `uniform sampler2D scene, bloom; uniform float bloomK, exposure, time, vig, grain, flash, speed, sat; uniform vec2 res; uniform vec3 flashCol, lift; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D scene, bloom; uniform float bloomK, exposure, time, vig, grain, flash, speed, sat, ca, dirt, grainK, cbOn; uniform mat3 cbM; uniform vec2 res; uniform vec3 flashCol, lift; varying vec2 vUv;
       float h(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+      float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float smudge(vec2 uv){ vec2 p = uv * vec2(res.x / res.y, 1.0) * 3.0; float n = vn2(p) * 0.55 + vn2(p * 2.3 + 7.1) * 0.3 + vn2(p * 6.1 - 3.7) * 0.15; return smoothstep(0.45, 0.9, n) * 0.7 + smoothstep(0.78, 0.95, vn2(p * 4.7 + 19.0)) * 0.5; }
       vec3 aces(vec3 c){ // the ACES fit three.js uses (RRT + ODT)
         const mat3 I = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
         const mat3 O = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
@@ -94,16 +96,26 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
         #if SPEEDBLUR
         if (speed > 0.001) { col = vec3(0.0); for (int i = 0; i < 5; i++) { float k = float(i) / 4.0 * speed * r2 * 0.5; col += texture2D(scene, vUv - d * k).rgb; } col /= 5.0; } else
         #endif
-        col = texture2D(scene, vUv).rgb;
-        col += texture2D(bloom, vUv).rgb * bloomK;
+        if (ca > 0.0) { vec2 o = d * r2 * ca; col = vec3(texture2D(scene, vUv + o).r, texture2D(scene, vUv).g, texture2D(scene, vUv - o).b); }
+        else col = texture2D(scene, vUv).rgb;
+        vec3 bl = texture2D(bloom, vUv).rgb;
+        col += bl * bloomK * (1.0 + dirt * smudge(vUv));   // lens dirt: smudges on the glass light up where the glow is
         col *= exposure; col = aces(col);
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = mix(vec3(l), col, sat);
         col += lift * (1.0 - col);                       // night-blue shadows, never grey
         col *= 1.0 - r2 * vig;
         col = mix(col, flashCol, flash);
         col = srgb(col);
-        col += (h(vUv * res + time) - 0.5) * grain;      // grain after encoding, so it reads the same in shadows and lights
+        col += (h(vUv * res + time) - 0.5) * grain * grainK;      // grain after encoding, so it reads the same in shadows and lights
+        if (cbOn > 0.5) col = clamp(cbM * col, 0.0, 1.0);
         gl_FragColor = vec4(col, 1.0); }` });
+  // HQ Engine 2 settings: fringing, lens dirt and grain follow Effects and Motion; colour-vision correction
+  const CBM = { deut: [1.0, 0.1628, 0.4547, 0.0, 0.7250, -0.6454, 0.0, 0.1122, 1.1907], prot: [1.0, 0.4789, 0.5973, 0.0, 0.4769, -0.6887, 0.0, 0.0442, 1.0914], trit: [0.7412, 0.0751, 0.0, -0.4072, 0.5852, 0.0, 0.6660, 0.3397, 1.0] };
+  const syncPrefs = () => {
+    const H = window.NAHQ, P = (H && H.prefs) || {}, soft = P.fx === 'soft', still = !!window.ARCADE_CALM;
+    fin.uniforms.ca.value = soft || still ? 0 : 0.01; fin.uniforms.dirt.value = soft || still || T.name === 'low' ? 0 : 1.2; fin.uniforms.grainK.value = soft ? 0 : 1;
+    const m = CBM[P.cb]; fin.uniforms.cbOn.value = m ? 1 : 0; if (m) fin.uniforms.cbM.value.fromArray(m);
+  };
   const copyM = new THREE.ShaderMaterial({ vertexShader: FS_VS, depthTest: false, depthWrite: false, uniforms: { src: { value: null } },
     fragmentShader: "uniform sampler2D src; varying vec2 vUv; void main(){ gl_FragColor = texture2D(src, vUv); }" });
 
@@ -121,8 +133,9 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
     params.res.value.set(w, h);
   }
   function setSize(w, h) { if (w === cssW && h === cssH) return; cssW = w; cssH = h; alloc(); }
-  function setTier(name) { if (!TIERS[name] || T.name === name) return; T = TIERS[name]; scale = Math.min(scale, T.maxScale); fin.defines.SPEEDBLUR = T.speedBlur ? 1 : 0; fin.needsUpdate = true; pw = 0; alloc(); api.onTier && api.onTier(T); try { localStorage.setItem("na.hq.tier", name); } catch (e) { /* storage blocked */ } }
+  function setTier(name) { if (!TIERS[name] || T.name === name) return; T = TIERS[name]; scale = Math.min(scale, T.maxScale); fin.defines.SPEEDBLUR = T.speedBlur ? 1 : 0; fin.needsUpdate = true; pw = 0; alloc(); syncPrefs(); api.onTier && api.onTier(T); try { localStorage.setItem("na.hq.tier", name); } catch (e) { /* storage blocked */ } }
   fin.defines.SPEEDBLUR = T.speedBlur ? 1 : 0;
+  syncPrefs(); if (window.NAHQ && window.NAHQ.on) window.NAHQ.on(syncPrefs);
 
   // automatic resolution. Where the browser can time the GPU (EXT_disjoint_timer_query_webgl2) it goes by how long our own
   // drawing takes; elsewhere by missed frames: frames running well past the quickest recent frame mean the display's

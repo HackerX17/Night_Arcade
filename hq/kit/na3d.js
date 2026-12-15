@@ -174,11 +174,22 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
     cv.addEventListener('webglcontextrestored', () => { lost = false; apply(); });
   }
   if (HQ.on) HQ.on(() => { bStr = B0 * fxScale(); });
+  // safety net: if a driver refuses one of HQ's own screen passes, drop that pass and keep drawing, so a picture
+  // extra can never cost the player the game
+  let checks = 0;
+  const check = () => {
+    checks++; const progs = (renderer.info && renderer.info.programs) || [];
+    for (const p of progs) {
+      if (!p || !p.diagnostics || p.diagnostics.runnable) continue;
+      if (p.name === 'HQGrade' && gradePass.enabled) { gradePass.enabled = false; console.info('HQ: colour pass unavailable on this device'); }
+      if (p.name === 'HQEdgeAA' && aaPass.enabled) { aaPass.enabled = false; console.info('HQ: edge smoothing unavailable on this device'); }
+    }
+  };
   const api = {
     composer, bloom: bloomPass, grade: gradePass, get scale() { return scale; }, get tier() { return T; },
     ao: () => aoPass, aa: aaPass,
     setSize(w, h) { sw = w; sh = h; composer.setSize(w, h); bloomPass.resolution.set(Math.max(1, w / 2), Math.max(1, h / 2)); gradePass.uniforms.res.value.set(w, h); if (aoPass) aoPass.setSize(w, h); apply(); },
-    render(dt = 0.016) { if (lost) return; adapt(); gradePass.uniforms.time.value = (gradePass.uniforms.time.value + dt) % 100; composer.render(dt); },
+    render(dt = 0.016) { if (lost) return; adapt(); gradePass.uniforms.time.value = (gradePass.uniforms.time.value + dt) % 100; composer.render(dt); if (checks < 4) check(); },
   };
   const sz = renderer.getSize(new THREE.Vector2()); sw = sz.x; sh = sz.y; want = renderer.getPixelRatio(); apply(); api.setSize(sz.x, sz.y);
   return api;
@@ -206,6 +217,7 @@ const LOOK0 = [[0.004, 0.0, 0.012], [1.01, 0.99, 1.03], 1.05, [0.015, 0.0, 0.04]
 export function makeGrade({ vignette = 0.8, grain = 0.025, lens = false, look = null } = {}) {
   const L = look || LOOKS[HQ.id] || LOOK0;
   const pass = new ShaderPass({
+    name: 'HQGrade',
     uniforms: { tDiffuse: { value: null }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, speed: { value: 0 }, flash: { value: 0 }, vig: { value: vignette }, grain: { value: grain }, tint: { value: new THREE.Vector3(1, 1, 1) },
       lift: { value: new THREE.Vector3(...L[0]) }, gain: { value: new THREE.Vector3(...L[1]) }, sat: { value: L[2] }, sTint: { value: new THREE.Vector3(...L[3]) }, hTint: { value: new THREE.Vector3(...L[4]) },
       ca: { value: 0 }, dirt: { value: 0 }, grainK: { value: 1 }, cbOn: { value: 0 }, cbM: { value: new THREE.Matrix3() } },
@@ -244,10 +256,19 @@ export function makeGrade({ vignette = 0.8, grain = 0.025, lens = false, look = 
   return pass;
 }
 
+// colour-vision correction on its own, for games with a composer and grade of their own; it switches itself on and off
+export function visionPass() {
+  const p = new ShaderPass({ name: 'HQVision', uniforms: { tDiffuse: { value: null }, cbM: { value: new THREE.Matrix3() } }, vertexShader: QUAD_VS,
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform mat3 cbM; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(clamp(cbM * c.rgb, 0.0, 1.0), 1.0); }' });
+  const sync = () => { const m = CB[(HQ.prefs || {}).cb]; p.enabled = !!m; if (m) p.uniforms.cbM.value.fromArray(m); };
+  sync(); if (HQ.on) HQ.on(sync); return p;
+}
+
 // edge smoothing for frames drawn without multisampling: finds edges by contrast and blends along them (FXAA-style,
 // written for HQ), then sharpens a touch so a lowered resolution still reads crisp
 export function edgeAA() {
   return new ShaderPass({
+    name: 'HQEdgeAA',
     uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, sharp: { value: 0.2 } },
     vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 texel; uniform float sharp; varying vec2 vUv;
