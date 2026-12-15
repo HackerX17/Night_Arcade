@@ -37,7 +37,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 #mvLine small { font: 700 12px var(--body); letter-spacing: .12em; text-transform: uppercase; color: rgba(246,240,255,.7); text-shadow: none; margin-left: 6px; }
 #mvLine.over { color: #ffe9a8; text-shadow: 0 0 10px rgba(255,210,63,.7); }
 #starsNow { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 8px); padding: 7px 12px; font: 400 18px/1 var(--display); letter-spacing: .08em; color: var(--gold); text-shadow: 0 0 8px rgba(255,210,63,.6); white-space: nowrap; }
-#starsNow i { font-style: normal; color: rgba(246,240,255,.24); text-shadow: none; }
+#starsNow i { font-style: normal; color: rgba(246,240,255,0.5); text-shadow: none; }
 @media (max-width: 400px) { #mBox { min-width: 120px; padding: 5px 12px 6px; } #mvLine { font-size: 19px; } #starsNow { font-size: 15px; padding: 6px 9px; } }
 /* the tool bar along the bottom: undo, start again, hint */
 #bar { position: fixed; z-index: 6; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%); display: flex; gap: 10px; }
@@ -85,13 +85,13 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 .lv { width: 66px; height: 66px; border-radius: 16px; border: 0; padding: 0; cursor: pointer; display: grid; justify-items: center; align-content: center; gap: 4px; color: #fff; background: rgba(12,5,36,.74); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
 .lv b { font: 400 20px/1 var(--display); }
 .lv span { font: 400 11px/1 var(--display); letter-spacing: .1em; color: var(--gold); min-height: 11px; }
-.lv span i { font-style: normal; color: rgba(246,240,255,.25); }
+.lv span i { font-style: normal; color: rgba(246,240,255,0.5); }
 .lv.next { box-shadow: inset 0 0 0 2px #dcc0ff, 0 0 14px rgba(180,107,255,.5); }
 .lv.locked { cursor: default; opacity: .38; }
 .lv.full { box-shadow: inset 0 0 0 2px rgba(255,210,63,.65); }
 .result h2, #pauseMenu h2, #levels h2 { margin: 0; font: 400 clamp(26px, 7vw, 46px) var(--display); color: #fff; text-shadow: 0 0 12px var(--accent), 0 0 30px var(--cyan); text-wrap: balance; }
 .bigstars { font: 400 clamp(40px, 11vw, 70px)/1 var(--display); letter-spacing: .12em; color: var(--gold); text-shadow: 0 0 16px rgba(255,210,63,.85), 0 0 40px rgba(255,210,63,.35); }
-.bigstars i { font-style: normal; color: rgba(246,240,255,.18); text-shadow: none; }
+.bigstars i { font-style: normal; color: rgba(246,240,255,0.5); text-shadow: none; }
 .bigstars b { display: inline-block; font-weight: 400; animation: starIn .5s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes starIn { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .note { max-width: 46ch; font-size: 13px; opacity: .85; margin: 0; line-height: 1.45; } .note.gold { color: var(--gold); opacity: 1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -226,7 +226,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 #am-root #am-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
 #am-root .am-track { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 11px 4px; display: flex; align-items: center; gap: 10px; }
 #am-root .am-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#am-root .am-track i { flex: none; width: 18px; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; color: rgba(243, 245, 251, .45); font-style: normal; font-size: 12px; }
+#am-root .am-track i { flex: none; width: 18px; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; color: rgba(243,245,251,0.49); font-style: normal; font-size: 12px; }
 #am-root .am-track i b { width: 3px; background: #8fb8ff; border-radius: 1px; height: 30%; }
 #am-root .am-on .am-track { color: #b8d0ff; font-weight: 700; }
 #am-root .am-playing .am-track i b { animation: am-eq .9s ease-in-out infinite alternate; }
