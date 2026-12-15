@@ -66,9 +66,19 @@ const sound = new Sound();
 // the player's car
 let playerDef = carById(G.save.car), player = null, playerModel = null;
 function paintOf(id) { const d = carById(id), p = G.save.paint[id] || {}; return { paint: p.paint || d.paint, glow: p.glow || d.glow }; }
+// HQ: free a car model's GPU memory when it leaves for good (the detailed car's shared shapes stay)
+let protoGeos = null;
+function dropModel(m) {
+  if (!m) return; scene.remove(m);
+  if (!protoGeos && HD && HD.carProto) { protoGeos = new Set(); HD.carProto.traverse((o) => { if (o.geometry) protoGeos.add(o.geometry); if (o.material) for (const mt of [].concat(o.material)) protoGeos.add(mt); }); }
+  m.traverse((o) => {
+    if (o.geometry && !(protoGeos && protoGeos.has(o.geometry))) o.geometry.dispose();
+    if (o.material) for (const mt of [].concat(o.material)) { if (protoGeos && protoGeos.has(mt)) continue; if (HD && HD.paints) HD.paints.delete(mt); mt.dispose(); }
+  });
+}
 function buildPlayer(x, z, h) {
   playerDef = carById(G.save.car);
-  if (playerModel) scene.remove(playerModel);
+  if (playerModel) dropModel(playerModel);
   const pc = paintOf(playerDef.id);
   playerModel = makeCarModel(playerDef.shape, pc.paint, pc.glow, env); scene.add(playerModel);
   if (HD) HD.hero(playerModel);
@@ -419,7 +429,7 @@ function setupRace(ev, quick = false) {
   G.card = null; G.quick = quick;
   police.clear(); G.pursuit = null; obstacles.length = 0;
   traffic.clear(); traffic.want = ev.type === "rival" ? 14 : 18;
-  for (const m of racerModels) scene.remove(m); racerModels = [];
+  for (const m of racerModels) dropModel(m); racerModels = [];
   const grid = startGrid(ev), isRival = ev.type === "rival", solo = ["speedtrap", "drift", "tollbooth"].includes(ev.type);
   const slot = isRival ? 1 : solo ? 0 : 3;
   buildPlayer(grid[slot].x, grid[slot].z, grid[slot].h);
@@ -530,7 +540,7 @@ function finishRace(won, why) {
   }, 1600);
 }
 function leaveRace(toTitle) {
-  for (const m of racerModels) scene.remove(m); racerModels = [];
+  for (const m of racerModels) dropModel(m); racerModels = [];
   const R = G.race; G.race = null; gate.visible = false; chevrons.count = 0;
   if (toTitle || G.quick) { G.quick = false; ui.open(G.quickMenu ? "quick" : "title"); return; }
   G.mode = "roam"; traffic.want = trafficWant();
@@ -770,7 +780,7 @@ function startCareer() {
 }
 function toTitle() {
   if (G.pursuit) { G.pursuit = null; police.updateHeli(false); }
-  for (const m of racerModels) scene.remove(m); racerModels = []; G.race = null; gate.visible = false; chevrons.count = 0;
+  for (const m of racerModels) dropModel(m); racerModels = []; G.race = null; gate.visible = false; chevrons.count = 0;
   G.mode = "title"; startAttract();
   if (window.ArcadeSound) window.ArcadeSound.style("outrun");
 }

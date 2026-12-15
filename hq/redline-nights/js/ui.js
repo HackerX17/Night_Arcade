@@ -8,6 +8,11 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z" fill="currentColor"/></svg>';
 const PAINTS = ["#1fd8ff", "#ff2e4d", "#b6ff00", "#c94dff", "#ffd23f", "#00ffd5", "#ff6ad5", "#f4f1ff", "#14141c", "#ff8a3d", "#3b2bff", "#7a1020"];
 const GLOWS = ["#00e5ff", "#ff2bd6", "#b6ff00", "#ffd23f", "#ff2e4d", "#c94dff", "#00ffd5", "#ffffff"];
+// HQ daily run: one event a day, the same for everyone, with today's best time kept on this device
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function dailyEvent(evs) { const k = dayKey(); let h = 2166136261; for (const c of k) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const pool = evs.filter((e) => e.type !== "rival"); return pool[(h >>> 0) % pool.length]; }
+function dailyGet() { try { const v = JSON.parse(localStorage.getItem("redline-hq-daily") || "null"); return v && v.day === dayKey() ? v : { day: dayKey(), best: null, tries: 0 }; } catch (e) { return { day: dayKey(), best: null, tries: 0 }; } }
+function dailyPut(v) { try { localStorage.setItem("redline-hq-daily", JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
 const fmtT = (t) => { if (!isFinite(t)) return "DNF"; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? "0" : ""}${s.toFixed(2)}`; };
 
 export function createUI(G, A) {
@@ -287,11 +292,16 @@ export function createUI(G, A) {
       const evs = G.events.filter((e) => e.type === k);
       return `<h3 style="color:${TYPES[k].color}">${TYPES[k].label}</h3><div class="evlist">${evs.map((e) => `<button class="evbtn" data-ev="${e.id}"><b>${esc(e.name)}</b><small>${(e.length / 1000).toFixed(1)} km${e.closed ? ` · ${e.laps} laps` : ""}</small></button>`).join("")}</div>`;
     }).join("");
-    panelBody.innerHTML = `${head("Quick race", "Any event, any time. Prizes only count in your career.")}<div class="set"><span>Car</span><div class="segs">${s.owned.map((id) => `<button class="seg ${s.car === id ? "on" : ""}" data-qcar="${id}">${carById(id).name}</button>`).join("")}</div></div>${byType}`;
+    panelBody.innerHTML = `${head("Quick race", "Any event, any time. Prizes only count in your career.")}${(() => { const de = dailyEvent(G.events), dv = dailyGet(); return `<h3 style="color:#00e5ff">Daily run · ${dayKey()}</h3><div class="evlist"><button class="evbtn" data-daily="${de.id}"><b>${esc(de.name)}</b><small>${TYPES[de.type].label} · ${(de.length / 1000).toFixed(1)} km${dv.best != null ? ` · today's best ${fmtT(dv.best)}` : " · not run yet today"}</small></button></div>`; })()}<div class="set"><span>Car</span><div class="segs">${s.owned.map((id) => `<button class="seg ${s.car === id ? "on" : ""}" data-qcar="${id}">${carById(id).name}</button>`).join("")}</div></div>${byType}`;
     bindBack();
     panelBody.querySelectorAll("[data-qcar]").forEach((b) => b.addEventListener("click", () => { A.changeCar(b.dataset.qcar); render.quick(); }));
     panelBody.querySelectorAll("[data-ev]").forEach((b) => b.addEventListener("click", () => {
-      const ev = G.events.find((e) => e.id === b.dataset.ev); G.quickMenu = true; closeAll(); sTitle.hidden = true; G.paused = false;
+      const ev = G.events.find((e) => e.id === b.dataset.ev); G.daily = false; G.quickMenu = true; closeAll(); sTitle.hidden = true; G.paused = false;
+      A.sound.init(); if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.play(); }
+      A.setupRace(ev, true);
+    }));
+    panelBody.querySelectorAll("[data-daily]").forEach((b) => b.addEventListener("click", () => {
+      const ev = G.events.find((e) => e.id === b.dataset.daily); G.daily = true; G.quickMenu = true; closeAll(); sTitle.hidden = true; G.paused = false;
       A.sound.init(); if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.play(); }
       A.setupRace(ev, true);
     }));
@@ -318,15 +328,18 @@ export function createUI(G, A) {
     panelBody.innerHTML = `<div class="evcard"><span class="tag" style="--c:${T.color}">${T.label}</span><h2>${esc(ev.name)}</h2><p>${goal}</p>
       <div class="stats2"><span>Length</span><b>${(ev.length / 1000).toFixed(1)} km${ev.closed ? ` · ${ev.laps} laps` : ""}</b><span>Prize</span><b>${A.fmtMoney(ev.prize)}${won ? " (won before)" : ""}</b></div>
       <button class="cta" data-focus id="evGo">Race</button><button class="cta ghost" id="evNo">Not now</button></div>`;
-    $("evGo").addEventListener("click", () => { closeAll(); G.paused = false; A.setupRace(ev); });
+    $("evGo").addEventListener("click", () => { G.daily = false; closeAll(); G.paused = false; A.setupRace(ev); });
     $("evNo").addEventListener("click", () => { closeAll(); G.paused = false; A.cancelEvent(); if (window.ArcadeSound) window.ArcadeSound.pause(false); });
   };
   render.results = ({ data }) => {
     const { ev, won, pos, order, why, reward, prize, time } = data, T = TYPES[ev.type];
     const title = won ? (ev.type === "rival" ? `${esc(ev.rival.name)} beaten` : "You win") : ev.type === "speedtrap" || ev.type === "drift" || ev.type === "tollbooth" ? (why === "TIME UP" ? "Time's up" : "Not this time") : `${pos}${["st", "nd", "rd"][pos - 1] || "th"} place`;
+    let daily = "";
+    if (G.daily) { const dv = dailyGet(); dv.tries++; const isNew = won && (dv.best == null || time < dv.best); if (isNew) dv.best = time; dailyPut(dv);
+      daily = `<p class="why">Daily run: ${won ? (isNew ? `new best today, ${fmtT(time)}` : `today's best is still ${fmtT(dv.best)}`) : dv.best != null ? `today's best is ${fmtT(dv.best)}` : "finish it to set today's time"} · try ${dv.tries}</p>`; }
     const table = ["sprint", "circuit", "rival"].includes(ev.type) ? `<div class="order">${order.map((o, k) => `<span class="${o.player ? "me" : ""}">${k + 1}. ${esc(o.name)}</span><b>${fmtT(o.t)}</b>`).join("")}</div>` : `<p class="why">${esc(why || fmtT(time))}</p>`;
     panelBody.innerHTML = `<div class="evcard result ${won ? "won" : ""}"><span class="tag" style="--c:${T.color}">${T.label} · ${esc(ev.name)}</span><h2>${title}</h2>${table}
-      ${prize ? `<p class="prize">+${A.fmtMoney(prize)}</p>` : ""}${reward ? `<p class="prize">New car: ${carById(reward).name}! Find it in the Garage.</p>` : ""}
+      ${prize ? `<p class="prize">+${A.fmtMoney(prize)}</p>` : ""}${reward ? `<p class="prize">New car: ${carById(reward).name}! Find it in the Garage.</p>` : ""}${daily}
       <button class="cta" data-focus id="resGo">Continue</button><button class="cta ghost" id="resAgain">Race again</button></div>`;
     $("resGo").addEventListener("click", () => { closeAll(); G.paused = false; if (window.ArcadeSound) window.ArcadeSound.pause(false); A.leaveRace(false); });
     $("resAgain").addEventListener("click", () => { closeAll(); G.paused = false; if (window.ArcadeSound) window.ArcadeSound.pause(false); const q = G.quick; A.leaveRace(false); A.setupRace(ev, q); });
