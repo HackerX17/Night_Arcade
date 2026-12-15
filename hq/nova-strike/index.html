@@ -1,6 +1,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <script src="../kit/hqgfx.js" data-game="nova"></script>
+<script src="../kit/sfxvol.js"></script>
 <script type="importmap">{ "imports": { "three": "../kit/three.module.min.js" } }</script>
 <title>Nova Strike HQ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -256,7 +257,7 @@ window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: 
   // the song is decoded and played with Web Audio instead.
   class WebAudioPlayer extends EventTarget {
     constructor() {
-      super(); const AC = window.AudioContext || window.webkitAudioContext;
+      super(); const AC = window.HQNativeAC || window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
       this.buf = null; this.node = null; this.t0 = 0; this.off = 0; this.paused = true; this.ended = false; this.ready = Promise.resolve(); this.timer = 0;
     }
@@ -362,7 +363,7 @@ window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: 
   const prev = () => { if (!tracks.length) return; if (out.currentTime > 3) out.currentTime = 0; else playIndex(cur - 1); };
   // the <audio> element couldn't play this song: decode it with Web Audio instead, and keep doing that if it works
   function tryWebAudio() {
-    const t = tracks[cur]; if (!t || !(window.AudioContext || window.webkitAudioContext)) return false;
+    const t = tracks[cur]; if (!t || !(window.HQNativeAC || window.AudioContext || window.webkitAudioContext)) return false;
     if (!wa) { try { wa = new WebAudioPlayer(); } catch (e) { return false; } hook(wa); }
     wa.volume = st.volume;
     wa.load(t.blob).then(() => { if (tracks[cur] !== t) return; el.removeAttribute("src"); out = wa; st.wa = true; save(); if (wantPlay) start(); render(); },
@@ -386,7 +387,7 @@ window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: 
     });
   }
   hook(el);
-  if (st.wa && (window.AudioContext || window.webkitAudioContext)) try { wa = new WebAudioPlayer(); hook(wa); out = wa; } catch (e) { /* stay on <audio> */ }   // this site needed Web Audio last time
+  if (st.wa && (window.HQNativeAC || window.AudioContext || window.webkitAudioContext)) try { wa = new WebAudioPlayer(); hook(wa); out = wa; } catch (e) { /* stay on <audio> */ }   // this site needed Web Audio last time
   if ("mediaSession" in navigator) for (const [a, f] of [["play", toggle], ["pause", () => { wantPlay = false; out.pause(); }], ["nexttrack", next], ["previoustrack", prev]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* unsupported action */ } }
   // Phones only let a page start sound during a tap. Tapping "Add music files" plays a moment of silence, which unlocks the player
   // so the first song you pick can start by itself once the file picker closes.
@@ -671,7 +672,7 @@ window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: 
     session(isPlaying() || mrunning ? "playback" : "ambient");
   }
   function mensure() {
-    if (!mctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { mbuild(new AC()); } catch (e) { mctx = null; return; } }
+    if (!mctx) { const AC = window.HQNativeAC || window.AudioContext || window.webkitAudioContext; if (!AC) return; try { mbuild(new AC()); } catch (e) { mctx = null; return; } }
     if (mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* needs a tap */ }
     mapply();
   }

@@ -12,12 +12,12 @@
     ids: Object.keys(LIB),
     play(id, gain = 1, rate = 1) {   // rate above 1 plays it higher and shorter (a rising pitch for a run of pickups)
       if (!LIB[id] || !armed) return; const S = window.ArcadeSound; if (S && S.sfx === false) return;
-      try { const p = pool(id), a = p.a[p.i++ % p.a.length]; a.volume = Math.max(0, Math.min(1, LIB[id][1] * gain * MASTER)); a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false; a.playbackRate = rate; a.currentTime = 0; const r = a.play(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* no audio here */ }
+      try { const p = pool(id), a = p.a[p.i++ % p.a.length]; a.volume = Math.max(0, Math.min(1, LIB[id][1] * gain * MASTER * (window.HQSfxGain ? window.HQSfxGain() : 1))); a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false; a.playbackRate = rate; a.currentTime = 0; const r = a.play(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* no audio here */ }
     },
     loop(id) {   // a looping sound (an engine): returns { set(gain, rate), stop() }; silent until the player has touched a key or the screen
       const ctl = { a: null, set(gain, rate) { if (!LIB[id] || !armed) return; const S = window.ArcadeSound, on = !(S && S.sfx === false) && gain > 0.001;
           try { if (!this.a) { this.a = new Audio("data:audio/wav;base64," + LIB[id][0]); this.a.loop = true; this.a.preservesPitch = this.a.mozPreservesPitch = this.a.webkitPreservesPitch = false; }
-            this.a.volume = Math.max(0, Math.min(1, LIB[id][1] * gain * MASTER)); this.a.playbackRate = Math.max(0.5, Math.min(3, rate));
+            this.a.volume = Math.max(0, Math.min(1, LIB[id][1] * gain * MASTER * (window.HQSfxGain ? window.HQSfxGain() : 1))); this.a.playbackRate = Math.max(0.5, Math.min(3, rate));
             if (on && this.a.paused) { const r = this.a.play(); if (r && r.catch) r.catch(() => {}); } else if (!on && !this.a.paused) this.a.pause(); } catch (e) { /* no audio here */ } },
         stop() { if (this.a && !this.a.paused) this.a.pause(); } };
       return ctl;
