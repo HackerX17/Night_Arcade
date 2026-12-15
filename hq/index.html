@@ -26,6 +26,7 @@ a.card:focus-visible { outline: 3px solid var(--moon); outline-offset: 3px; }
 .card h2 { margin: 0; font: 400 28px/1.1 Audiowide, sans-serif; }
 .card h2 small { display: block; margin-top: 6px; font: 800 12px/1 Jost, sans-serif; letter-spacing: .28em; color: var(--c); }
 .card p { margin: 0; color: rgba(238,242,255,.82); font-size: 15px; }
+.card .cov { display: block; width: calc(100% + 44px); margin: -22px -22px 4px; aspect-ratio: 16 / 9; height: auto; object-fit: cover; border-bottom: 1px solid rgba(238,242,255,.12); }
 .card .go { margin-top: auto; font-weight: 800; letter-spacing: .04em; color: var(--c); }
 .card.soon { border-style: dashed; background: rgba(20,26,46,.45); }
 .card.soon .go { color: rgba(238,242,255,.7); }
@@ -37,20 +38,238 @@ a.card:focus-visible { outline: 3px solid var(--moon); outline-offset: 3px; }
 <body>
 <main>
   <h1>NIGHT <em>ARCADE</em> <span class="badge" aria-label="H Q">HQ</span></h1>
-  <p class="lede">The HQ editions: the same games, the same rules and controls, rebuilt with new lighting, water, models, effects and sound, tuned to run smoothly on phones. Each one is its own page, so the original games stay exactly as they are.</p>
+  <p class="lede">The HQ editions: the same games, the same rules and controls, rebuilt with new lighting, models, effects and sound, tuned to run smoothly on phones. All 38 games have one. Each is its own page, so the original games stay exactly as they are.</p>
   <div class="grid">
-    <a class="card" href="./wakeglow/" style="--c:#3ff0ff">
-      <h2>Wakeglow<small>HQ EDITION</small></h2>
-      <p>Night jet-boat racing across a lake, a harbour and old canals. Mirror-black water, foam wakes with a glowing core, and boats built for the HQ edition.</p>
+    <a class="card" href="./wakeglow/" style="--c:#ff4fb8">
+      <img class="cov" src="../shared/covers/wake.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Wakeglow<small>BOAT RACING · 3D · HQ</small></h2>
+      <p>Night jet-boat racing on black water. Your wake glows behind you, ramps throw you into the air, and cutting across a rival&#x27;s bow soaks them with spray. Six waters across lakes, harbours and canals: race once, run the six-race Night Cup, or chase your best lap&#x27;s ghost.</p>
       <span class="go">Play Wakeglow HQ</span>
     </a>
-    <div class="card soon" style="--c:#ff3fa4">
-      <h2>More games<small>ONE AT A TIME</small></h2>
-      <p>Every other Night Arcade game gets its HQ edition next, one at a time, each tested before it appears here.</p>
-      <span class="go">Coming next</span>
-    </div>
+    <a class="card" href="./redline-nights/" style="--c:#ff2e4d">
+      <img class="cov" src="../shared/covers/redline.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Redline Nights<small>STREET RACER · 3D · HQ</small></h2>
+      <p>Free-roam a neon city at night in eight original cars. Win sprints, circuits, drift battles and speed traps, then run from the police when your heat climbs: roadblocks, spike strips and a helicopter. Beat the Redline Ten one by one to win their cars.</p>
+      <span class="go">Play Redline Nights HQ</span>
+    </a>
+    <a class="card" href="./neon-depths/" style="--c:#9f8cff">
+      <img class="cov" src="../shared/covers/depths.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Neon Depths<small>DUNGEON · 3D · HQ</small></h2>
+      <p>Bite-sized dungeon dives on a glowing grid. Every step you take, the monsters take one too, and every attack shows on the floor a turn before it lands. Bump to hit and shove, turn one monster&#x27;s blow onto another, take the gold sigil to open the stairs, and pick a relic every second floor.</p>
+      <span class="go">Play Neon Depths HQ</span>
+    </a>
+    <a class="card" href="./midnight-carnival/" style="--c:#ffd23f">
+      <img class="cov" src="../shared/covers/carnival.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Midnight Carnival<small>ARCADE · 3D · HQ</small></h2>
+      <p>A fair that only opens at midnight. Five booths, one minute each: shoot stars, toss rings onto bottles, ring the strongman bell, drop coins on the pusher and hop the coaster for lanterns. Win tickets, trade them at the prize counter and fill your stand. A new daily booth challenge every day.</p>
+      <span class="go">Play Midnight Carnival HQ</span>
+    </a>
+    <a class="card" href="./glyph-rain/" style="--c:#6ee7ff">
+      <img class="cov" src="../shared/covers/glyph.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Glyph Rain<small>WORD GAME · 3D · HQ</small></h2>
+      <p>Letters fall like neon rain. Trace through touching letters to spell words before the rain fills the street. Words of six letters or more set off a light storm that clears the tallest columns and holds the rain back. Play endless, the same daily rain as everyone, or a calm drizzle with no clock.</p>
+      <span class="go">Play Glyph Rain HQ</span>
+    </a>
+    <a class="card" href="./nightshift-tycoon/" style="--c:#ffb45a">
+      <img class="cov" src="../shared/covers/tycoon.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Nightshift Tycoon<small>IDLE BUILDER · 3D · HQ</small></h2>
+      <p>Light up a sleeping street. Open a noodle bar, then a diner, an arcade, a club and more; level them up, hire managers so they run themselves, and come back to money they earned while you were away. Take a rush for triple takings, and at sunrise start fresh with neon stars that boost everything for good.</p>
+      <span class="go">Play Nightshift Tycoon HQ</span>
+    </a>
+    <a class="card" href="./lumen-turf/" style="--c:#6efff0">
+      <img class="cov" src="../shared/covers/turf.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Lumen Turf<small>TERRITORY ARENA · 3D · HQ</small></h2>
+      <p>Ride out of your turf trailing light, loop back, and everything inside the loop is yours. Cut a rival&#x27;s trail to knock them out, and head home when your own trail pulses red. Timed matches against named bots who each ride their own way, a big city and a daily city everyone shares.</p>
+      <span class="go">Play Lumen Turf HQ</span>
+    </a>
+    <a class="card" href="./blackout-grid/" style="--c:#ffd66b">
+      <img class="cov" src="../shared/covers/blackout.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Blackout Grid<small>CIRCUIT PUZZLE · 3D · HQ</small></h2>
+      <p>The city has lost power. Tap the wire tiles to turn them until current runs from the plant to every building, and watch the district light up. Forty levels in four districts bring bridges, linked tiles that turn together and timed blackouts, with stars for matching par and a daily puzzle everyone shares.</p>
+      <span class="go">Play Blackout Grid HQ</span>
+    </a>
+    <a class="card" href="./tetherline/" style="--c:#6ee7ff">
+      <img class="cov" src="../shared/covers/tether.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Tetherline<small>GRAPPLE SWING · 3D · HQ</small></h2>
+      <p>Hold to fire a tether at the glowing ring ahead and swing over the rooftops; let go to fly. Release while you rise and the tether turns gold for a perfect release, which adds speed and builds a chain that multiplies every shard. Drones and cracking anchors come later. One endless run, plus a daily run everyone shares.</p>
+      <span class="go">Play Tetherline HQ</span>
+    </a>
+    <a class="card" href="./volt-rider/" style="--c:#b8ff3c">
+      <img class="cov" src="../shared/covers/volt.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Volt Rider<small>MOTORBIKE TRIALS · 3D · HQ</small></h2>
+      <p>Ride a motorbike over steel scaffolding high above the city. Lean back to lift the front wheel over steps, lean forward to land jumps flat, and flip in the air to shave seconds off your time. Crash and you start again from the last flag. Twelve tracks in three districts, each with gold and silver times and a ghost of your best ride.</p>
+      <span class="go">Play Volt Rider HQ</span>
+    </a>
+    <a class="card" href="./slingstar/" style="--c:#4fd2ff">
+      <img class="cov" src="../shared/covers/sling.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Slingstar<small>GRAVITY PUZZLE · 3D · HQ</small></h2>
+      <p>One throw per level. Pull back and fling a comet, and let planets, suns, moons and black holes bend its path through the stardust and into the wormhole. Only the first second of the path is shown. Every throw repeats exactly, so each miss teaches you something. Twenty-four levels in four sectors, plus a daily orbit.</p>
+      <span class="go">Play Slingstar HQ</span>
+    </a>
+    <a class="card" href="./shadow-courier/" style="--c:#9a6bff">
+      <img class="cov" src="../shared/covers/courier.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Shadow Courier<small>STEALTH DELIVERY · 3D · HQ</small></h2>
+      <p>Carry parcels across a city at night without being seen. Keep to the dark between street lamps, time the sweeping searchlights and slip past patrol drones. A light meter shows exactly how seen you are. Twelve districts with star times, plus a new route every day.</p>
+      <span class="go">Play Shadow Courier HQ</span>
+    </a>
+    <a class="card" href="./ion-tunnel/" style="--c:#5ff6ff">
+      <img class="cov" src="../shared/covers/ion.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Ion Tunnel<small>TUBE RACER · 3D · HQ</small></h2>
+      <p>Race round the inside of a glowing tube at up to 600 km/h. Slip through the gaps in the walls, read the spin rings that turn as you close in, and fly through amber gates for a boost. Play endless with three hull points, or chase gold medals and your own ghost on three time trials.</p>
+      <span class="go">Play Ion Tunnel HQ</span>
+    </a>
+    <a class="card" href="./beam-weaver/" style="--c:#b77bff">
+      <img class="cov" src="../shared/covers/beam.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Beam Weaver<small>LIGHT PUZZLE · 3D · HQ</small></h2>
+      <p>Turn mirrors, splitters and prisms so coloured laser beams light every crystal in exactly its colour. Mix red, green and blue into violet, yellow, cyan and white. Sixty hand-checked puzzles in five packs, plus a new one every day.</p>
+      <span class="go">Play Beam Weaver HQ</span>
+    </a>
+    <a class="card" href="./crosswire/" style="--c:#b6ff00">
+      <img class="cov" src="../shared/covers/cross.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Crosswire<small>LANE CROSSING · 3D · HQ</small></h2>
+      <p>Hop a delivery drone across a neon city: roads full of traffic, trains that ring before they come, canals where you ride the barges and laser fences that switch on and off. The signal creeps up behind you, and every district is faster. Buy six drones with coins.</p>
+      <span class="go">Play Crosswire HQ</span>
+    </a>
+    <a class="card" href="./neon-swish/" style="--c:#ff7a1a">
+      <img class="cov" src="../shared/covers/swish.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Neon Swish<small>BASKETBALL · 3D · HQ</small></h2>
+      <p>Shoot hoops on a city rooftop at night against the clock. Every basket buys more time, three in a row sets the ball on fire, and the hoop slides side to side faster the further you get. Unlock six glowing balls.</p>
+      <span class="go">Play Neon Swish HQ</span>
+    </a>
+    <a class="card" href="./cascade-bloom/" style="--c:#ff2bd6">
+      <img class="cov" src="../shared/covers/bloom.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Cascade Bloom<small>CHAIN REACTION · 3D · HQ</small></h2>
+      <p>One tap a level. It opens a bloom of light on a night garden pond, and every drifting spark it touches bursts into a bloom of its own. Wait for the sparks to drift close, then set off the chain. Thirty levels of swift, wide and split sparks.</p>
+      <span class="go">Play Cascade Bloom HQ</span>
+    </a>
+    <a class="card" href="./lumen-spire/" style="--c:#b6ff00">
+      <img class="cov" src="../shared/covers/spire.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Lumen Spire<small>TOWER STACKER · 3D · HQ</small></h2>
+      <p>Stack a glowing tower into the night. Drop each swinging floor onto the last: whatever hangs over is sliced off, and perfect drops light the tower up and grow it back. Build through the wind, past the clouds and the aurora, to the edge of space.</p>
+      <span class="go">Play Lumen Spire HQ</span>
+    </a>
+    <a class="card" href="./afterglow-links/" style="--c:#3dffb0">
+      <img class="cov" src="../shared/covers/links.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Afterglow Links<small>MINI GOLF · 3D · HQ</small></h2>
+      <p>Glow-in-the-dark mini golf on islands floating high over the city. Eighteen holes of jump ramps, portals, spinners, magnets and a black hole, with open edges where a ball falls into the night. Up to four players on one screen.</p>
+      <span class="go">Play Afterglow Links HQ</span>
+    </a>
+    <a class="card" href="./tilt-city/" style="--c:#ff8a1a">
+      <img class="cov" src="../shared/covers/tilt.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Tilt City<small>PINBALL · 3D · HQ</small></h2>
+      <p>Neon pinball on a table built like a city at night. Light all five districts (club bumpers, the DOCK drop targets, two highway ramps and the orbits), then shoot City Hall for City Fever: three balls and jackpots. Spin Lucky Slots, park three balls for Rush Hour, skill shots, combos, a nudge, and a tilt if you push your luck.</p>
+      <span class="go">Play Tilt City HQ</span>
+    </a>
+    <a class="card" href="./firewall-nights/" style="--c:#b6ff00">
+      <img class="cov" src="../shared/covers/firewall.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Firewall Nights<small>TOWER DEFENCE · 3D · HQ</small></h2>
+      <p>Viruses race along the traces of a glowing circuit board toward your core. Build lasers, freeze fields, pulse towers and arc coils on the pads beside them, upgrade them, and hold for thirty waves. Eight boards, and bosses that split or tunnel under your towers.</p>
+      <span class="go">Play Firewall Nights HQ</span>
+    </a>
+    <a class="card" href="./puck-nova/" style="--c:#00e5ff">
+      <img class="cov" src="../shared/covers/puck.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Puck Nova<small>AIR HOCKEY · 2 PLAYERS · HQ</small></h2>
+      <p>Fast neon air hockey, first to seven. Take on four AI opponents with their own personalities (and opinions), from Pip the rookie to Nova the champion, or play a friend on the same screen. Hit the power-ups for Split Puck, Magnet Mallet or Shrinking Goal.</p>
+      <span class="go">Play Puck Nova HQ</span>
+    </a>
+    <a class="card" href="./last-light/" style="--c:#3dffb0">
+      <img class="cov" src="../shared/covers/light.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Last Light Arena<small>SURVIVE THE SWARM · 3D · HQ</small></h2>
+      <p>Survive fifteen minutes as the last light in an endless neon swarm. You only move; your weapons fire on their own. Every level, pick one of three upgrades, evolve weapons with their partner upgrades, outlast the Wardens and hold on through the Eclipse.</p>
+      <span class="go">Play Last Light Arena HQ</span>
+    </a>
+    <a class="card" href="./nova-jar/" style="--c:#b46bff">
+      <img class="cov" src="../shared/covers/jar.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Nova Jar<small>MERGE PUZZLE · HQ</small></h2>
+      <p>Drop glowing stars into a jar. Two of a kind fuse into the next size up: spark, comet, moon, planet, giant, sun, nova, and two novas go supernova. The pile settles with real physics, so one fusion can set off another. Play the endless jar, or the daily jar that’s the same for everyone.</p>
+      <span class="go">Play Nova Jar HQ</span>
+    </a>
+    <a class="card" href="./strobe-garden/" style="--c:#ff2bd6">
+      <img class="cov" src="../shared/covers/strobe.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Strobe Garden<small>RHYTHM · HQ</small></h2>
+      <p>Tap the glowing seeds as they reach the line, right on the beat. Every Perfect makes a neon flower bloom, and your hits play the music: miss one and you hear the gap. Ten songs in ten styles, three difficulties, and a tap test that tunes the timing to your device.</p>
+      <span class="go">Play Strobe Garden HQ</span>
+    </a>
+    <a class="card" href="./night-reef/" style="--c:#3dffb0">
+      <img class="cov" src="../shared/covers/reef.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Night Reef<small>EAT AND GROW · HQ</small></h2>
+      <p>Start as a tiny fish on a reef that glows like paint under a black light. Eat anything smaller, keep clear of anything bigger, dash in before the puffers puff up, and grow through six sizes to rule all fourteen dives. Relaxed on Normal; on Hard, two lives and hunters that never let up.</p>
+      <span class="go">Play Night Reef HQ</span>
+    </a>
+    <a class="card" href="./prism-breaker/" style="--c:#b6ff00">
+      <img class="cov" src="../shared/covers/prism.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Prism Breaker<small>BLOCK BREAKER · HQ</small></h2>
+      <p>Fire a stream of light at numbered blocks and break them before they cross the line. Lasers zap whole rows, prisms split your balls, bombs blast everything around them. Stars buy new ball colours.</p>
+      <span class="go">Play Prism Breaker HQ</span>
+    </a>
+    <a class="card" href="./void-eater/" style="--c:#b46bff">
+      <img class="cov" src="../shared/covers/void.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Void Eater<small>CITY SWALLOWER · 3D · HQ</small></h2>
+      <p>Start as a tiny void and swallow cones, cars, buses, then whole buildings and the spire. Two-minute battles against three rival voids, or eat the city solo.</p>
+      <span class="go">Play Void Eater HQ</span>
+    </a>
+    <a class="card" href="./nova-strike/" style="--c:#ffd23f">
+      <img class="cov" src="../shared/covers/nova.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Nova Strike<small>SPACE SHOOTER · HQ</small></h2>
+      <p>Hold the line against waves of invaders. Power your guns up to a five-way spread, add lasers and homing missiles, and take down three giant bosses, each with three phases.</p>
+      <span class="go">Play Nova Strike HQ</span>
+    </a>
+    <a class="card" href="./glowline/" style="--c:#00f0ff">
+      <img class="cov" src="../shared/covers/glow.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Glowline<small>SNAKE ARENA · HQ</small></h2>
+      <p>Twenty-two neon snakes share one arena. Eat the glowing light to grow, boost to cut them off, and burst anyone who runs into you. Sixteen skins, a live leaderboard and a minimap.</p>
+      <span class="go">Play Glowline HQ</span>
+    </a>
+    <a class="card" href="./grid-viper/" style="--c:#b6ff00">
+      <img class="cov" src="../shared/covers/viper.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Grid Viper<small>CLASSIC SNAKE · HQ</small></h2>
+      <p>The classic: eat the dot, grow longer and never bite your own tail. Three modes (Classic, No walls and Maze), three speeds, golden stars, and skins to unlock.</p>
+      <span class="go">Play Grid Viper HQ</span>
+    </a>
+    <a class="card" href="./pulse-runner/" style="--c:#ff2bd6">
+      <img class="cov" src="../shared/covers/pulse.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Pulse Runner<small>ENDLESS RUNNER · 3D · HQ</small></h2>
+      <p>Your robot runner dodges, jumps and slides down an endless neon highway in 3D. Run up ramps onto the trains, grab orbs, and fly over it all with the jetpack. Missions pay orbs; spend them to make power-ups last longer.</p>
+      <span class="go">Play Pulse Runner HQ</span>
+    </a>
+    <a class="card" href="./sandblade/" style="--c:#00f0ff">
+      <img class="cov" src="../shared/covers/sandblade.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Sandblade<small>HILL RIDER · HQ</small></h2>
+      <p>Dive down neon hills, launch off giant ramps from island to island, each in its own colours, and outrun the storm. 11 power-ups, now with Comet, Starfall, Flow and Echo.</p>
+      <span class="go">Play Sandblade HQ</span>
+    </a>
+    <a class="card" href="./skyline-leap/" style="--c:#7dff3a">
+      <img class="cov" src="../shared/covers/skyline.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Skyline Leap<small>WALL CLIMBER · HQ</small></h2>
+      <p>Run up between two towers, leap wall to wall, dodge window hazards and smash drones mid-air. New power-ups, a Christmas version with snow, lights and reindeer drones, and a new Polarity version: flip gravity between the floor and the ceiling of a neon corridor.</p>
+      <span class="go">Play Skyline Leap HQ</span>
+    </a>
+    <a class="card" href="./sandblade-legion/" style="--c:#ff2bd6">
+      <img class="cov" src="../shared/covers/legion.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Sandblade Legion<small>CROWD RUNNER · HQ</small></h2>
+      <p>Steer your legion down a neon road through multiplier gates, blast through walls to the big bonus, then charge the horde. Every fight is one for one, so only the bigger army wins. New colours every level.</p>
+      <span class="go">Play Sandblade Legion HQ</span>
+    </a>
+    <a class="card" href="./sandblade-siege/" style="--c:#ffd35c">
+      <img class="cov" src="../shared/covers/siege.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Sandblade Siege<small>ARMY FLOOD · HQ</small></h2>
+      <p>A horde 400,000 strong pours in through its portals and charges your gate, bigger every level, and now and then a giant stomps in. Aim a cannon of riders through ×20 and ×999 gates and mow them down one for one, in 3D.</p>
+      <span class="go">Play Sandblade Siege HQ</span>
+    </a>
+    <a class="card" href="./chopper-cave/" style="--c:#00e5ff">
+      <img class="cov" src="../shared/covers/chopper.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Chopper Cave<small>CAVE FLYER · HQ</small></h2>
+      <p>Fly a glowing helicopter through a neon cave as far as you can. Grab a Shield, Wide Cave or Slow-Mo, and dive through portals into Hyperspace, a synthwave bonus world. Best played with the phone sideways.</p>
+      <span class="go">Play Chopper Cave HQ</span>
+    </a>
+    <a class="card" href="./iron-sector/" style="--c:#00e5ff">
+      <img class="cov" src="../shared/covers/iron.webp" alt="" width="640" height="360" loading="lazy" decoding="async">
+      <h2>Iron Sector<small>SURVIVAL SHOOTER · HQ</small></h2>
+      <p>Hold a neon-lit district at night against waves of riflemen, rooftop snipers and juggernauts. Buy weapons and attachments, call in airstrikes. Prefer daylight? Switch to Classic in Settings.</p>
+      <span class="go">Play Iron Sector HQ</span>
+    </a>
   </div>
-  <p class="foot">Looking for the original versions? They're still here, unchanged: <a href="../wakeglow/">Wakeglow</a>.</p>
+  <p class="foot">Looking for the original versions? They're all still here, unchanged, in the <a href="../">main Night Arcade</a>.</p>
 </main>
 </body>
 </html>
