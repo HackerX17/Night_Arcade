@@ -1,0 +1,2073 @@
+<meta charset="utf-8">
+<script src="../kit/hqgfx.js" data-game="siege"></script>
+<title>Sandblade Siege HQ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05002a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Jost:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one full-screen 3D view of the fortress (cannon at the bottom, horde at the top); HUD bar on top, menus as bottom overlays.
+   Neon night look shared with Sandblade and Skyline Leap; each level wears one of their colour schemes (--accent / --accent2 / --glow follow it). */
+:root {
+  --bg: #05002a;
+  --cream: #f3f0ff;
+  --accent: #00e5ff;
+  --accent2: #0066ff;
+  --glow: #ff2bd6;
+  --blue: #2b8cff;
+  --ember: #ff2e4d;
+  --gold: #ffd23f;
+  --display: "Audiowide", "Arial Black", system-ui, sans-serif;
+  --body: "Jost", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: var(--bg); color: var(--cream); font-family: var(--body);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  touch-action: none; overscroll-behavior: none;
+}
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+.hud {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 5; pointer-events: none;
+  display: flex; flex-direction: column; gap: 6px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(4, 0, 24, .9);
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lvl { font-family: var(--display); font-size: 18px; letter-spacing: .04em; text-align: center; color: #fff; text-shadow: 0 0 8px var(--accent), 0 0 20px var(--accent); }
+.lvl small { display: block; font-family: var(--body); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--cream); text-shadow: 0 1px 6px rgba(4,0,24,.9); opacity: .92; }
+.side { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.side.r { align-items: flex-end; }
+.side span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; opacity: .9; }
+.side strong { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; }
+.side.l strong { color: #bfe0ff; text-shadow: 0 0 10px #2b8cff, 0 0 22px rgba(43,140,255,.6); }
+.side.r strong { color: #ffc4cc; text-shadow: 0 0 10px #ff2e4d, 0 0 22px rgba(255,46,77,.6); }
+.bar { height: 10px; border-radius: 99px; background: rgba(255, 46, 77, .9); overflow: hidden; box-shadow: 0 0 12px rgba(255,46,77,.55); }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #1f5bff, #00d5ff); box-shadow: 0 0 10px #00d5ff; }
+.iconbtn {
+  pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(243,240,255,.5);
+  background: rgba(10,4,40,.6); color: var(--cream); cursor: pointer; display: inline-grid; place-items: center; padding: 0; flex: none;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: 0 0 10px rgba(0,0,0,.4), 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.iconbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.iconbtn[aria-pressed="true"] { color: #ff8fa8; border-color: rgba(255,143,168,.6); }
+.row .bar { flex: 1; }
+/* wide screens: the balance bar sits under "Your army" so the arena and the horde stay clear */
+@media (min-aspect-ratio: 1/1) { .row .bar { flex: 0 1 300px; margin-right: auto; } .side strong { font-size: 30px; } #hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 15vh); } }   /* wide: the hint sits above the cannon, not on it */
+.iconbtn:focus-visible, .cta:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.overlay {
+  position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  text-align: center; gap: 14px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7vh);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(to top, rgba(5,0,30,.9), rgba(5,0,30,0) 62%);
+}
+.logo { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 7vh); z-index: 11; pointer-events: none; text-align: center;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.logo h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(36px, 11vw, 84px); letter-spacing: .06em; line-height: 1.05;
+  color: #eafcff; text-shadow: 0 0 6px var(--accent), 0 0 22px var(--accent), 0 0 44px var(--glow); }
+.logo p { margin: 10px 0 0; font-size: 15px; letter-spacing: .5em; padding-left: .5em; text-transform: uppercase; font-weight: 700; color: #fff; text-shadow: 0 0 10px var(--glow), 0 0 22px var(--glow); }
+.how { max-width: 34ch; font-size: 16px; line-height: 1.5; text-wrap: pretty; text-shadow: 0 1px 6px rgba(4,0,24,.9);
+  background: rgba(8,4,36,.55); border: 1px solid rgba(255,255,255,.1); padding: 10px 16px; border-radius: 16px; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.how b { color: var(--accent); font-weight: 700; }
+.cta { font: 800 18px var(--body); letter-spacing: .12em; text-transform: uppercase; color: #fff; border: 0; border-radius: 999px; padding: 16px 44px; cursor: pointer;
+  background: linear-gradient(90deg, #ff2bd6, #8a2bff 55%, #00c2ff); box-shadow: 0 0 18px rgba(255,43,214,.7), 0 0 36px rgba(0,194,255,.45), inset 0 1px 0 rgba(255,255,255,.35); }
+.sub { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; opacity: .92; font-variant-numeric: tabular-nums; }
+.sub .pal { display: block; margin-top: 4px; color: var(--accent); text-shadow: 0 0 10px var(--accent); }
+.result h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(28px, 8.5vw, 48px); letter-spacing: .04em; color: #fff; text-shadow: 0 0 10px var(--gold), 0 0 28px var(--gold); }
+.result p { margin: 0; font-size: 17px; }
+.result strong { font-family: var(--display); font-weight: 400; font-size: 30px; font-variant-numeric: tabular-nums; color: #bfe0ff; text-shadow: 0 0 10px #2b8cff; }
+.stars { font-size: 44px; letter-spacing: .12em; color: var(--gold); text-shadow: 0 0 14px rgba(255,210,63,.9), 0 0 30px rgba(255,210,63,.5); line-height: 1; }
+.stars .off { color: rgba(243,240,255,.22); text-shadow: none; }
+.cta.ghost { background: rgba(10,4,40,.62); box-shadow: inset 0 0 0 2px rgba(255,255,255,.32); font-size: 14px; padding: 12px 32px; }
+#banner { position: fixed; left: 0; right: 0; top: 30%; z-index: 6; pointer-events: none; text-align: center; font: 400 clamp(36px, 11.5vw, 80px)/1.05 var(--display);
+  letter-spacing: .02em; color: #fff; opacity: 0; text-shadow: 0 0 8px var(--accent), 0 0 26px var(--accent), 0 0 54px var(--glow); }
+#banner small { display: block; font: 700 .3em var(--body); letter-spacing: .22em; text-transform: uppercase; margin-top: 10px; color: var(--cream); text-shadow: 0 0 10px var(--glow); }
+#banner.red { text-shadow: 0 0 8px #ff2e4d, 0 0 26px #ff2e4d, 0 0 54px #ff2bd6; }
+#banner.gold { text-shadow: 0 0 8px var(--gold), 0 0 26px #ff9f1a, 0 0 54px #ff2bd6; }
+#labels { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+body:has(.overlay.result:not([hidden])) #labels { visibility: hidden; }   /* the army and horde tags step out from behind the pause and result screens */
+#labels div { position: absolute; left: 0; top: 0; font: 800 15px var(--body); color: #fff; white-space: nowrap; -webkit-text-stroke: 3px rgba(2,8,40,.85); paint-order: stroke fill; text-shadow: 0 0 10px #00d5ff; will-change: transform, opacity; }
+#labels div.gold { color: var(--gold); -webkit-text-stroke-color: rgba(60,30,0,.9); text-shadow: 0 0 12px #ff9f1a; font-size: 19px; }
+#labels div.tag { font-family: var(--display); font-weight: 400; font-size: 14px; padding: 3px 10px; border-radius: 99px; background: rgba(16,60,190,.88); -webkit-text-stroke: 0; color: #fff; text-shadow: none; box-shadow: 0 0 12px rgba(43,140,255,.85), inset 0 0 0 1px rgba(160,210,255,.6); }
+#labels div.tag.giant { font-size: 16px; padding: 4px 12px; background: rgba(110,0,28,.94); box-shadow: 0 0 18px rgba(255,46,77,.95), inset 0 0 0 1px rgba(255,170,180,.75); }
+#labels div.tag.red { background: rgba(176,16,44,.9); box-shadow: 0 0 12px rgba(255,46,77,.85), inset 0 0 0 1px rgba(255,170,180,.6); }
+#hint { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + max(5vh, 58px)); z-index: 6; pointer-events: none; text-align: center;
+  font: 700 14px var(--body); letter-spacing: .24em; text-transform: uppercase; color: #fff; text-shadow: 0 0 8px var(--accent), 0 1px 6px rgba(4,0,24,.9); transition: opacity .6s; }
+#flash { position: fixed; inset: 0; z-index: 7; pointer-events: none; background: #eafcff; opacity: 0; }
+#hurt { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 90% 60% at 50% 100%, rgba(255, 30, 60, .62), rgba(255, 30, 60, 0) 70%); }
+#gate { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 5; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 14px; border-radius: 99px; background: rgba(10, 4, 40, .66); border: 1px solid rgba(255,255,255,.14); color: var(--cream);
+  font: 800 12px var(--body); letter-spacing: .16em; text-transform: uppercase; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#gate i { display: block; width: 96px; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+#gate b { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, #5dff2a, #00ffa8); box-shadow: 0 0 8px #5dff2a; transition: width .25s; }
+#gate.low b { background: linear-gradient(90deg, #ffb03a, #ff2e4d); box-shadow: 0 0 8px #ff2e4d; }
+#lose h2 { text-shadow: 0 0 10px #ff2e4d, 0 0 28px #ff2e4d; }
+.cta.music { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; padding: 10px 22px; }
+.cta.music .note { width: 16px; height: 16px; }
+/* short screens (phones on their side): a smaller title and tighter menus so nothing overlaps */
+@media (max-height: 500px) {
+  .logo { top: calc(env(safe-area-inset-top, 0px) + 10px); }
+  .logo h1 { font-size: clamp(28px, 10vh, 44px); }
+  .logo p { margin-top: 4px; font-size: 12px; }
+  .overlay { gap: 8px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  .how { max-width: 60ch; font-size: 14px; line-height: 1.4; }
+  .cta { padding: 12px 38px; font-size: 16px; }
+  .result h2 { font-size: clamp(22px, 8vh, 34px); }
+  .result strong { font-size: 24px; }
+  #banner { top: 24%; font-size: clamp(28px, 12vh, 52px); }
+}
+/* phones on their side: the how-to on the left and the buttons on the right, both below the title */
+@media (max-height: 500px) and (min-aspect-ratio: 4/3) {
+  #menu { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 350px); justify-content: center; align-content: end; column-gap: 24px; row-gap: 8px;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 84px); }
+  #menu .how { grid-column: 1; grid-row: 1 / span 4; align-self: center; max-width: none; font-size: 13px; }
+  #menu > :not(.how) { grid-column: 2; justify-self: center; }
+}
+/* level select: a grid of every level you have reached, coloured by its palette */
+.lvgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 10px; width: min(600px, 100%); max-height: min(56vh, 520px); overflow-y: auto; padding: 6px; overscroll-behavior: contain; }
+#levels { background: radial-gradient(ellipse at 50% 40%, rgba(12,4,48,.9), rgba(4,0,22,.96)); }
+.lvtile { --c: var(--accent); min-height: 72px; display: grid; place-content: center; gap: 6px; border-radius: 14px; cursor: pointer; color: #fff; background: rgba(14,6,52,.92); border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 -3px 0 var(--c); font: 400 24px/1 var(--display); font-variant-numeric: tabular-nums; transition: transform .15s ease; }
+.lvtile small { font: 700 11px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: #ffd23f; }
+.lvtile:hover { transform: translateY(-2px); } .lvtile:active { transform: translateY(1px); }
+.lvtile:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
+.lvtile.cur { box-shadow: inset 0 0 0 2px var(--c), inset 0 -3px 0 var(--c); }
+.lvtile[disabled] { opacity: .32; cursor: default; box-shadow: none; } .lvtile[disabled] small { color: var(--cream); }
+@media (prefers-reduced-motion: reduce) { .lvtile { transition: none; } .lvtile:hover, .lvtile:active { transform: none; } }
+</style>
+
+<div id="stage"></div>
+<div id="labels"></div>
+<div id="flash"></div>
+<div id="banner"></div>
+<div id="hint" hidden>◀ Drag to aim ▶</div>
+<div id="hurt"></div>
+<div id="gate" hidden><span>Gate</span><i><b id="gateBar"></b></i></div>
+
+<div class="hud" id="hud" hidden>
+  <div class="row">
+    <div class="side l"><span>Your army</span><strong id="blueN">0</strong></div>
+    <div class="lvl" id="lvl">Level 1</div>
+    <div class="side r"><span>Horde</span><strong id="redN">0</strong></div>
+  </div>
+  <div class="row"><div class="bar"><i id="bar"></i></div><button class="iconbtn" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg></button><button class="iconbtn" id="mute" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button></div>
+</div>
+
+<div class="logo" id="logo"><h1>Sandblade</h1><p>Siege</p></div>
+
+<div class="overlay" id="menu">
+  <div class="how"><b>Drag</b> to aim the cannon. Riders who run through a gate multiply, and every rider takes one of the horde down: it's one for one. Riders from the <b>big gates</b> plow through several. The horde pours in through its portals and charges your gate, and now and then a <b>giant</b> stomps in that takes a flood of riders to bring down. Crush them before they get inside the walls.</div>
+  <button class="cta" id="play">Fire</button>
+  <button class="cta ghost" id="levelsBtn">Levels</button>
+  <button class="cta ghost music" data-am-open><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z" fill="currentColor"/></svg>Music &amp; sound</button>
+  <div class="sub" id="menuLvl"></div>
+</div>
+
+<div class="overlay result" id="levels" hidden>
+  <h2>Levels</h2>
+  <div class="lvgrid" id="lvGrid" role="group" aria-label="Choose a level"></div>
+  <button class="cta ghost" id="levelsBack">Back</button>
+</div>
+<div class="overlay result" id="lose" hidden>
+  <h2>Overrun</h2>
+  <p>The horde broke through your gate.</p>
+  <div class="sub" id="loseSub"></div>
+  <button class="cta" id="retry">Try again</button>
+  <button class="cta ghost" id="loseHome">Main menu</button>
+  <button class="cta ghost music" data-am-open><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z" fill="currentColor"/></svg>Music &amp; sound</button>
+</div>
+<div class="overlay result" id="pauseMenu" hidden>
+  <h2>Paused</h2>
+  <button class="cta" id="resume">Resume</button>
+  <button class="cta ghost" id="restart">Restart level</button>
+  <button class="cta ghost" id="pauseHome">Main menu</button>
+  <button class="cta ghost music" data-am-open><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z" fill="currentColor"/></svg>Music &amp; sound</button>
+</div>
+
+<div class="overlay result" id="win" hidden>
+  <div class="stars" id="stars"></div>
+  <h2 id="winTitle">Total domination</h2>
+  <p><strong id="winCount">0</strong> riders standing</p>
+  <div class="sub" id="winSub"></div>
+  <button class="cta" id="next">Next level</button>
+  <button class="cta ghost" id="again">Replay level</button>
+  <button class="cta ghost" id="winHome">Main menu</button>
+  <button class="cta ghost music" data-am-open><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z" fill="currentColor"/></svg>Music &amp; sound</button>
+</div>
+
+<!-- arcade-music:start · generated from shared/arcade-music.html by tools/sync-music.py; edit that file, then run the script -->
+<style>
+#am-root[hidden], #am-root .am-hide { display: none !important; }
+#am-root { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(4, 5, 10, .58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3f5fb; text-align: left;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); touch-action: none; }
+#am-root #am-sheet { width: min(520px, 100%); max-height: min(90vh, 700px); display: flex; flex-direction: column; gap: 12px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  background: #15171f; border: 1px solid rgba(255, 255, 255, .12); border-bottom: 0; border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .55); padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 600px) and (min-height: 520px) { #am-root { align-items: center; } #am-root #am-sheet { border-radius: 20px; border-bottom: 1px solid rgba(255, 255, 255, .12); } }
+/* phones on their side: two columns (player on the left, songs on the right) so everything fits the short screen */
+@media (min-width: 600px) and (max-height: 519px) {
+  #am-root { align-items: center; }
+  #am-root #am-sheet { width: min(780px, 100%); max-height: calc(100vh - 16px); border-radius: 18px; border-bottom: 1px solid rgba(255, 255, 255, .12);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; gap: 8px 18px; padding: 12px 16px; }
+  #am-root .am-head { grid-column: 1 / -1; }
+  #am-root .am-sound { grid-column: 1; grid-row: 2; }
+  #am-root .am-apps { grid-column: 1; grid-row: 3 / 5; align-self: start; }
+  #am-root .am-note { grid-column: 1; grid-row: 5; align-self: end; }
+  #am-root .am-files-h { grid-column: 2; grid-row: 2; }
+  #am-root .am-now { grid-column: 2; grid-row: 3; align-self: start; padding: 10px; gap: 8px; }
+  #am-root #am-list { grid-column: 2; grid-row: 4; min-height: 64px; max-height: none; }
+  #am-root .am-foot { grid-column: 2; grid-row: 5; }
+}
+#am-root * { box-sizing: border-box; }
+#am-root button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#am-root button:focus-visible, #am-root input:focus-visible + span, #am-root label:focus-within { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#am-root .am-head h2 { margin: 0; font: 700 20px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .01em; }
+#am-root .am-icon { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
+  display: inline-grid; place-items: center; padding: 0; flex: none; }
+#am-root .am-icon svg { width: 18px; height: 18px; fill: currentColor; }
+#am-root .am-icon[aria-pressed="true"] { background: #8fb8ff; color: #0b1020; border-color: #8fb8ff; }
+#am-root .am-note { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .66); }
+#am-root .am-now { flex: none; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+#am-root #am-np { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 21px; }
+#am-root #am-np small { display: block; font-weight: 500; font-size: 12px; color: rgba(243, 245, 251, .6); }
+#am-root .am-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+#am-root .am-bar i { display: block; height: 100%; width: 0; background: #8fb8ff; }
+#am-root .am-ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+#am-root .am-ctrls .am-big { width: 52px; height: 52px; background: #f3f5fb; color: #0b1020; border: 0; }
+#am-root .am-ctrls .am-big svg { width: 22px; height: 22px; }
+#am-root .am-vol { margin-left: auto; flex: 1 1 72px; max-width: 200px; display: flex; align-items: center; gap: 6px; color: rgba(243, 245, 251, .7); }
+#am-root .am-vol svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+#am-root .am-vol input { flex: 1; width: 100%; min-width: 0; margin: 0; accent-color: #8fb8ff; }
+#am-root #am-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  min-height: 104px; flex: 1 0 auto; max-height: 40vh; border-top: 1px solid rgba(255, 255, 255, .08); }
+#am-root #am-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+#am-root .am-track { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 11px 4px; display: flex; align-items: center; gap: 10px; }
+#am-root .am-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#am-root .am-track i { flex: none; width: 18px; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; color: rgba(243, 245, 251, .45); font-style: normal; font-size: 12px; }
+#am-root .am-track i b { width: 3px; background: #8fb8ff; border-radius: 1px; height: 30%; }
+#am-root .am-on .am-track { color: #b8d0ff; font-weight: 700; }
+#am-root .am-playing .am-track i b { animation: am-eq .9s ease-in-out infinite alternate; }
+#am-root .am-playing .am-track i b:nth-child(2) { animation-delay: -.3s; } #am-root .am-playing .am-track i b:nth-child(3) { animation-delay: -.6s; }
+@keyframes am-eq { from { height: 25%; } to { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { #am-root .am-playing .am-track i b { animation: none; height: 70%; } }
+#am-root .am-del { background: none; border: 0; width: 40px; height: 40px; border-radius: 50%; color: rgba(243, 245, 251, .5); }
+#am-root .am-del:hover { color: #ff9b8f; background: rgba(255, 255, 255, .06); }
+#am-root #am-list li.am-empty { display: block; padding: 14px 4px; color: rgba(243, 245, 251, .7); font-size: 14px; line-height: 1.45; }
+#am-root .am-empty b { color: #f3f5fb; }
+#am-root .am-ctrls .am-big.am-pulse { animation: am-pulse 1.1s ease-in-out infinite; }
+@keyframes am-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(143, 184, 255, .75); } 50% { box-shadow: 0 0 0 12px rgba(143, 184, 255, 0); } }
+#am-root .am-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#am-root .am-add { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 999px; background: #8fb8ff; color: #0b1020; font-weight: 700; cursor: pointer; }
+#am-root .am-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }   /* the tap lands on the real file input */
+#am-root #am-msg { font-size: 13px; color: rgba(243, 245, 251, .7); flex: 1; min-width: 140px; }
+#am-root .am-apps { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; flex: none; border-radius: 14px; background: linear-gradient(135deg, rgba(143, 184, 255, .18), rgba(255, 255, 255, .04)); border: 1px solid rgba(143, 184, 255, .32); }
+#am-root .am-apps h3, #am-root .am-files-h { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-appbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+#am-root .am-app { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 999px;
+  background: #f3f5fb; color: #0b1020; font-weight: 700; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+#am-root .am-app:first-child { background: #8fb8ff; }
+#am-root .am-app svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+#am-root .am-app:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+#am-root .am-tip { margin: 0; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-sound { display: flex; flex-direction: column; gap: 10px; flex: none; }
+#am-root .am-sound h3 { margin: 0; font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(243, 245, 251, .78); }
+#am-root .am-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+#am-root .am-seg button { flex: 1 1 0; min-width: 0; border: 0; border-radius: 999px; padding: 9px 6px; background: none; font-weight: 700; color: rgba(243, 245, 251, .78); white-space: nowrap; }
+#am-root .am-seg button[aria-checked="true"] { background: #8fb8ff; color: #0b1020; }
+#am-root .am-gm { display: flex; align-items: center; gap: 12px; font-size: 13px; color: rgba(243, 245, 251, .72); }
+#am-root .am-gm .am-vol { margin-left: auto; }
+#am-root .am-fx { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
+#am-root .am-switch { position: relative; width: 52px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .2); }
+#am-root .am-switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #f3f5fb; transition: transform .15s; }
+#am-root .am-switch[aria-checked="true"] { background: #8fb8ff; }
+#am-root .am-switch[aria-checked="true"] i { transform: translateX(22px); }
+/* your own music only shows when it's the music you picked */
+#am-root .am-notmine .am-apps, #am-root .am-notmine .am-files-h, #am-root .am-notmine .am-note, #am-root .am-notmine .am-now, #am-root .am-notmine #am-list, #am-root .am-notmine .am-foot { display: none; }
+.pad-focus { outline: 3px solid #00f0ff !important; outline-offset: 3px !important; box-shadow: 0 0 0 6px rgba(0, 240, 255, .25), 0 0 22px rgba(0, 240, 255, .55) !important; }
+</style>
+<div id="am-root" hidden role="dialog" aria-modal="true" aria-labelledby="am-title">
+  <div id="am-sheet">
+    <div class="am-head"><h2 id="am-title">Music &amp; sound</h2><button class="am-icon" id="am-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></div>
+    <section class="am-sound" aria-labelledby="am-sound-h">
+      <h3 id="am-sound-h">Music</h3>
+      <div class="am-seg" role="radiogroup" aria-labelledby="am-sound-h">
+        <button type="button" role="radio" data-src="game" aria-checked="true">Game music</button>
+        <button type="button" role="radio" data-src="my" aria-checked="false">My music</button>
+        <button type="button" role="radio" data-src="off" aria-checked="false">Off</button>
+      </div>
+      <div class="am-gm" id="am-gm"><span id="am-style"></span><label class="am-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-gvol" min="0" max="100" step="1" aria-label="Game music volume"></label></div>
+      <div class="am-fx"><span id="am-sfx-l">Sound effects</span><button type="button" class="am-switch" id="am-sfx" role="switch" aria-checked="true" aria-labelledby="am-sfx-l"><i></i></button></div>
+    </section>
+    <section class="am-apps" aria-labelledby="am-apps-h">
+      <h3 id="am-apps-h">Play from your music app</h3>
+      <div class="am-appbtns" id="am-apps"></div>
+      <p class="am-tip" id="am-tip">Start a song there, then come back: it keeps playing under the game.</p>
+    </section>
+    <h3 class="am-files-h">Or play music files</h3>
+    <p class="am-note">Songs saved as files on this device. They stay in this browser, never uploaded.</p>
+    <div class="am-now">
+      <div id="am-np">Nothing playing</div>
+      <div class="am-bar"><i id="am-prog"></i></div>
+      <div class="am-ctrls">
+        <button class="am-icon" id="am-prev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z"/></svg></button>
+        <button class="am-icon am-big" id="am-play" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path id="am-play-ico" d="M8 5v14l11-7z"/></svg></button>
+        <button class="am-icon" id="am-next" type="button" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+        <button class="am-icon" id="am-shuf" type="button" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M14.8 4H20v5.2l-1.9-1.9-3.4 3.4-1.4-1.4 3.4-3.4zM4 5.4 5.4 4 20 18.6V14h0l-1.9 1.9-3.3-3.3 1.4-1.4 3.3 3.3L20 14v6h-5.2l1.9-1.9L4 5.4zM9.9 13.5l1.4 1.4L5.4 20.8 4 19.4z"/></svg></button>
+        <label class="am-vol" id="am-volwrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><input type="range" id="am-volume" min="0" max="100" step="1" aria-label="Music volume"></label>
+      </div>
+    </div>
+    <ul id="am-list" aria-label="Your songs"></ul>
+    <div class="am-foot"><label class="am-add" tabindex="0">+ Add music files<input type="file" id="am-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm" multiple></label><span id="am-msg" role="status" aria-live="polite"></span></div>
+  </div>
+</div>
+<script>
+// players who ask their system for reduced motion get gentle screen shake and flashes in every game
+window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
+// My music: play your own songs while any arcade game runs. Songs live in IndexedDB (shared by every page on the same site),
+// settings in localStorage; when you move to another game, the music picks up again on your first tap there.
+(() => {
+  "use strict";
+  const KEY = "arcade-music", $ = (id) => document.getElementById(id);
+  const root = $("am-root"), list = $("am-list"), msgEl = $("am-msg"), playBtn = $("am-play"), playIco = $("am-play-ico");
+  const PLAY = "M8 5v14l11-7z", PAUSE = "M6 5h4v14H6zm8 0h4v14h-4z";
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const st = Object.assign({ volume: 0.8, shuffle: false, id: null, playing: false, time: 0 }, read());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage blocked */ } };
+  // Music & sound: which music plays (the game's own, yours, or none) and whether the games play their sound effects; shared by every game
+  const SKEY = "arcade-sound";
+  const scfg = Object.assign({ source: st.playing ? "my" : "game", sfx: true, vol: 0.7 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+  const ssave = () => { try { localStorage.setItem(SKEY, JSON.stringify(scfg)); } catch (e) { /* storage blocked */ } };
+  if (!["game", "my", "off"].includes(scfg.source)) { scfg.source = st.id ? "my" : "game"; ssave(); }   // repair a setting an older version could save wrongly
+  let db = null, tracks = [], cur = -1, opener = null, msgT = 0;
+  // ---------- storage ----------
+  const idb = (mode, fn) => dbReady.then(() => new Promise((res) => {
+    if (!db) return res(null);
+    try { const tx = db.transaction("tracks", mode), out = fn(tx.objectStore("tracks")); tx.oncomplete = () => res(out && "result" in out ? out.result : true); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); }
+  }));
+  const openDB = () => new Promise((res) => {
+    try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore("tracks", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null); }
+    catch (e) { res(null); }
+  });
+  const dbReady = openDB().then((d) => { db = d; });
+  // ---------- players ----------
+  // Songs play through an <audio> element. If a page won't stream a local file that way (some embedded views block it),
+  // the song is decoded and played with Web Audio instead.
+  class WebAudioPlayer extends EventTarget {
+    constructor() {
+      super(); const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC(); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+      this.buf = null; this.node = null; this.t0 = 0; this.off = 0; this.paused = true; this.ended = false; this.ready = Promise.resolve(); this.timer = 0;
+    }
+    get duration() { return this.buf ? this.buf.duration : NaN; }
+    get currentTime() { return this.paused || !this.buf ? this.off : Math.min(this.buf.duration, this.off + this.ctx.currentTime - this.t0); }
+    set currentTime(x) { const was = !this.paused; this.halt(); this.off = Math.max(0, +x || 0); if (was) this.run(); }
+    get volume() { return this.gain.gain.value; }
+    set volume(v) { this.gain.gain.value = v; }
+    load(blob) {
+      this.pause(); this.buf = null; this.off = 0; this.ended = false;
+      const my = this.ready = blob.arrayBuffer()
+        .then((data) => new Promise((res, rej) => this.ctx.decodeAudioData(data, res, rej)))
+        .then((buf) => { if (this.ready === my) { this.buf = buf; this.dispatchEvent(new Event("loadedmetadata")); } });
+      my.catch(() => { if (this.ready === my) this.dispatchEvent(new Event("error")); });
+      return my;
+    }
+    async play() {
+      await this.ready;
+      if (!this.buf) throw new DOMException("No song loaded", "NotSupportedError");
+      if (this.ctx.state !== "running") {
+        await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+        if (this.ctx.state !== "running") throw new DOMException("Sound needs a tap", "NotAllowedError");
+      }
+      if (!this.paused) return;
+      this.paused = false; this.ended = false; this.run(); this.dispatchEvent(new Event("play"));
+    }
+    pause() { if (this.paused) return; this.off = this.currentTime; this.halt(); this.paused = true; this.dispatchEvent(new Event("pause")); }
+    run() {
+      const n = this.ctx.createBufferSource(); n.buffer = this.buf; n.connect(this.gain);
+      n.onended = () => { if (n !== this.node) return; this.halt(); this.paused = true; this.off = 0; this.ended = true; this.dispatchEvent(new Event("pause")); this.dispatchEvent(new Event("ended")); };
+      this.t0 = this.ctx.currentTime; n.start(0, Math.min(this.off, Math.max(0, this.buf.duration - 0.05))); this.node = n;
+      clearInterval(this.timer); this.timer = setInterval(() => this.dispatchEvent(new Event("timeupdate")), 500);
+    }
+    halt() { clearInterval(this.timer); const n = this.node; this.node = null; if (n) { n.onended = null; try { n.stop(); } catch (e) { /* already stopped */ } } }
+  }
+  const el = new Audio(); el.preload = "auto";
+  let out = el, wa = null, quiet = false, leaving = false, unlocked = false, wantPlay = false;
+  const urls = new Map(), urlOf = (t) => { if (!urls.has(t.id)) urls.set(t.id, URL.createObjectURL(t.blob)); return urls.get(t.id); };
+  // ---------- music apps: a web page can't reach the phone's music library, but it can open the music app itself ----------
+  const UA = navigator.userAgent || "", IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), ANDROID = /Android/i.test(UA);
+  const intent = (path, scheme, pkg, fallback) => `intent://${path}#Intent;scheme=${scheme};package=${pkg};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+  const APPS = IOS ? [["Apple Music", "music://"], ["Spotify", "spotify://"], ["YouTube Music", "https://music.youtube.com/", 1]]
+    : ANDROID ? [["YouTube Music", intent("music.youtube.com/", "https", "com.google.android.apps.youtube.music", "https://music.youtube.com/")],
+      ["Spotify", intent("open", "spotify", "com.spotify.music", "https://open.spotify.com/")],
+      ["Apple Music", intent("music.apple.com/", "https", "com.apple.android.music", "https://music.apple.com/")]]
+    : [["Spotify", "https://open.spotify.com/", 1], ["Apple Music", "https://music.apple.com/", 1], ["YouTube Music", "https://music.youtube.com/", 1]];
+  const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>';
+  $("am-apps").innerHTML = APPS.map(([name, href, tab]) => `<a class="am-app" href="${href}"${tab ? ' target="_blank" rel="noopener"' : ""}>${NOTE}${name}</a>`).join("");
+  if (!IOS && !ANDROID) $("am-tip").textContent = "Opens the web player in a new tab. Start a song there, then come back here to play.";
+  // iPhone: until you play your own songs, the games' sounds mix with music from other apps instead of stopping it
+  const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* not supported */ } };
+  session("ambient");
+  // ---------- ui ----------
+  const say = (t, ms = 7000) => { msgEl.textContent = t; clearTimeout(msgT); if (t) msgT = setTimeout(() => { msgEl.textContent = ""; }, ms); };
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const isPlaying = () => !out.paused && !quiet && cur >= 0;
+  function render() {
+    const playing = isPlaying();
+    playIco.setAttribute("d", playing ? PAUSE : PLAY); playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+    $("am-shuf").setAttribute("aria-pressed", String(st.shuffle));
+    const t = tracks[cur];
+    $("am-np").innerHTML = t ? `${esc(t.name)}<small>${playing ? "Playing" : "Paused"} · song ${cur + 1} of ${tracks.length}</small>` : tracks.length ? `Ready<small>${tracks.length} song${tracks.length === 1 ? "" : "s"} · press play</small>` : "Nothing playing<small>Add music files to play them here</small>";
+    if (!tracks.length) {
+      list.innerHTML = `<li class="am-empty"><b>No music files yet.</b> ${IOS ? "On iPhone, “Add music files” opens the Files app, so it only finds songs saved there as files (MP3 or M4A). Songs in Apple Music or Spotify are copy-protected and can’t be added to a game: play them with the buttons above instead." : ANDROID ? "“Add music files” lets you pick songs saved on your phone (MP3, M4A and more). Songs in Spotify or YouTube Music can’t be added to a game: play them with the buttons above instead." : "“Add music files” lets you pick songs from this computer, such as MP3 or M4A files."}</li>`;
+      return;
+    }
+    list.innerHTML = tracks.map((tr, i) => `<li class="${i === cur ? "am-on" : ""} ${i === cur && playing ? "am-playing" : ""}"><button class="am-track" type="button" data-i="${i}"><i aria-hidden="true">${i === cur ? "<b></b><b></b><b></b>" : i + 1}</i><span>${esc(tr.name)}</span></button><button class="am-del" type="button" data-del="${i}" aria-label="Remove ${esc(tr.name)}">✕</button></li>`).join("");
+  }
+  function emit() { window.dispatchEvent(new CustomEvent("arcademusic", { detail: { playing: isPlaying() } })); }
+  function media(t) {
+    if (!("mediaSession" in navigator)) return;
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: "My music", album: document.title }); } catch (e) { /* not supported */ }
+  }
+  // ---------- playback ----------
+  function loadTrack(t) { if (out === el) el.src = urlOf(t); else wa.load(t.blob); }
+  function start() {
+    quiet = false; wantPlay = true; session("playback");
+    if (cur >= 0 && out === el && (!el.getAttribute("src") || el.src === SILENCE)) loadTrack(tracks[cur]);   // never "play" an empty player
+    const p = out.play();
+    if (p && p.catch) p.catch((err) => {
+      if (err && err.name === "NotAllowedError") { playBtn.classList.add("am-pulse"); say("Tap ▶ to start the music.", 15000); }
+      render();
+    });
+  }
+  function playIndex(i, at = 0) {
+    if (!tracks.length) return;
+    cur = ((i % tracks.length) + tracks.length) % tracks.length; const t = tracks[cur];
+    quiet = false; loadTrack(t); out.volume = st.volume; st.id = t.id; st.time = at; save();
+    if (at > 0) out.addEventListener("loadedmetadata", () => { try { out.currentTime = Math.min(at, (out.duration || at) - 1); } catch (e) { /* not seekable */ } }, { once: true });
+    start(); media(t); render();
+  }
+  const pickNext = () => (st.shuffle && tracks.length > 1 ? (cur + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : cur + 1);
+  function toggle() {
+    if (!tracks.length) { say("Add some songs first."); return; }
+    if (cur < 0) return playIndex(0);
+    if (quiet) return playIndex(cur, st.time);
+    if (!out.paused) { wantPlay = false; return out.pause(); }
+    const loaded = out === el ? !!el.getAttribute("src") : !!wa.buf;
+    if (!loaded || (!out.currentTime && st.time > 1)) return playIndex(cur, st.time);   // pick up where you left off
+    start();
+  }
+  const next = () => tracks.length && playIndex(pickNext());
+  const prev = () => { if (!tracks.length) return; if (out.currentTime > 3) out.currentTime = 0; else playIndex(cur - 1); };
+  // the <audio> element couldn't play this song: decode it with Web Audio instead, and keep doing that if it works
+  function tryWebAudio() {
+    const t = tracks[cur]; if (!t || !(window.AudioContext || window.webkitAudioContext)) return false;
+    if (!wa) { try { wa = new WebAudioPlayer(); } catch (e) { return false; } hook(wa); }
+    wa.volume = st.volume;
+    wa.load(t.blob).then(() => { if (tracks[cur] !== t) return; el.removeAttribute("src"); out = wa; st.wa = true; save(); if (wantPlay) start(); render(); },
+      () => { if (tracks[cur] !== t) return; say(`Couldn't play “${t.name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900); });
+    return true;
+  }
+  let lastSave = 0;
+  function hook(p) {
+    p.addEventListener("play", (e) => { if (e.target !== out || quiet) return; if (scfg.source !== "my") setSource("my"); playBtn.classList.remove("am-pulse"); if (msgEl.textContent.startsWith("Tap ▶")) say(""); st.playing = true; save(); render(); emit(); });
+    p.addEventListener("pause", (e) => { if (e.target !== out || quiet || leaving) return; if (!out.ended) { st.playing = false; st.time = out.currentTime; save(); session(mrunning ? "playback" : "ambient"); } render(); emit(); });
+    p.addEventListener("ended", (e) => { if (e.target === out && !quiet) next(); });
+    p.addEventListener("timeupdate", (e) => {
+      if (e.target !== out || quiet) return;
+      if (out.duration) $("am-prog").style.width = `${(out.currentTime / out.duration) * 100}%`;
+      const now = Date.now(); if (now - lastSave > 3000) { lastSave = now; st.time = out.currentTime; save(); }
+    });
+    p.addEventListener("error", (e) => {
+      if (e.target !== out || quiet || cur < 0) return;
+      if (out === el && tryWebAudio()) return;
+      say(`Couldn't play “${tracks[cur].name}”. MP3 and M4A files work best.`); if (tracks.length > 1) setTimeout(next, 900);
+    });
+  }
+  hook(el);
+  if (st.wa && (window.AudioContext || window.webkitAudioContext)) try { wa = new WebAudioPlayer(); hook(wa); out = wa; } catch (e) { /* stay on <audio> */ }   // this site needed Web Audio last time
+  if ("mediaSession" in navigator) for (const [a, f] of [["play", toggle], ["pause", () => { wantPlay = false; out.pause(); }], ["nexttrack", next], ["previoustrack", prev]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* unsupported action */ } }
+  // Phones only let a page start sound during a tap. Tapping "Add music files" plays a moment of silence, which unlocks the player
+  // so the first song you pick can start by itself once the file picker closes.
+  const SILENCE = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+  function unlock() {
+    if (wa) try { wa.ctx.resume(); } catch (e) { /* fine */ }
+    if (unlocked || out !== el || !el.paused) return;
+    unlocked = true; quiet = true;
+    const restore = () => { if (!quiet) return; el.pause(); if (cur >= 0) el.src = urlOf(tracks[cur]); else el.removeAttribute("src"); };
+    try { el.src = SILENCE; const p = el.play(); if (p && p.then) p.then(restore, restore); else restore(); } catch (e) { restore(); }
+  }
+  // ---------- adding and removing songs ----------
+  const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4|aif|aiff|caf)$/i;
+  $("am-file").addEventListener("change", async (e) => {
+    const files = [...e.target.files].filter((f) => (f.type || "").startsWith("audio") || AUDIO_EXT.test(f.name)); e.target.value = "";
+    if (!files.length) { say("Those files don't look like music. Pick MP3, M4A or WAV files."); return; }
+    const first = tracks.length, n = files.length, plural = n === 1 ? "" : "s", now = Date.now();
+    const added = files.map((f, i) => ({ id: now.toString(36) + i + Math.random().toString(36).slice(2, 7), name: f.name.replace(/\.[^.]+$/, "") || "Untitled", blob: f, added: now + i }));
+    tracks.push(...added); say(`Added ${n} song${plural}.`);
+    if (cur < 0 || out.paused || quiet) playIndex(first); else render();   // start straight away; saving can take a moment
+    let kept = true;
+    for (const t of added) if (!(await idb("readwrite", (s) => s.put(t)))) kept = false;
+    if (!kept) say(`Added ${n} song${plural} for this visit; ${n === 1 ? "it" : "they"} couldn't be saved for next time.`);
+  });
+  list.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.i != null) { const i = +b.dataset.i; if (i === cur && !quiet) toggle(); else playIndex(i); return; }
+    if (b.dataset.del != null) {
+      const i = +b.dataset.del, t = tracks[i]; await idb("readwrite", (s) => s.delete(t.id));
+      if (urls.has(t.id)) { URL.revokeObjectURL(urls.get(t.id)); urls.delete(t.id); }
+      tracks.splice(i, 1);
+      if (i === cur) { const was = isPlaying(); wantPlay = false; out.pause(); if (out === el) el.removeAttribute("src"); cur = -1; st.id = null; save(); if (tracks.length && was) playIndex(i); }
+      else if (i < cur) cur--;
+      render(); emit();
+    }
+  });
+  $("am-apps").addEventListener("click", (e) => {
+    if (!e.target.closest("a")) return;
+    wantPlay = false; if (!out.paused) out.pause(); st.playing = false; save(); setSource("my");
+  });
+  // ---------- controls ----------
+  playBtn.addEventListener("click", toggle); $("am-next").addEventListener("click", next); $("am-prev").addEventListener("click", prev);
+  $("am-shuf").addEventListener("click", () => { st.shuffle = !st.shuffle; save(); render(); });
+  const vol = $("am-volume"); vol.value = Math.round(st.volume * 100);
+  vol.addEventListener("input", () => { st.volume = vol.value / 100; el.volume = st.volume; if (wa) wa.volume = st.volume; save(); });
+  el.volume = 0.5; if (el.volume !== 0.5) $("am-volwrap").classList.add("am-hide");   // iPhones fix media volume to the hardware buttons
+  el.volume = st.volume;
+  // ---------- the panel ----------
+  const panelEvent = (open) => window.dispatchEvent(new CustomEvent("arcademusicpanel", { detail: { open } }));   // games can pause while it is open
+  function open() { opener = document.activeElement; root.hidden = false; render(); panelEvent(true); setTimeout(() => $("am-close").focus(), 30); }
+  function close() { root.hidden = true; panelEvent(false); if (opener && opener.focus) try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  $("am-close").addEventListener("click", close);
+  root.addEventListener("click", (e) => { if (e.target === root) close(); });
+  // keep taps and keys inside the panel away from the game underneath
+  for (const t of ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "touchstart", "touchmove", "touchend", "click", "contextmenu", "wheel"]) root.addEventListener(t, (e) => e.stopPropagation());
+  addEventListener("keydown", (e) => {
+    if (root.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+    if (e.key === "Tab") {                                       // keep keyboard focus inside the panel
+      const f = [...root.querySelectorAll("button, input, [tabindex='0']")].filter((x) => x.offsetParent !== null);
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    }
+    if (!root.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+  addEventListener("keyup", (e) => { if (!root.hidden && !root.contains(e.target)) e.stopImmediatePropagation(); }, true);
+  root.addEventListener("keydown", (e) => e.stopPropagation()); root.addEventListener("keyup", (e) => e.stopPropagation());
+  const add = root.querySelector(".am-add");
+  add.addEventListener("click", unlock);
+  add.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unlock(); $("am-file").click(); } });
+  // any button or link with data-am-open opens the panel
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-am-open]"); if (b) { e.preventDefault(); e.stopPropagation(); open(); } }, true);
+  // ---------- moving between games: remember the spot, and carry on at the first tap on the next page ----------
+  function armResume() {
+    const evs = ["touchend", "click", "keydown"];   // a tap counts once the finger lifts; phones ignore sound started on touch-down
+    const go = (e) => {
+      if (e.type === "keydown" && (e.repeat || e.key === "Escape" || e.key === "Tab")) return;
+      evs.forEach((t) => removeEventListener(t, go, true));
+      if (wa) try { wa.ctx.resume(); } catch (err) { /* resumed on play */ }   // inside the tap, so phones allow it
+      if (st.playing && cur >= 0 && (out.paused || quiet)) playIndex(cur, st.time);
+    };
+    evs.forEach((t) => addEventListener(t, go, true));
+  }
+  addEventListener("pagehide", () => { if (isPlaying()) { st.time = out.currentTime; st.playing = true; save(); } leaving = true; });
+  addEventListener("pageshow", (e) => { leaving = false; if (e.persisted && st.playing && cur >= 0 && out.paused) armResume(); });
+  dbReady.then(async () => {
+    const saved = (await idb("readonly", (s) => s.getAll())) || [];
+    const playingId = cur >= 0 ? tracks[cur].id : null;          // songs added while the library was still loading
+    tracks = saved.sort((a, b) => a.added - b.added).concat(tracks.filter((t) => !saved.some((s) => s.id === t.id)));
+    if (playingId) { cur = tracks.findIndex((t) => t.id === playingId); render(); return; }
+    const i = tracks.findIndex((t) => t.id === st.id);
+    if (i >= 0) { cur = i; media(tracks[i]); }               // nothing loads until you press play
+    render();
+    if (i >= 0 && st.playing && scfg.source === "my") armResume();
+  });
+  // ======================= game music =======================
+  // Every game asks for a style and gets a soundtrack synthesised live: kick, hats, claps, bass, chord stabs, pads and leads,
+  // all made from oscillators and noise, arranged in sections (intro, groove, chords, breakdown with a riser, drop) that loop.
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  // tempo, swing, the drum kit, the bass line, chord rhythm and lead, and a four-bar loop of [bass root, chord voicing] (MIDI notes)
+  const STYLES = {
+    house:   { label: "House", bpm: 124, swing: 0.55, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67, 71]], [41, [53, 57, 60, 64, 67]], [38, [53, 57, 60, 64]], [40, [55, 59, 62, 64]]] },
+    deep:    { label: "Deep house", bpm: 118, swing: 0.57, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[38, [53, 57, 60, 64]], [46, [50, 53, 57, 60]], [43, [55, 58, 62, 65, 69]], [45, [55, 62, 64, 69]]] },
+    electro: { label: "Electro house", bpm: 126, swing: 0.5, drums: "electro", bass: "pump", stab: "pump", lead: "arp",
+      prog: [[40, [56, 59, 64, 68]], [47, [54, 59, 63, 66]], [37, [56, 61, 64, 68]], [45, [57, 61, 64, 69]]] },
+    techno:  { label: "Techno", bpm: 130, swing: 0.5, drums: "techno", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[41, [56, 60, 63, 65]], [41, [56, 60, 63, 65]], [37, [56, 60, 61, 65]], [39, [55, 58, 63, 67]]] },
+    battle:  { label: "Battle techno", bpm: 128, swing: 0.5, drums: "battle", bass: "rolling", stab: "dub", lead: "acid",
+      prog: [[40, [55, 59, 64, 67]], [36, [55, 60, 64, 67]], [45, [57, 60, 64, 69]], [47, [54, 59, 63, 66]]] },
+    xmas:    { label: "Christmas house", bpm: 124, swing: 0.54, drums: "xmas", bass: "offbeat", stab: "chicago", lead: "jingle",
+      prog: [[36, [60, 64, 67, 72]], [45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [43, [55, 59, 62, 67]]] },
+    outrun:  { label: "Outrun", bpm: 108, swing: 0.5, drums: "electro", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [57, 60, 64, 69]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]], [43, [55, 59, 62, 67]]] },
+    trance:  { label: "Trance", bpm: 138, swing: 0.5, drums: "techno", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[38, [57, 62, 65, 69]], [46, [58, 62, 65, 70]], [41, [57, 60, 65, 69]], [36, [55, 60, 64, 67]]] },
+    chill:   { label: "Chill house", bpm: 102, swing: 0.58, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [53, 57, 60, 64]], [40, [52, 55, 59, 62]], [38, [53, 57, 60, 62]], [36, [52, 55, 59, 60]]] },
+    reef:    { label: "Deep dub", bpm: 112, swing: 0.56, drums: "deep", bass: "deep", stab: "dub", lead: "pluck",
+      prog: [[40, [52, 55, 59, 62, 66]], [36, [52, 55, 59, 64]], [43, [55, 59, 62, 66]], [38, [54, 57, 62, 64]]] },
+    disco:   { label: "Space disco", bpm: 116, swing: 0.52, drums: "house", bass: "offbeat", stab: "chicago", lead: "arp",
+      prog: [[45, [57, 60, 64, 67]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 65]], [36, [52, 55, 59, 62]]] },
+    funk:    { label: "City funk", bpm: 112, swing: 0.58, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[41, [52, 57, 60, 64, 67]], [40, [55, 59, 62, 64]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    lounge:  { label: "Night lounge", bpm: 94, swing: 0.62, drums: "deep", bass: "deep", stab: "deep", lead: "pluck",
+      prog: [[41, [57, 60, 64, 67]], [40, [55, 59, 62, 66]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 64]]] },
+    progressive: { label: "Progressive house", bpm: 122, swing: 0.5, drums: "house", bass: "rolling", stab: "deep", lead: "arp",
+      prog: [[38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [47, [54, 59, 62, 66]], [43, [55, 59, 62, 67]]] },
+    bigroom: { label: "Big room electro", bpm: 128, swing: 0.5, drums: "electro", bass: "offbeat", stab: "pump", lead: "arp",
+      prog: [[42, [57, 61, 66, 69]], [38, [57, 62, 66, 69]], [45, [57, 61, 64, 69]], [40, [56, 59, 64, 68]]] },
+    uplift:  { label: "Uplifting trance", bpm: 136, swing: 0.5, drums: "techno", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[45, [60, 64, 69, 72]], [41, [60, 65, 69, 72]], [43, [59, 62, 67, 71]], [40, [59, 64, 67, 71]]] },
+    rooftop: { label: "Rooftop funk", bpm: 104, swing: 0.6, drums: "house", bass: "pump", stab: "chicago", lead: "pluck",
+      prog: [[38, [60, 65, 69, 72]], [43, [59, 62, 65, 69]], [36, [60, 64, 67, 70]], [45, [60, 64, 67, 72]]] },
+    garage:  { label: "Garage house", bpm: 126, swing: 0.64, drums: "house", bass: "deep", stab: "chicago", lead: "pluck",
+      prog: [[42, [57, 61, 64, 68]], [44, [56, 59, 63, 66]], [40, [56, 59, 63, 68]], [37, [56, 61, 64, 68]]] },
+    glass:   { label: "Glass house", bpm: 100, swing: 0.55, drums: "deep", bass: "deep", stab: "deep", lead: "arp",
+      prog: [[39, [55, 58, 62, 65]], [44, [56, 60, 63, 67]], [46, [58, 62, 65, 69]], [43, [55, 58, 62, 65]]] },
+    noir:    { label: "Noir deep house", bpm: 116, swing: 0.6, drums: "deep", bass: "deep", stab: "dub", lead: "pluck",
+      prog: [[38, [53, 57, 60, 65]], [41, [56, 60, 63, 68]], [36, [55, 58, 63, 67]], [43, [55, 59, 62, 65]]] },
+    cosmic:  { label: "Cosmic disco", bpm: 110, swing: 0.54, drums: "deep", bass: "rolling", stab: "deep", lead: "arp",
+      prog: [[38, [57, 62, 65, 69]], [43, [55, 59, 62, 66]], [36, [55, 60, 64, 67]], [41, [57, 60, 64, 69]]] },
+    volt:    { label: "Volt techno", bpm: 132, swing: 0.5, drums: "battle", bass: "offbeat", stab: "pump", lead: "acid",
+      prog: [[38, [57, 62, 65, 69]], [38, [57, 62, 65, 69]], [41, [57, 60, 65, 68]], [36, [55, 60, 63, 67]]] },
+    tether:  { label: "Tether trance", bpm: 140, swing: 0.5, drums: "techno", bass: "rolling", stab: "pump", lead: "arp",
+      prog: [[40, [59, 64, 67, 71]], [36, [60, 64, 67, 72]], [43, [59, 62, 67, 71]], [38, [57, 62, 66, 69]]] },
+    tunnel:  { label: "Tunnel techno", bpm: 134, swing: 0.5, drums: "techno", bass: "pump", stab: "dub", lead: "acid",
+      prog: [[40, [55, 59, 64, 67]], [41, [57, 60, 65, 69]], [38, [57, 62, 65, 69]], [40, [56, 59, 64, 68]]] }
+  };
+  let mctx = null, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle = null, mnextStyle = null;
+  let mwant = false, mpaused = false, mmuted = false, mrunning = false, mtimer = 0, mnext = 0, mstep = 0, mbar = 0, mbeats = [];
+  function mbuild(c) {                                           // the mixer: drums and a ducking bus for the rest, an echo, a room, a compressor
+    mctx = c;
+    mout = c.createGain(); mout.gain.value = 0; mout.connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2; comp.connect(mout);
+    mbus = c.createGain(); mbus.gain.value = 0.9; mbus.connect(comp);
+    mduck = c.createGain(); mduck.connect(mbus);                 // bass, chords and leads dip under every kick
+    mdelay = c.createDelay(1.5); mdelay.delayTime.value = 0.36;
+    const fb = c.createGain(), lp = c.createBiquadFilter(), wet = c.createGain();
+    fb.gain.value = 0.36; lp.type = "lowpass"; lp.frequency.value = 2600; wet.gain.value = 0.55;
+    mdelay.connect(lp); lp.connect(fb); fb.connect(mdelay); lp.connect(wet); wet.connect(mduck);
+    mverb = c.createConvolver(); const len = Math.floor(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    mverb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.32; mverb.connect(vg); vg.connect(mbus);
+    mnoise = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = mnoise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  }
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  function osc(type, f, t, end, dest, detune = 0) { const o = mctx.createOscillator(); o.type = type; o.frequency.value = f; if (detune) o.detune.value = detune; o.connect(dest); o.start(t); o.stop(end); return o; }
+  function noise(t, end, dest) { const s = mctx.createBufferSource(); s.buffer = mnoise; s.loop = true; s.connect(dest); s.start(t, Math.random() * 0.5); s.stop(end); }
+  function filt(type, f, q = 1) { const b = mctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+  function kick(t, v) {
+    const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.95 * v, 0.38);
+    const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.09); o.connect(g); o.start(t); o.stop(t + 0.42);
+    const cg = mctx.createGain(), hp = filt("highpass", 2500); hp.connect(cg); cg.connect(mbus); env(cg, t, 0.001, 0.3 * v, 0.012); noise(t, t + 0.02, hp);
+    mduck.gain.cancelScheduledValues(t); mduck.gain.setValueAtTime(0.3, t); mduck.gain.linearRampToValueAtTime(1, t + 0.24);
+  }
+  function hat(t, open, v, tone) { const g = mctx.createGain(), hp = filt("highpass", tone); hp.connect(g); g.connect(mbus); env(g, t, 0.002, (open ? 0.2 : 0.15) * v, open ? 0.22 : 0.045); noise(t, t + (open ? 0.3 : 0.08), hp); }
+  function clap(t, v, rim) {
+    const g = mctx.createGain(); g.connect(mbus);
+    if (rim) { const bp = filt("bandpass", 1800, 3); bp.connect(g); env(g, t, 0.001, 0.38 * v, 0.05); osc("triangle", 1700, t, t + 0.06, bp); noise(t, t + 0.05, bp); return; }
+    const bp = filt("bandpass", 1300, 0.9); bp.connect(g); const s = mctx.createGain(); s.gain.value = 0.25; g.connect(s); s.connect(mverb);
+    g.gain.setValueAtTime(0.0001, t);
+    for (const k of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.45 * v, t + k); g.gain.exponentialRampToValueAtTime(0.05, t + k + 0.009); }
+    g.gain.setValueAtTime(0.42 * v, t + 0.032); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); noise(t, t + 0.25, bp);
+  }
+  function bass(t, m, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, kind === "rolling" ? 8 : 5);
+    lp.frequency.setValueAtTime(kind === "deep" ? 520 : 1150, t); lp.frequency.exponentialRampToValueAtTime(kind === "deep" ? 180 : 240, t + len * 0.9);
+    lp.connect(g); g.connect(mduck);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3 * v, t + 0.006); g.gain.setTargetAtTime(0.0001, t + len * 0.7, len * 0.15);
+    const f = mtof(m); osc("sawtooth", f, t, t + len + 0.12, lp); osc(kind === "deep" ? "sine" : "square", f / 2, t, t + len + 0.12, lp);
+  }
+  function chord(t, notes, len, v, kind) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 1.5), top = kind === "pad" ? 1800 : kind === "pump" ? 3200 : 2400;
+    if (kind === "pad") { lp.frequency.setValueAtTime(450, t); lp.frequency.linearRampToValueAtTime(top, t + len * 0.6); }
+    else { lp.frequency.setValueAtTime(top, t); lp.frequency.exponentialRampToValueAtTime(500, t + len); }
+    lp.connect(g); g.connect(mduck);
+    const send = mctx.createGain(); send.gain.value = kind === "pad" ? 0.45 : 0.22; g.connect(send); send.connect(kind === "pad" ? mverb : mdelay);
+    const peak = (kind === "pad" ? 0.06 : 0.11) * v / Math.sqrt(notes.length);
+    if (kind === "pad") { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + len * 0.4); g.gain.setTargetAtTime(0.0001, t + len * 0.85, len * 0.1); }
+    else env(g, t, 0.004, peak, len);
+    for (const m of notes) { const f = mtof(m); osc("sawtooth", f, t, t + len + 0.3, lp, -8); osc("sawtooth", f, t, t + len + 0.3, lp, 8); if (kind !== "pad") osc("square", f, t, t + len + 0.3, lp); }
+  }
+  function pluck(t, m, v, bell) {
+    const g = mctx.createGain(); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.35; g.connect(send); send.connect(mdelay);
+    if (bell) { env(g, t, 0.002, 0.13 * v, 0.6); osc("sine", mtof(m), t, t + 0.7, g); const g2 = mctx.createGain(); g2.gain.value = 0.22; g2.connect(g); osc("sine", mtof(m) * 2.76, t, t + 0.3, g2); return; }   // glockenspiel
+    const lp = filt("lowpass", 1); lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.18); lp.connect(g);
+    env(g, t, 0.003, 0.085 * v, 0.22); osc("square", mtof(m), t, t + 0.3, lp); osc("triangle", mtof(m) * 2, t, t + 0.3, lp);
+  }
+  function acid(t, m, len, accent, cutoff) {
+    const g = mctx.createGain(), lp = filt("lowpass", 1, 14); lp.frequency.setValueAtTime(cutoff * (accent ? 2.2 : 1.3), t); lp.frequency.exponentialRampToValueAtTime(cutoff * 0.5, t + len);
+    lp.connect(g); g.connect(mduck); const send = mctx.createGain(); send.gain.value = 0.2; g.connect(send); send.connect(mdelay);
+    env(g, t, 0.003, accent ? 0.1 : 0.065, len * 0.95); osc("sawtooth", mtof(m), t, t + len + 0.05, lp);
+  }
+  function bells(t, v) { const g = mctx.createGain(), hp = filt("highpass", 6000), pk = filt("peaking", 9500); pk.gain.value = 10; hp.connect(pk); pk.connect(g); g.connect(mbus); env(g, t, 0.001, 0.15 * v, 0.09); noise(t, t + 0.12, hp); }   // sleigh bells
+  function riser(t, dur) { const g = mctx.createGain(), bp = filt("bandpass", 400, 2); bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(7000, t + dur); bp.connect(g); g.connect(mbus); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05); noise(t, t + dur + 0.1, bp); }
+  function tom(t, m) { const g = mctx.createGain(); g.connect(mbus); env(g, t, 0.003, 0.42, 0.3); const o = mctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(mtof(m) * 1.6, t); o.frequency.exponentialRampToValueAtTime(mtof(m), t + 0.1); o.connect(g); o.start(t); o.stop(t + 0.35); }
+  // the song: 4 bars of intro, then a 28-bar loop: groove (8), chords (8), breakdown with a riser (4), drop (8)
+  const section = (bar) => { if (bar < 4) return "intro"; const b = (bar - 4) % 28; return b < 8 ? "A" : b < 16 ? "B" : b < 20 ? "break" : "drop"; };
+  const JINGLE = [[[76, 0], [76, 4], [76, 8]], [[76, 0], [76, 4], [76, 8]], [[76, 0], [79, 4], [72, 8], [74, 12]], [[76, 0]]];   // an old public-domain sleigh-ride tune
+  function schedStep(t, s, bar) {
+    const S = STYLES[mstyle], sec = section(bar), [root, ch] = S.prog[bar % 4], sd = 60 / S.bpm / 4, d = S.drums;
+    const inLoop = bar < 4 ? bar : (bar - 4) % 28, fill = sec !== "break" && sec !== "intro" && inLoop % 8 === 7;
+    if (sec !== "break" && !(fill && s >= 14) && s % 4 === 0) kick(t, d === "deep" ? 0.85 : 1);
+    if (d === "techno" || d === "battle") {
+      if (sec !== "intro" || bar >= 2) hat(t, false, s % 4 === 2 ? 1 : 0.45, 9000);
+      if ((sec === "drop" || sec === "B") && s % 4 === 2) hat(t, true, 0.6, 7000);
+      if (sec === "drop" && s % 4 === 0) hat(t, true, 0.22, 11000);
+      if ((d === "battle" ? sec !== "intro" && sec !== "break" : sec === "drop") && (s === 4 || s === 12)) clap(t, 0.9, false);
+      if (d === "battle" && fill && s >= 12) tom(t, [45, 43, 40, 36][s - 12]);
+    } else {
+      if (s % 4 === 2 && sec !== "intro") hat(t, true, d === "deep" ? 0.5 : 0.8, 7500);
+      if (s % 2 === 1) { if (d === "xmas") bells(t, s % 4 === 3 ? 0.9 : 0.6); else hat(t, false, d === "deep" ? 0.35 : 0.5, 9000); }
+      if (d === "xmas" && s % 2 === 0 && sec !== "intro") bells(t, 0.4);
+      if (sec !== "intro" && sec !== "break" && (s === 4 || s === 12)) clap(t, d === "deep" ? 0.8 : 1, d === "deep");
+      if (d === "electro" && fill && s >= 8) clap(t, 0.35 + (s - 8) * 0.08, false);
+    }
+    if (sec === "break" && inLoop === 19 && s === 0) riser(t, sd * 16);
+    if (sec !== "break" && (sec !== "intro" || bar >= 2)) {
+      if (S.bass === "offbeat" && s % 4 === 2) bass(t, root + (s === 10 && bar % 2 ? 12 : 0), sd * 1.6, 1, "offbeat");
+      if (S.bass === "deep" && [0, 3, 6, 10, 11, 14].includes(s)) bass(t, root + (s === 11 ? 12 : s === 14 ? 7 : 0), sd * (s === 0 ? 2.5 : 1.5), s === 0 ? 1 : 0.75, "deep");
+      if (S.bass === "pump" && s % 4 === 2) bass(t, root, sd * 1.4, 1, "pump");
+      if (S.bass === "pump" && s % 4 === 3) bass(t, root + 12, sd * 0.9, 0.6, "pump");
+      if (S.bass === "rolling" && s % 4 !== 0) bass(t, root + (s % 4 === 3 && s > 8 ? 12 : 0), sd * 0.9, s % 4 === 2 ? 1 : 0.7, "rolling");
+    }
+    if (sec === "break") { if (s === 0) chord(t, ch, sd * 16, 1, "pad"); }
+    else if (sec === "B" || sec === "drop") {
+      if (S.stab === "chicago" && [0, 3, 6, 10, 13].includes(s)) chord(t, ch, sd * 1.2, s === 0 ? 1 : 0.8, "stab");
+      if (S.stab === "deep" && [2, 7, 10].includes(s)) chord(t, ch, sd * 2.5, 0.9, "stab");
+      if (S.stab === "pump" && s % 4 === 2) chord(t, ch, sd * 1.6, 1, "pump");
+      if (S.stab === "dub" && (s === 3 || s === 11 || (sec === "drop" && s === 14))) chord(t, ch.slice(0, 3), sd * 1.5, 0.9, "stab");
+    }
+    if (sec === "drop" || (sec === "B" && S.lead === "acid")) {
+      if (S.lead === "arp") pluck(t, ch[[0, 1, 2, 3, 2, 1, 3, 1][s % 8] % ch.length] + 12, s % 4 === 0 ? 1 : 0.7, false);
+      if (S.lead === "pluck" && [0, 3, 6, 8, 11, 14].includes(s)) pluck(t, ch[(s * 3 + bar) % ch.length] + 12, 0.8, false);
+      if (S.lead === "acid") { const seq = [0, 0, 12, 0, 3, 0, 15, 0, 7, 0, 12, 10, 0, 3, 0, 5], acc = [1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0]; if (seq[s] || s % 2 === 0) acid(t, root + 12 + seq[s], sd * 0.9, acc[s], 350 + 900 * (0.5 + 0.5 * Math.sin((bar * 16 + s) / 40))); }
+      if (S.lead === "jingle") { for (const [m, at] of JINGLE[bar % 4]) if (at === s) pluck(t, m, 1, true); if (s % 4 === 2) pluck(t, ch[(s / 2 + bar) % ch.length] + 24, 0.4, true); }
+    } else if (S.lead === "jingle" && (sec === "A" || sec === "B") && s % 4 === 0) pluck(t, ch[(s / 4 + bar) % ch.length] + 24, 0.5, true);   // a glockenspiel twinkle
+  }
+  function mtick() {
+    if (!mctx || !mstyle) return;
+    while (mnext < mctx.currentTime + 0.14) {
+      const S = STYLES[mstyle], sd = 60 / S.bpm / 4, sw = mstep % 2 ? (S.swing - 0.5) * 2 * sd : 0;
+      try { schedStep(mnext + sw, mstep, mbar); } catch (e) { /* one bad note never stops the beat */ }
+      if (mstep % 4 === 0) { mbeats.push(mnext); if (mbeats.length > 8) mbeats.shift(); }   // when each beat sounds, for visuals that pulse in time
+      mnext += sd;
+      if (++mstep >= 16) { mstep = 0; mbar++; if (mnextStyle) { mstyle = mnextStyle; mnextStyle = null; } }
+    }
+  }
+  const musicPlaying = () => mrunning;
+  function mapply() {                                            // play exactly when this game wants music, it's on, and nothing stops it
+    const run = mwant && !!mstyle && !mpaused && !mmuted && scfg.source === "game" && !document.hidden && !!mctx && mctx.state === "running";
+    if (run && !mrunning) {
+      mrunning = true; mnext = mctx.currentTime + 0.06; mstep = 0; mbeats = [];
+      clearInterval(mtimer); mtimer = setInterval(mtick, 25); mtick();
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.08);
+    } else if (!run && mrunning) {
+      mrunning = false; clearInterval(mtimer);
+      mout.gain.cancelScheduledValues(mctx.currentTime); mout.gain.setTargetAtTime(0, mctx.currentTime, 0.05);
+    }
+    session(isPlaying() || mrunning ? "playback" : "ambient");
+  }
+  function mensure() {
+    if (!mctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { mbuild(new AC()); } catch (e) { mctx = null; return; } }
+    if (mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* needs a tap */ }
+    mapply();
+  }
+  // phones only start sound on a finished tap: if the music is waiting, the next one starts it
+  for (const ev of ["pointerup", "touchend", "click", "keydown"]) addEventListener(ev, () => { if (mwant && scfg.source === "game" && mctx && mctx.state !== "running") try { mctx.resume().then(mapply, () => {}); } catch (e) { /* later */ } }, true);
+  document.addEventListener("visibilitychange", mapply);
+  // ---------- the Music & sound settings in the panel ----------
+  const fireSound = () => window.dispatchEvent(new CustomEvent("arcadesound", { detail: { sfx: scfg.sfx, source: scfg.source } }));
+  function setSource(v) {
+    if (scfg.source === v) return;
+    scfg.source = v; ssave();
+    if (v !== "my" && isPlaying()) { wantPlay = false; out.pause(); }
+    mapply(); renderSound(); fireSound();
+  }
+  function renderSound() {
+    for (const b of root.querySelectorAll("[data-src]")) b.setAttribute("aria-checked", String(b.dataset.src === scfg.source));
+    $("am-sheet").classList.toggle("am-notmine", scfg.source !== "my");
+    $("am-gm").classList.toggle("am-hide", scfg.source !== "game");
+    $("am-style").textContent = mstyle ? `This game: ${STYLES[mstyle].label} · ${STYLES[mstyle].bpm} BPM` : "Every game has its own soundtrack";
+    const fx = $("am-sfx"); fx.setAttribute("aria-checked", String(scfg.sfx));
+  }
+  for (const b of root.querySelectorAll("[data-src]")) b.addEventListener("click", () => { setSource(b.dataset.src); if (b.dataset.src === "game") mensure(); });
+  $("am-sfx").addEventListener("click", () => { scfg.sfx = !scfg.sfx; ssave(); renderSound(); fireSound(); });
+  const gvol = $("am-gvol"); gvol.value = Math.round(scfg.vol * 100);
+  gvol.addEventListener("input", () => { scfg.vol = gvol.value / 100; ssave(); if (mctx && mrunning) mout.gain.setTargetAtTime(0.7 * scfg.vol, mctx.currentTime, 0.05); });
+  renderSound();
+  window.ArcadeSound = {
+    get sfx() { return scfg.sfx; }, get music() { return scfg.source === "game"; }, get source() { return scfg.source; }, get playing() { return musicPlaying(); },
+    // where the soundtrack is in its beat (0 on the kick, rising to 1 just before the next), or -1 when it isn't playing
+    get beat() { if (!mrunning || !mctx || !mstyle) return -1; const now = mctx.currentTime - (mctx.outputLatency || mctx.baseLatency || 0); let k = -1;
+      for (const b of mbeats) if (b <= now) k = b; return k < 0 ? -1 : ((now - k) * STYLES[mstyle].bpm / 60) % 1; },
+    style(name) { if (!STYLES[name]) return; if (mrunning && mstyle && name !== mstyle) mnextStyle = name; else mstyle = name; renderSound(); },
+    play() { mwant = true; mensure(); },                      // call from the tap that starts a game
+    pause(on) { mpaused = !!on; mapply(); },
+    mute(on) { mmuted = !!on; mapply(); },
+    stop() { mwant = false; mapply(); },
+    // test hook: render a few bars of a style without a speaker, to check levels
+    render(name, bars = 8, from = 4) {
+      const S = STYLES[name], OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!S || !OAC) return Promise.resolve(null);
+      const sd = 60 / S.bpm / 4, dur = bars * 16 * sd + 2, off = new OAC(2, Math.ceil(dur * 44100), 44100);
+      const keep = { mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle };
+      mbuild(off); mout.gain.value = 0.7 * scfg.vol; mstyle = name;
+      for (let b = 0; b < bars; b++) for (let s = 0; s < 16; s++) schedStep(0.05 + (b * 16 + s) * sd + (s % 2 ? (S.swing - 0.5) * 2 * sd : 0), s, b + from);
+      ({ mctx, mout, mbus, mduck, mdelay, mverb, mnoise, mstyle } = keep);
+      return off.startRendering();
+    }
+  };
+  window.ArcadeMusic = { open, close, toggle, next, get playing() { return isPlaying(); }, get count() { return tracks.length; }, get engine() { return out === el ? "element" : "webaudio"; } };
+})();
+</script>
+<script>
+/* Arcade Pad: play any Night Arcade page with a game controller. The pad becomes the keys each game already understands
+   (stick or D-pad = arrow keys, A = Space, B = B, X = Shift, Start = Escape, Y = Music & sound), and wherever buttons are on
+   screen (menus, pause, results, the hub) the D-pad moves between them and A presses the highlighted one. Phone-style
+   vibration from a game also rumbles the pad. A page tunes it with window.ArcadePad = { a, b, x, lt, rt, repeat: [codes held
+   keys repeat], pads: [null, { ArrowLeft: "KeyA", ... }] for a second player, menuOnly (games with their own controls), off }. */
+(() => {
+  const KEY = { ArrowLeft: ["ArrowLeft", 37], ArrowRight: ["ArrowRight", 39], ArrowUp: ["ArrowUp", 38], ArrowDown: ["ArrowDown", 40], Space: [" ", 32], Enter: ["Enter", 13],
+    Escape: ["Escape", 27], ShiftLeft: ["Shift", 16], KeyA: ["a", 65], KeyB: ["b", 66], KeyD: ["d", 68], KeyP: ["p", 80], KeyS: ["s", 83], KeyW: ["w", 87], KeyX: ["x", 88] };
+  const cfg = () => window.ArcadePad || {};
+  const send = (type, code, repeat = false) => { const k = KEY[code] || [code, 0];
+    (document.body || document).dispatchEvent(new KeyboardEvent(type, { code, key: k[0], keyCode: k[1], which: k[1], repeat, shiftKey: code === "ShiftLeft" && type === "keydown", bubbles: true, cancelable: true })); };
+  const tap = (code) => { send("keydown", code); send("keyup", code); };
+  const panel = () => { const r = document.getElementById("am-root"); return r && !r.hidden ? r : null; };
+  const shown = (el) => { if (!el || el.disabled || el.closest("[hidden]")) return false; const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
+    const cs = getComputedStyle(el); return cs.visibility !== "hidden" && +cs.opacity > 0.05; };
+  // the buttons a player can choose between right now (the in-game icon row never counts: it is there during play)
+  const choices = () => { const p = panel(); if (p) return [...p.querySelectorAll("button, input[type=range]")].filter(shown);
+    return [...document.querySelectorAll(cfg().menu || ".cta, .seg, .mode, .shopbtn, a.play, button.music, [data-pad]")].filter((b) => !b.closest("#am-root") && shown(b)); };
+  const primary = (list) => list.find((b) => b.matches(".cta:not(.ghost), a.play")) || list[0];
+  const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  let ring = null;
+  const focusOn = (b) => { if (!b) return; if (ring && ring !== b) ring.classList.remove("pad-focus"); ring = b; b.classList.add("pad-focus"); try { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* fine */ } };
+  const move = (list, dx, dy) => { const cur = list.includes(document.activeElement) ? document.activeElement : null; if (!cur) return focusOn(primary(list));
+    const c = mid(cur); let best = null, score = Infinity;
+    for (const b of list) { if (b === cur) continue; const p = mid(b), vx = p.x - c.x, vy = p.y - c.y, along = vx * dx + vy * dy; if (along <= 4) continue;
+      const s = along + Math.abs(vx * dy - vy * dx) * 2.5; if (s < score) { score = s; best = b; } }
+    if (best) focusOn(best); };
+  // pad rumble wherever a game asks the phone to vibrate
+  const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };   // an embedding frame may refuse the Gamepad API
+  const rumble = (pattern) => { const ms = Array.isArray(pattern) ? pattern.reduce((a, v, i) => a + (i % 2 ? 0 : v), 0) : +pattern || 0; if (!ms) return;
+    for (const p of pads()) try { p.vibrationActuator && p.vibrationActuator.playEffect("dual-rumble", { duration: Math.min(ms, 700), strongMagnitude: 0.8, weakMagnitude: 0.5 }); } catch (e) { /* no rumble */ } };
+  try { const nv = navigator.vibrate ? navigator.vibrate.bind(navigator) : null; navigator.vibrate = (pattern) => { rumble(pattern); return nv ? nv(pattern) : false; }; } catch (e) { /* read-only: no rumble */ }
+  const musicPanel = () => { const M = window.ArcadeMusic; if (M) { if (panel()) M.close(); else M.open(); } };   // Y opens and closes Music & sound
+  const prev = [], held = new Set(), rep = {};
+  let menu = null, navDir = "", navT = 0, used = false, raf = 0;
+  const loop = (t) => {
+    raf = 0; const list0 = pads(); if (!list0.length) { for (const c of held) send("keyup", c); held.clear(); return; }
+    raf = requestAnimationFrame(loop);
+    const c = cfg(); if (c.off) return;
+    const list = choices(), isMenu = list.length > 0;
+    if (isMenu !== menu) { for (const k of held) send("keyup", k); held.clear(); menu = isMenu; navDir = ""; }   // moving between play and a menu lets go of every key
+    const want = new Set();
+    list0.forEach((p) => {
+      const i = p.index, was = prev[i] || {}, b = (k) => !!(p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > 0.5));
+      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+      const now = { A: b(0), B: b(1), X: b(2), Y: b(3), LT: b(6), RT: b(7), Start: b(9), L: b(14) || ax < (was.L ? -0.3 : -0.5), R: b(15) || ax > (was.R ? 0.3 : 0.5), U: b(12) || ay < (was.U ? -0.3 : -0.5), D: b(13) || ay > (was.D ? 0.3 : 0.5) };
+      prev[i] = now; const edge = (k) => now[k] && !was[k];
+      if (Object.values(now).some(Boolean)) used = true;
+      if (isMenu) {
+        const dir = now.L ? "L" : now.R ? "R" : now.U ? "U" : now.D ? "D" : "";
+        if (dir && (dir !== navDir || t >= navT)) { navT = t + (dir !== navDir ? 380 : 150); navDir = dir; const [dx, dy] = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] }[dir]; move(list, dx, dy); }
+        else if (!dir && i === 0) navDir = "";
+        if (edge("A")) { const f = list.includes(document.activeElement) ? document.activeElement : primary(list); if (f) f.click(); }
+        if (edge("B") || edge("Start")) { if (panel()) { if (window.ArcadeMusic) window.ArcadeMusic.close(); } else if (!c.menuOnly) tap("Escape"); }
+        if (edge("Y") && !c.menuOnly) musicPanel();
+        return;
+      }
+      if (c.menuOnly) return;
+      const map = c.pads && c.pads[i]; if (i > 0 && !map) return;   // a second pad plays only where the game has a second player
+      const k = (code) => (map && code in map ? map[code] : code), add = (code, on) => { if (on && code) want.add(code); };
+      add(k("ArrowLeft"), now.L); add(k("ArrowRight"), now.R); add(k("ArrowUp"), now.U); add(k("ArrowDown"), now.D);
+      if (i === 0 || (map && map.buttons)) {
+        add("a" in c ? c.a : "Space", now.A); add("b" in c ? c.b : "KeyB", now.B); add("x" in c ? c.x : "ShiftLeft", now.X); add(c.rt, now.RT); add(c.lt, now.LT);
+        if (edge("Start")) tap("Escape");
+        if (edge("Y")) musicPanel();
+      }
+    });
+    for (const code of want) if (!held.has(code)) { held.add(code); send("keydown", code); rep[code] = t + 260; }
+    for (const code of [...held]) if (!want.has(code)) { held.delete(code); send("keyup", code); }
+    for (const code of c.repeat || []) if (held.has(code) && t >= rep[code]) { send("keydown", code, true); rep[code] = t + 33; }
+    if (isMenu && used && !list.includes(document.activeElement)) focusOn(primary(list));
+  };
+  addEventListener("gamepadconnected", () => { if (!raf) raf = requestAnimationFrame(loop); });
+  if (pads().length && !raf) raf = requestAnimationFrame(loop);
+  window.ArcadePadState = () => ({ pads: pads().length, menu, held: [...held], used });
+})();
+</script>
+<!-- arcade-music:end -->
+<script type="importmap">{ "imports": { "three": "../kit/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const TAU = Math.PI * 2;
+const DEBUG = /debug/.test(location.hash);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
+function fmt(n) {
+  n = Math.max(0, Math.round(n));
+  if (n < 100000) return n.toLocaleString('en-US');
+  const U = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+  for (let i = 0; i < U.length; i++) {
+    const [v, s] = U[i]; if (n < v) continue;
+    const x = n / v;
+    if (x >= 999.5 && i > 0) return '1' + U[i - 1][1];   // 999,600 reads "1M", not "1000K"
+    return (x >= 100 ? x.toFixed(0) : (x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\.?0+$/, '')) + s;   // trim "2.50" to "2.5", never "400" to "4"
+  }
+  return String(n);
+}
+const short = (v) => fmt(v);   // gate signs read like every other number: ×999, ×7,400, ×14,800, ×148K
+
+// =====================================================================================
+// world constants (metres). x runs left to right, d runs forward from the cannon (d = 0) to the horde.
+// =====================================================================================
+const UNIT_R = 0.17, CONTACT = 0.37, CONTACT_HEAVY = 0.68, LANE_SPEED = 5.2, ARENA_SPEED = 5.2, RED_SPEED = 3.2, ENGAGE_R = 4;
+const BLUE_CAP = 2200, RED_SPACING = 0.4, WALL_H = 1.25, RAMP_H = 1.9;
+const RAMP_D = 30, ARENA_D0 = 31, ARENA_D1 = 71, ARENA_X = 11.6, HORDE_D0 = 41, HORDE_D1 = 69;
+const GOAL_D = 1.6, MARCH_DELAY = 1.4, LANE_RUSH = 2.1, YARD_ENGAGE = 1.2, YARD_HUNT = 2.4;   // the horde reaches your gate at GOAL_D; it starts marching after MARCH_DELAY and runs faster once inside the walls
+// the horde pours in: part of it waits on the field, the rest streams in through portals at the back and breaches in the side fences
+const ENTRIES = [[-8.4, 69.6], [-2.9, 69.9], [2.9, 69.9], [8.4, 69.6], [-11.1, 59], [11.1, 59], [-11.1, 48], [11.1, 48]];
+const FIELD_SHARE = 0.45, STREAM_T = 11, GIANT_SHARE = 0.07, GIANT_R = 0.85, GC2 = (GIANT_R + UNIT_R) ** 2;
+// giants: one on level 3, two on every fifth level (boss levels), one on levels 8, 13, 18...
+const giantsFor = (n) => (n === 3 ? 1 : n >= 5 && n % 5 === 0 ? 2 : n >= 8 && n % 5 === 3 ? 1 : 0);
+
+// =====================================================================================
+// levels: walls are [x0, x1, d0, d1]; gates are { x0, x1, d, op, v, move }
+// =====================================================================================
+const OUTER = () => [[-8.6, -8.0, -3.2, RAMP_D], [8.0, 8.6, -3.2, RAMP_D], [-8.6, 8.6, -3.8, -3.2]];
+const RAMPART = (open) => {           // solid rampart segments between the openings
+  const segs = [], xs = [-8.6, ...open.flat(), 8.6];
+  for (let i = 0; i < xs.length; i += 2) if (xs[i + 1] - xs[i] > 0.05) segs.push([xs[i], xs[i + 1], RAMP_D, RAMP_D + 1]);
+  return segs;
+};
+const TEMPLATES = [
+  // 0: three lanes; the right lane zig-zags into the biggest gate
+  (k) => ({
+    open: [[-6.6, -3.4], [-1.6, 1.6], [3.4, 6.6]],
+    walls: [[-2.85, -2.35, 6.5, 18], [2.35, 2.85, 6.5, 18], [4.6, 8.0, 12, 12.5], [2.85, 6.0, 14.5, 15], [-8.0, -5.2, 13, 13.5]],
+    gates: [{ x0: -2.35, x1: 2.35, d: 8.5, op: '×', v: 20 }, { x0: -8, x1: -2.85, d: 10, op: '×', v: 10 }, { x0: 2.85, x1: 8, d: 9.5, op: '×', v: 4 },
+      { x0: -6.6, x1: -3.4, d: RAMP_D + 0.5, op: '×', v: 100 * k }, { x0: -1.6, x1: 1.6, d: RAMP_D + 0.5, op: '×', v: 50 * k }, { x0: 3.4, x1: 6.6, d: RAMP_D + 0.5, op: '×', v: 999 * k }]
+  }),
+  // 1: a gate that sweeps across the yard, then three lanes; the middle one snakes into the big gate
+  (k) => ({
+    open: [[-6.6, -3.4], [-1.6, 1.6], [3.4, 6.6]],
+    walls: [[-2.85, -2.35, 13, 25], [2.35, 2.85, 13, 25], [-2.35, 0.7, 20, 20.5], [-0.7, 2.35, 22.5, 23]],
+    gates: [{ x0: -1.6, x1: 1.6, d: 9, op: '×', v: 10, move: { a: 5.6, w: 1.15, p: 0 } },
+      { x0: -8, x1: -2.85, d: 17.5, op: '×', v: 5 }, { x0: -2.35, x1: 2.35, d: 17.5, op: '×', v: 5 }, { x0: 2.85, x1: 8, d: 17.5, op: '×', v: 5 },
+      { x0: -6.6, x1: -3.4, d: RAMP_D + 0.5, op: '×', v: 100 * k }, { x0: -1.6, x1: 1.6, d: RAMP_D + 0.5, op: '×', v: 999 * k }, { x0: 3.4, x1: 6.6, d: RAMP_D + 0.5, op: '×', v: 100 * k }]
+  }),
+  // 2: a trap in the middle lane, a sweeping gate in the yard and twin mega gates at the sides
+  (k) => ({
+    open: [[-7.2, -4.2], [-1.4, 1.4], [4.2, 7.2]],
+    walls: [[-2.85, -2.35, 6.5, 17], [2.35, 2.85, 6.5, 17], [-8.0, -5.6, 11.5, 12], [5.6, 8.0, 11.5, 12]],
+    gates: [{ x0: -2.35, x1: 2.35, d: 9, op: '÷', v: 2 }, { x0: -2.35, x1: 2.35, d: 13, op: '×', v: 30 },
+      { x0: -8, x1: -2.85, d: 9, op: '×', v: 5 }, { x0: 2.85, x1: 8, d: 9, op: '×', v: 5 },
+      { x0: -2, x1: 2, d: 23, op: '×', v: 20, move: { a: 5.2, w: 0.95, p: 1.2 } },
+      { x0: -7.2, x1: -4.2, d: RAMP_D + 0.5, op: '×', v: 999 * k }, { x0: -1.4, x1: 1.4, d: RAMP_D + 0.5, op: '×', v: 50 * k }, { x0: 4.2, x1: 7.2, d: RAMP_D + 0.5, op: '×', v: 999 * k }]
+  })
+];
+const NAMES = ['First Blood', 'Moving Target', 'The Trap', 'Storm Front', 'Iron Tide', 'No Mercy', 'Red Sea', 'Endless Horde'];
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const levelName = (n) => { const lap = Math.floor((n - 1) / NAMES.length) + 1; return NAMES[(n - 1) % NAMES.length] + (lap > 1 ? ' ' + (ROMAN[lap] || lap) : ''); };
+function makeLevel(n) {
+  const t = (n - 1) % TEMPLATES.length;
+  const horde = Math.round(4e5 * Math.pow(2.3, n - 1));          // 400K on level 1, growing 2.3x a level
+  const base = [4e5, 9.2e5, 2.116e6][t], k = Math.max(1, Math.round(horde / base));   // the gates grow with the horde, so each layout stays as winnable
+  const L = TEMPLATES[t](k);
+  const mirror = n > 3 && Math.random() < 0.5, mx = (x0, x1) => (mirror ? [-x1, -x0] : [x0, x1]);
+  L.walls = L.walls.map(([x0, x1, d0, d1]) => [...mx(x0, x1), d0, d1]);
+  L.open = L.open.map(([a, b]) => mx(a, b)).sort((a, b) => a[0] - b[0]);
+  L.gates = L.gates.map((g) => { const [x0, x1] = mx(g.x0, g.x1); return { ...g, x0, x1, move: g.move ? { ...g.move } : null }; });
+  L.walls = [...OUTER(), ...L.walls, ...RAMPART(L.open)];
+  L.horde = horde; L.rate = Math.min(10 + (n - 1) * 0.5, 15); L.rateMax = 24 + Math.min(n, 8); L.par = 30; L.name = levelName(n); L.giants = giantsFor(n);
+  L.march = n === 1 ? 0.7 : Math.min(0.78 + (n - 1) * 0.09, 1.45);   // how fast the horde walks at you (m/s); the first level is gentler
+  L.gate = horde * (n === 1 ? 0.14 : 0.08);                        // how much of the horde your gate can take before it falls
+  return L;
+}
+
+// =====================================================================================
+// neon palettes: each level wears one of the colour schemes of Sandblade's islands (and Skyline Leap's skylines)
+// a = main neon, b = second neon, sky = deep / haze / glow, city = building tones
+// =====================================================================================
+const THEMES = [
+  { name: 'Neon Bay',        a: '#00e5ff', b: '#0066ff', sky: ['#05002a', '#2b0a7a', '#ff2bd6'], city: ['#1a0b55', '#260f78'] },
+  { name: 'Lime District',   a: '#b6ff00', b: '#00d45a', sky: ['#010f1f', '#0a3d66', '#00ffa8'], city: ['#06233d', '#0a3354'] },
+  { name: 'Magenta Heights', a: '#ff3de0', b: '#b000ff', sky: ['#120020', '#4d006e', '#ff4fa3'], city: ['#2a0040', '#3d005c'] },
+  { name: 'Sunset Strip',    a: '#ffb03a', b: '#ff5e1a', sky: ['#1a0533', '#5a1a5e', '#ff7b2b'], city: ['#2a0b3a', '#3d1048'] },
+  { name: 'Golden Mile',     a: '#fff04a', b: '#ffb800', sky: ['#120a2e', '#3d2a6e', '#ffd23f'], city: ['#1d1440', '#2a1d58'] },
+  { name: 'Crimson Ridge',   a: '#ff4d5e', b: '#d1002e', sky: ['#14000f', '#4a0a24', '#ff2e4d'], city: ['#2a0518', '#3a0a22'] },
+  { name: 'Cyan Grid',       a: '#00ffd5', b: '#00a3ff', sky: ['#000a20', '#002a60', '#00e1ff'], city: ['#03183a', '#062452'] },
+  { name: 'Coral Coast',     a: '#ff9a8b', b: '#ff4f7b', sky: ['#170326', '#52125a', '#ff8a6b'], city: ['#2b0a36', '#3a0f48'] },
+  { name: 'Ultraviolet',     a: '#c94dff', b: '#6a00ff', sky: ['#0a0018', '#2c0070', '#ff00e6'], city: ['#1c0042', '#2a0060'] },
+  { name: 'Acid Pier',       a: '#5dff2a', b: '#00b8a9', sky: ['#00121a', '#003a4d', '#3dff7a'], city: ['#022a33', '#033a47'] },
+  { name: 'Frost Palace',    a: '#e8fbff', b: '#7fd4ff', sky: ['#020a1f', '#0b2a5c', '#7fe8ff'], city: ['#071a3a', '#0c2550'] },
+  { name: 'Ember Fields',    a: '#ff7a1a', b: '#d62600', sky: ['#140300', '#4a0d05', '#ff6a1a'], city: ['#2a0806', '#3a0d08'] },
+  { name: 'Jade Temple',     a: '#3dffb0', b: '#00a86b', sky: ['#00140d', '#003d2a', '#ffd34a'], city: ['#022a1d', '#043a28'] },
+  { name: 'Midnight Orchid', a: '#ff6ad5', b: '#8a2be2', sky: ['#08000f', '#260040', '#ff6ad5'], city: ['#1a0030', '#240040'] }
+];
+// every 15th level is Spectrum Run: the neon slowly runs through the rainbow while you fight
+const SPECTRUM = { name: 'Spectrum Run', rainbow: true, a: '#3d7bff', b: '#1f3fd1', sky: ['#05001a', '#140a45', '#3d7bff'], city: ['#10082a', '#180c3a'] };
+const themeOf = (n) => (n % 15 === 0 ? SPECTRUM : THEMES[(n - 1) % THEMES.length]);
+
+// =====================================================================================
+// renderer, scene, lights
+// =====================================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.04;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05002a); scene.fog = new THREE.Fog(0x14063c, 70, 175);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
+const hemi = new THREE.HemisphereLight(0x9a90ff, 0x05002a, 1.15); scene.add(hemi);
+const moon = new THREE.DirectionalLight(0xdfe4ff, 1.5);   // a cool moon high over the field
+moon.position.set(-16, 34, 4); moon.target.position.set(0, 0, -36); moon.castShadow = true;
+Object.assign(moon.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 }); moon.shadow.mapSize.set(2048, 2048); moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.03;
+scene.add(moon, moon.target);
+let W = 1, H = 1, hudBottom = 0;   // hudBottom: where the HUD ends, so the army tags stay below it (measured while it is on screen)
+let HD = null;   // the 3D mode (js/hd.js), when the graphics switch is on 3D
+function resize() { W = innerWidth; H = innerHeight; hudBottom = 0; renderer.setSize(W, H); camera.aspect = W / H; camera.fov = W / H < 0.75 ? 52 : 50; camera.updateProjectionMatrix(); if (HD) HD.setSize(W, H); }
+addEventListener('resize', resize); resize();
+
+// ---------- procedural textures (white light on black: the materials tint them with the level's neon) ----------
+function tex(size, draw, h = size) {
+  const c = document.createElement('canvas'); c.width = size; c.height = h; const g = c.getContext('2d'); draw(g, size, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
+}
+// wall panels: dark glass with glowing joints and a few status lights
+const seamTex = tex(256, (g, s) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, s, s); g.strokeStyle = '#fff'; g.lineWidth = 3; const rh = s / 4;
+  for (let r = 0; r < 4; r++) {
+    g.beginPath(); g.moveTo(0, r * rh + 1.5); g.lineTo(s, r * rh + 1.5); g.stroke();
+    for (let c = 0; c < 2; c++) { const x = c * (s / 2) + (r % 2 ? s / 4 : 0) + 1.5; g.beginPath(); g.moveTo(x, r * rh); g.lineTo(x, (r + 1) * rh); g.stroke(); }
+  }
+  for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(255,255,255,${rnd(0.35, 1)})`; g.fillRect(rnd(8, s - 12) | 0, rnd(8, s - 12) | 0, 3, 2); }
+});
+// the yard's floor tiles
+const tileTex = tex(256, (g, s) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, s, s); const n = 4, w = s / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (Math.random() < 0.2) { g.fillStyle = `rgba(255,255,255,${rnd(0.05, 0.12)})`; g.fillRect(i * w + 3, j * w + 3, w - 4, w - 4); }
+  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2;
+  for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(i * w + 1, 0); g.lineTo(i * w + 1, s); g.stroke(); g.beginPath(); g.moveTo(0, i * w + 1); g.lineTo(s, i * w + 1); g.stroke(); }
+});
+tileTex.repeat.set(16 / 3.2, 34 / 3.2);
+// lit and dark windows for the city blocks
+const winTex = tex(256, (g, s) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, s, s); const n = 8, c = s / n;
+  for (let j = 0; j < n; j++) { const lit = Math.random() < 0.85; for (let i = 0; i < n; i++) { const on = lit && Math.random() < 0.62; g.fillStyle = `rgba(255,255,255,${on ? rnd(0.45, 1) : rnd(0.03, 0.08)})`; g.fillRect(i * c + 8, j * c + 7, c - 16, c - 13); } }
+});
+// soft glow for the pools of light under each soldier
+const glowTex = tex(64, (g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); });
+glowTex.wrapS = glowTex.wrapT = THREE.ClampToEdgeWrapping;
+// a neon tube seen side on: bright in the middle of v, fading to nothing at both edges
+const lineTex = tex(4, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.4, 'rgba(255,255,255,.45)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, 64);
+lineTex.wrapT = THREE.ClampToEdgeWrapping;
+const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false };
+const M = {
+  wall: new THREE.MeshLambertMaterial({ color: 0x260f78, emissive: 0x00e5ff, emissiveMap: seamTex, emissiveIntensity: 0.6 }),
+  floor: new THREE.MeshLambertMaterial({ color: 0x0d0830, emissive: 0x0066ff, emissiveMap: tileTex, emissiveIntensity: 0.42 }),
+  dark: new THREE.MeshLambertMaterial({ color: 0x0c0826 }),
+  roof: new THREE.MeshLambertMaterial({ color: 0x07041c }),
+  neonA: new THREE.MeshBasicMaterial({ color: 0x00e5ff, toneMapped: false }),
+  neonB: new THREE.MeshBasicMaterial({ color: 0x0066ff, toneMapped: false }),
+  haloA: new THREE.MeshBasicMaterial({ color: 0x00e5ff, map: lineTex, opacity: 0.8, ...add }),
+  spillA: new THREE.MeshBasicMaterial({ color: 0x00e5ff, map: lineTex, opacity: 0.32, ...add }),
+  cityA: new THREE.MeshLambertMaterial({ color: 0x1a0b55, emissive: 0x00e5ff, emissiveMap: winTex, emissiveIntensity: 0.85 }),
+  cityB: new THREE.MeshLambertMaterial({ color: 0x260f78, emissive: 0xff2bd6, emissiveMap: winTex, emissiveIntensity: 0.85 }),
+  enemy: new THREE.MeshBasicMaterial({ color: 0xff2e4d, toneMapped: false }),
+  enemyHalo: new THREE.MeshBasicMaterial({ color: 0xff2e4d, map: lineTex, opacity: 0.9, side: THREE.DoubleSide, ...add }),
+  pod: new THREE.MeshLambertMaterial({ color: 0x1c0612, emissive: 0xff2e4d, emissiveMap: seamTex, emissiveIntensity: 0.75 }),
+  gun: new THREE.MeshStandardMaterial({ color: 0x1b2250, metalness: 0.65, roughness: 0.35, emissive: 0x0a2280, emissiveIntensity: 0.55 }),
+  team: new THREE.MeshBasicMaterial({ color: 0x29d8ff, toneMapped: false }),
+  beacon: new THREE.MeshBasicMaterial({ color: 0xff2e4d, toneMapped: false }),
+  flag: new THREE.MeshBasicMaterial({ color: 0xff2e4d, side: THREE.DoubleSide, toneMapped: false })
+};
+// the ground: a dark plain with a glowing grid that pulses gently out from the battle
+function gridMat(cell, major, minor) {
+  return new THREE.ShaderMaterial({
+    extensions: { derivatives: true },
+    uniforms: { uBase: { value: new THREE.Color(0x05002a) }, uLine: { value: new THREE.Color(0x00e5ff) }, uGlow: { value: new THREE.Color(0xff2bd6) }, uFog: { value: new THREE.Color(0x14063c) }, uTime: { value: 0 } },
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec3 uBase, uLine, uGlow, uFog; uniform float uTime; varying vec3 vW;
+      float grid(vec2 p, float w){ vec2 q = abs(fract(p - 0.5) - 0.5) / fwidth(p); return 1.0 - min(min(q.x, q.y) / w, 1.0); }
+      void main(){
+        vec2 p = vW.xz / ${cell.toFixed(2)};
+        float d = distance(vW.xz, vec2(0.0, -40.0));
+        float pulse = 0.78 + 0.22 * sin(uTime * 1.4 - d * 0.09);
+        float lines = grid(p, 1.3) * ${major.toFixed(2)} + grid(p * 4.0, 1.0) * ${minor.toFixed(2)};
+        vec3 c = uBase + uLine * lines * pulse * (0.35 + 0.65 * exp(-d * 0.012)) + uGlow * ${(minor * 0.4).toFixed(3)} * exp(-d * 0.03);
+        float f = smoothstep(70.0, 175.0, distance(vW, cameraPosition));
+        gl_FragColor = vec4(mix(c, uFog, f), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+}
+const groundMat = gridMat(4, 0.9, 0.16), arenaMat = gridMat(2, 0.42, 0.0);
+// merged boxes with world-space texture coordinates, so panels and windows line up across every face; roofs can go to their own list
+const FACES = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
+function boxesGeo(boxes, tile = 1.6, roofs = null) {
+  const out = (o) => ({ pos: [], nor: [], uv: [], idx: [], o });
+  const side = out(), top = out();
+  for (const [x0, x1, y0, y1, z0, z1] of boxes) {
+    const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2];
+    for (const [n, a, b] of FACES) {
+      if (n[1] === -1) continue;
+      const B = roofs && n[1] === 1 ? top : side, base = B.pos.length / 3, sz = (v) => Math.abs(v[0]) * h[0] + Math.abs(v[1]) * h[1] + Math.abs(v[2]) * h[2], hn = sz(n), ha = sz(a), hb = sz(b);
+      for (const [sa, sb] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const p = [0, 1, 2].map((i) => c[i] + n[i] * hn + a[i] * sa * ha + b[i] * sb * hb);
+        B.pos.push(...p); B.nor.push(...n); B.uv.push((p[0] * a[0] + p[1] * a[1] + p[2] * a[2]) / tile, (p[0] * b[0] + p[1] * b[1] + p[2] * b[2]) / tile);
+      }
+      B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const make = (B) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); g.setIndex(B.idx); return g; };
+  if (roofs) roofs.push(make(top));
+  return make(side);
+}
+// flat glow strips: quads with v running across the strip, so the neon tube texture peaks along its middle
+function quadsGeo(quads) {
+  const pos = [], uv = [], idx = [];
+  for (const q of quads) { const b = pos.length / 3; for (let i = 0; i < 4; i++) { pos.push(...q.p[i]); uv.push(...q.uv[i]); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+// a strip lying flat at height y between (x0,d0) and (x1,d1), `wide` metres across; v runs from v0 at one edge to v1 at the other
+function flatStrip(x0, d0, x1, d1, y, wide, v0 = 0, v1 = 1, off = 0) {
+  const dx = x1 - x0, dd = d1 - d0, l = Math.hypot(dx, dd) || 1, nx = -dd / l, nd = dx / l, a = off, b = off + wide;
+  return { p: [[x0 + nx * a, y, -(d0 + nd * a)], [x1 + nx * a, y, -(d1 + nd * a)], [x1 + nx * b, y, -(d1 + nd * b)], [x0 + nx * b, y, -(d0 + nd * b)]], uv: [[0, v0], [1, v0], [1, v1], [0, v1]] };
+}
+// a strip standing upright along a line on the ground, from y0 to y1
+function wallStrip(x0, d0, x1, d1, y0, y1) { return { p: [[x0, y0, -d0], [x1, y0, -d1], [x1, y1, -d1], [x0, y1, -d0]], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }; }
+
+// ---------- the neon city around the fortress ----------
+{
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, 360).rotateX(-Math.PI / 2), groundMat); ground.position.set(0, -0.02, -40); scene.add(ground);
+  // the horde's field: a finer grid in the level's glow colour
+  const arena = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_X * 2 + 1.2, ARENA_D1 - ARENA_D0 + 7).rotateX(-Math.PI / 2), arenaMat);
+  arena.position.set(0, 0.004, -(ARENA_D0 + ARENA_D1) / 2 - 2); scene.add(arena);
+  // city blocks down both sides, and a skyline behind the enemy camp
+  const sets = [[], []], rims = [[], []], tops = [];
+  let k = 0;
+  const block = (xa, xb, h, za, zb) => {
+    const s = (k++) % 2; sets[s].push([xa, xb, 0, h, za, zb]); const e = 0.09;
+    rims[s].push([xa, xb, h, h + 0.07, za, za + e], [xa, xb, h, h + 0.07, zb - e, zb], [xa, xa + e, h, h + 0.07, za, zb], [xb - e, xb, h, h + 0.07, za, zb]);
+    if (h > 14) tops.push([(xa + xb) / 2, h + 0.4, (za + zb) / 2]);
+  };
+  for (const side of [-1, 1]) for (const row of [0, 1]) {
+    for (let d = -20 + rnd(0, 3); d < 86;) {
+      const dep = rnd(3, 6.5), w = rnd(3, 6), x0 = side * (row ? rnd(19.5, 22) : rnd(12.6, 13.8)), h = row ? rnd(4, 13) : d < 26 ? rnd(1.2, 4.2) : rnd(2.5, 8);
+      const [xa, xb] = side < 0 ? [x0 - w, x0] : [x0, x0 + w];
+      block(xa, xb, h, -(d + dep), -d); d += dep + rnd(0.8, 2.2);
+    }
+  }
+  for (let x = -58; x < 58;) { const w = rnd(4, 9), h = rnd(10, 34), d0 = rnd(84, 98); block(x, x + w, h, -(d0 + rnd(4, 9)), -d0); x += w + rnd(0.6, 3); }
+  sets.forEach((set, i) => {
+    const roofs = [], m = new THREE.Mesh(boxesGeo(set, 4, roofs), i ? M.cityB : M.cityA); scene.add(m);
+    scene.add(new THREE.Mesh(roofs[0], M.roof), new THREE.Mesh(boxesGeo(rims[i]), i ? M.neonB : M.neonA));
+  });
+  // red lights on the tallest towers
+  const bl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 8, 6), M.beacon, Math.max(1, tops.length)), m4 = new THREE.Matrix4();
+  tops.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); bl.setMatrixAt(i, m4); }); bl.count = tops.length; scene.add(bl);
+}
+
+// =====================================================================================
+// level construction
+// =====================================================================================
+const levelGroup = new THREE.Group(); scene.add(levelGroup);
+function roundRect(x, l, t, w, h, r) { x.beginPath(); x.moveTo(l + r, t); x.arcTo(l + w, t, l + w, t + h, r); x.arcTo(l + w, t + h, l, t + h, r); x.arcTo(l, t + h, l, t, r); x.arcTo(l, t, l + w, t, r); x.closePath(); }
+const gateColor = (g) => (g.op === '÷' ? '#ff2e4d' : g.mega ? '#ffd23f' : g.op === '+' ? '#5dff2a' : '#29d8ff');
+// neon signs over the gates: a dark glass plate with a glowing border and glowing digits
+function labelTexture(g) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 200; const x = c.getContext('2d'), col = gateColor(g);
+  x.fillStyle = 'rgba(6,3,28,.86)'; roundRect(x, 14, 14, 484, 168, 34); x.fill();
+  if (g.mega) { x.save(); roundRect(x, 14, 14, 484, 168, 34); x.clip(); x.fillStyle = 'rgba(255,210,63,.14)'; for (let k = -220; k < 560; k += 64) { x.beginPath(); x.moveTo(k, 182); x.lineTo(k + 26, 182); x.lineTo(k + 206, 14); x.lineTo(k + 180, 14); x.fill(); } x.restore(); }
+  x.shadowColor = col; x.shadowBlur = 24; x.lineWidth = 8; x.strokeStyle = col; roundRect(x, 14, 14, 484, 168, 34); x.stroke(); x.stroke();
+  x.shadowBlur = 0; x.lineWidth = 2.5; x.strokeStyle = 'rgba(255,255,255,.75)'; roundRect(x, 14, 14, 484, 168, 34); x.stroke();
+  const label = (g.op === '×' ? '×' : g.op === '+' ? '+' : '÷') + short(g.v);
+  let size = 118; const font = () => `400 ${size}px Audiowide, "Arial Black", sans-serif`; x.font = font();
+  while (x.measureText(label).width > 430 && size > 48) { size -= 6; x.font = font(); }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.shadowColor = col; x.shadowBlur = 28; x.fillStyle = col; x.fillText(label, 256, 104);
+  x.shadowBlur = 9; x.fillStyle = '#ffffff'; x.fillText(label, 256, 104);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const curtainMat = (color) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uPulse: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 uColor; uniform float uTime, uPulse; varying vec2 vUv;
+    void main(){ float s = 0.5 + 0.5 * sin((vUv.y * 7.0 - uTime * 2.6) * 3.14159); float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+      float a = (0.16 + 0.2 * s) * (0.35 + 0.65 * vUv.y) * edge + uPulse * 0.45 * edge; gl_FragColor = vec4(uColor * (0.8 + uPulse), a); }`
+});
+const portalRing = new THREE.TorusGeometry(1.0, 0.08, 8, 40), portalDisc = new THREE.CircleGeometry(0.96, 32);
+const portalMat = new THREE.MeshBasicMaterial({ color: 0xff2e4d, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+let portals = [];
+const pillarGeo = new THREE.BoxGeometry(0.34, 2.0, 0.34).translate(0, 1.0, 0), capGeo = new THREE.BoxGeometry(0.46, 0.12, 0.46).translate(0, 2.06, 0), stripGeo = new THREE.BoxGeometry(0.06, 1.84, 0.06).translate(0, 1.0, 0);
+const SHARED = new Set([pillarGeo, capGeo, stripGeo, portalRing, portalDisc]);
+let L, walls = [], gates = [], gateMeshes = [], theme = THEMES[0];
+// ---------- colouring a level: the scene, the materials and the page's accent colours follow the level's palette ----------
+const WHITE = new THREE.Color(0xffffff), moteA = [0, 1, 1], moteG = [1, 0.2, 0.8];
+function paint(a, b, glow) {   // the neon colours (these drift through the rainbow on Spectrum Run)
+  for (const m of [M.neonA, M.haloA, M.spillA]) m.color.set(a);
+  M.wall.emissive.set(a); M.cityA.emissive.set(a);
+  M.neonB.color.set(b); M.floor.emissive.set(b);
+  M.cityB.emissive.set(glow);
+  groundMat.uniforms.uLine.value.set(a); groundMat.uniforms.uGlow.value.set(glow);
+  arenaMat.uniforms.uLine.value.set(glow); arenaMat.uniforms.uGlow.value.set(glow);
+  const c = new THREE.Color(); c.set(a).getRGB(c, THREE.SRGBColorSpace); moteA[0] = c.r; moteA[1] = c.g; moteA[2] = c.b;
+  c.set(glow).getRGB(c, THREE.SRGBColorSpace); moteG[0] = c.r; moteG[1] = c.g; moteG[2] = c.b;
+}
+function applyTheme(T) {
+  theme = T;
+  const fogC = new THREE.Color(T.sky[1]).lerp(new THREE.Color(T.sky[0]), 0.4);
+  scene.background.set(T.sky[0]); scene.fog.color.copy(fogC);
+  hemi.color.set(T.sky[1]).lerp(WHITE, 0.5); hemi.groundColor.set(T.sky[0]);
+  moon.color.set(T.sky[2]).lerp(WHITE, 0.72);
+  M.wall.color.set(T.city[1]); M.floor.color.set(T.city[0]).multiplyScalar(0.6); M.cityA.color.set(T.city[0]); M.cityB.color.set(T.city[1]);
+  M.roof.color.set(T.sky[0]); M.dark.color.set(T.city[0]).multiplyScalar(0.6);
+  groundMat.uniforms.uBase.value.set(T.sky[0]).multiplyScalar(0.8); arenaMat.uniforms.uBase.value.set(T.city[0]).multiplyScalar(0.35);
+  for (const m of [groundMat, arenaMat]) m.uniforms.uFog.value.copy(fogC);
+  paint(T.a, T.b, T.sky[2]);
+  const st = document.documentElement.style; st.setProperty('--accent', T.a); st.setProperty('--accent2', T.b); st.setProperty('--glow', T.sky[2]); st.setProperty('--bg', T.sky[0]);
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', T.sky[0]);
+}
+let cssT = 0;
+function spectrum() {   // Spectrum Run: the neon slowly runs through the rainbow
+  if (!theme.rainbow) return;
+  const h = (t * 16) % 360, hex = (hh, l) => '#' + new THREE.Color().setHSL((((hh % 360) + 360) % 360) / 360, 1, l, THREE.SRGBColorSpace).getHexString();
+  paint(hex(h, 0.55), hex(h + 35, 0.45), hex(h + 160, 0.6));
+  if (Math.abs(t - cssT) > 0.3) { cssT = t; const st = document.documentElement.style; st.setProperty('--accent', hex(h, 0.6)); st.setProperty('--glow', hex(h + 160, 0.6)); }
+}
+function buildLevel(n) {
+  for (const o of [...levelGroup.children]) {
+    levelGroup.remove(o);
+    o.traverse((q) => { if (q.geometry && !SHARED.has(q.geometry)) q.geometry.dispose(); const m = q.material; if (m && m.userData.own) { if (m.map) m.map.dispose(); m.dispose(); } });
+  }
+  L = makeLevel(n); applyTheme(themeOf(n));
+  walls = L.walls.map(([x0, x1, d0, d1], i) => ({ x0, x1, d0, d1, id: i }));
+  // which ends of each wall are open, so blocked runners always slide the right way
+  const solidAt = (x, d) => x < -8 || x > 8 || walls.some((w) => x > w.x0 && x < w.x1 && d > w.d0 && d < w.d1);
+  for (const w of walls) { const d = (w.d0 + w.d1) / 2; w.openL = !solidAt(w.x0 - UNIT_R * 2 - 0.05, d); w.openR = !solidAt(w.x1 + UNIT_R * 2 + 0.05, d); }
+  // walls: dark glass panels with glowing joints, a neon rim round the top, a glow over it and light spilling onto the floor
+  const boxes = [], rims = [], halos = [], spills = [];
+  for (const w of walls) {
+    const ramp = w.d0 >= RAMP_D - 0.01, h = ramp ? RAMP_H : WALL_H, e = 0.07;
+    boxes.push([w.x0, w.x1, 0, h, -w.d1, -w.d0]);
+    rims.push([w.x0, w.x1, h, h + 0.05, -w.d1, -w.d1 + e], [w.x0, w.x1, h, h + 0.05, -w.d0 - e, -w.d0], [w.x0, w.x0 + e, h, h + 0.05, -w.d1, -w.d0], [w.x1 - e, w.x1, h, h + 0.05, -w.d1, -w.d0]);
+    const alongX = w.x1 - w.x0 >= w.d1 - w.d0;
+    if (alongX) {
+      const dm = (w.d0 + w.d1) / 2, half = (w.d1 - w.d0) / 2 + 0.3;
+      halos.push(flatStrip(w.x0 - 0.2, dm, w.x1 + 0.2, dm, h + 0.06, half * 2, 0, 1, -half));
+      spills.push(flatStrip(w.x0, w.d0, w.x1, w.d0, 0.018, 0.9, 0, 0.5, -0.9), flatStrip(w.x0, w.d1, w.x1, w.d1, 0.018, 0.9, 0.5, 1, 0));
+    } else {
+      const xm = (w.x0 + w.x1) / 2, half = (w.x1 - w.x0) / 2 + 0.3;
+      halos.push(flatStrip(xm, w.d0 - 0.2, xm, w.d1 + 0.2, h + 0.06, half * 2, 0, 1, -half));
+      spills.push(flatStrip(w.x0, w.d0, w.x0, w.d1, 0.018, 0.9, 0.5, 1, 0), flatStrip(w.x1, w.d0, w.x1, w.d1, 0.018, 0.9, 0, 0.5, -0.9));
+    }
+  }
+  const wm = new THREE.Mesh(boxesGeo(boxes, 3.2), M.wall); wm.castShadow = true; wm.receiveShadow = true; levelGroup.add(wm);
+  levelGroup.add(new THREE.Mesh(boxesGeo(rims), M.neonA), new THREE.Mesh(quadsGeo(halos), M.haloA), new THREE.Mesh(quadsGeo(spills), M.spillA));
+  // the yard's floor: dark tiles with glowing joints
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 34).rotateX(-Math.PI / 2), M.floor); floor.position.set(0, 0.012, -(RAMP_D - 4) / 2 - 2); floor.receiveShadow = true; levelGroup.add(floor);
+  // towers beside each rampart opening, ringed with neon
+  const tg = new THREE.CylinderGeometry(0.62, 0.72, 2.3, 16).translate(0, 1.15, 0), ring = new THREE.TorusGeometry(0.72, 0.045, 6, 28).rotateX(Math.PI / 2), capG = new THREE.CylinderGeometry(0.76, 0.76, 0.12, 16).translate(0, 2.36, 0), xs = [];
+  for (const [a, b] of L.open) for (const x of [a - 0.4, b + 0.4]) if (x > -8.4 && x < 8.4) xs.push(x);
+  xs.push(-8.3, 8.3);
+  for (const x of xs) {
+    const tw = new THREE.Mesh(tg, M.wall); tw.position.set(x, 0, -(RAMP_D + 0.5)); tw.castShadow = true; levelGroup.add(tw);
+    const cap = new THREE.Mesh(capG, M.dark); cap.position.copy(tw.position); levelGroup.add(cap);
+    for (const [y, s] of [[2.44, 1.06], [1.25, 0.94]]) { const r = new THREE.Mesh(ring, M.neonA); r.position.set(x, y, -(RAMP_D + 0.5)); r.scale.setScalar(s); levelGroup.add(r); }
+  }
+  // the enemy camp: a red laser fence on dark posts, spawn pods and banners behind the horde
+  const X = ARENA_X + 0.5, D0 = ARENA_D0 + 0.2, D1 = ARENA_D1 + 0.4, posts = [], fence = [], cores = [];
+  for (let i = 0; i <= 22; i++) { const d = D0 + ((D1 - D0) * i) / 22; posts.push([-X, d], [X, d]); }
+  for (let i = 1; i < 13; i++) posts.push([-X + (2 * X * i) / 13, D1]);
+  for (const [xa, da, xb, db] of [[-X, D0, -X, D1], [X, D0, X, D1], [-X, D1, X, D1]]) {
+    fence.push(wallStrip(xa, da, xb, db, 0.2, 1.05));
+    cores.push([Math.min(xa, xb) - 0.025, Math.max(xa, xb) + 0.025, 0.6, 0.64, -Math.max(da, db) - 0.025, -Math.min(da, db) + 0.025]);
+  }
+  const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 6).translate(0, 0.575, 0), M.dark, posts.length), tm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), M.enemy, posts.length), m4 = new THREE.Matrix4();
+  posts.forEach(([x, d], i) => { m4.makeTranslation(x, 0, -d); pm.setMatrixAt(i, m4); m4.makeTranslation(x, 1.2, -d); tm.setMatrixAt(i, m4); });
+  levelGroup.add(pm, tm, new THREE.Mesh(quadsGeo(fence), M.enemyHalo), new THREE.Mesh(boxesGeo(cores), M.enemy));
+  for (const [x, d] of [[-8, 74.5], [-2, 75.5], [4.5, 75], [10, 76]]) {
+    const pod = new THREE.Mesh(new THREE.ConeGeometry(2.0, 2.6, 4).translate(0, 1.3, 0), M.pod); pod.position.set(x, 0, -d); pod.rotation.y = Math.PI / 4; pod.castShadow = true; levelGroup.add(pod);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), M.enemy); tip.position.set(x, 2.72, -d); levelGroup.add(tip);
+  }
+  for (const x of [-9, -3, 3, 9]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4, 6).translate(0, 2, 0), M.dark); pole.position.set(x, 0, -(ARENA_D1 + 1.2)); levelGroup.add(pole);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9).translate(0.7, 3.4, 0), M.flag); fl.position.copy(pole.position); levelGroup.add(fl);
+  }
+  buildFlow(); buildFlow(gflowX, gflowD, GIANT_R + 0.1);
+  // the horde's portals: red rings at the back fence and breaches in the side fences that light up as soldiers pour through
+  portals = ENTRIES.map(([x, d], i) => {
+    const side = i >= 4, grp = new THREE.Group(), ring = new THREE.Mesh(portalRing, M.enemy), disc = new THREE.Mesh(portalDisc, portalMat);
+    grp.add(ring, disc); grp.position.set(side ? Math.sign(x) * (ARENA_X + 0.45) : x, 1.15, -(side ? d : ARENA_D1 + 0.45)); if (side) grp.rotation.y = Math.PI / 2;
+    levelGroup.add(grp); return { grp, disc, pulse: 0 };
+  });
+  // gates: dark pillars with neon strips, a glowing curtain and a neon sign
+  gates = L.gates.map((g, i) => ({ ...g, id: i, bit: 1 << i, mega: g.op === '×' && g.v >= 100, pulse: 0, added: 0, popT: 0, announced: false, half: (g.x1 - g.x0) / 2, c0: (g.x0 + g.x1) / 2 }));
+  gateMeshes = gates.map((g) => {
+    const grp = new THREE.Group(), w = g.x1 - g.x0, color = gateColor(g), lit = new THREE.MeshBasicMaterial({ color, toneMapped: false }); lit.userData.own = true;
+    for (const x of [-w / 2, w / 2]) {
+      const p = new THREE.Mesh(pillarGeo, M.wall); p.position.x = x; p.castShadow = !g.move; grp.add(p);
+      const cp = new THREE.Mesh(capGeo, lit); cp.position.x = x; grp.add(cp);
+      const sp = new THREE.Mesh(stripGeo, lit); sp.position.x = x + (x < 0 ? 0.2 : -0.2); grp.add(sp);
+    }
+    grp.add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, 0.05).translate(0, 2.0, 0), lit));
+    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, 1.9).translate(0, 0.95, 0), curtainMat(color)); curtain.material.userData.own = true; grp.add(curtain);
+    const sw = Math.min(w + 0.7, 4.6), signMat = new THREE.MeshBasicMaterial({ map: labelTexture(g), transparent: true, toneMapped: false, fog: false }); signMat.userData.own = true;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw * 0.39), signMat);
+    const onWall = g.d >= RAMP_D; sign.position.set(0, onWall ? 3.25 : 2.55, onWall ? 0.6 : 0.1); sign.rotation.x = -0.95; grp.add(sign);
+    if (g.move) { const rail = new THREE.Mesh(new THREE.BoxGeometry(g.move.a * 2 + w, 0.03, 0.08), lit); rail.position.set(g.c0, 0.03, -g.d); levelGroup.add(rail); }
+    grp.position.set(g.c0, 0, -g.d); levelGroup.add(grp);
+    return { grp, curtain, sign };
+  });
+  renderer.shadowMap.needsUpdate = true;
+}
+
+// ---- the horde's map to your gate: the walking distance from every spot on the field to the gate, around the walls ----
+const FS = 0.4, FX0 = -12.4, FD0 = -1.2, FNX = Math.ceil(24.8 / FS), FND = Math.ceil((ARENA_D1 + 2 - FD0) / FS);
+const flowX = new Float32Array(FNX * FND), flowD = new Float32Array(FNX * FND), gflowX = new Float32Array(FNX * FND), gflowD = new Float32Array(FNX * FND);   // giants keep a wider berth from the walls
+const flowAt = (x, d) => { const i = Math.floor((x - FX0) / FS), j = Math.floor((d - FD0) / FS); return i < 0 || j < 0 || i >= FNX || j >= FND ? -1 : j * FNX + i; };
+let flowDbg = null;
+function buildFlow(FX = flowX, FD = flowD, margin = 0.25) {
+  const N = FNX * FND, open = new Uint8Array(N), dist = new Float64Array(N).fill(1e9); if (FX === flowX) flowDbg = { open, dist };   // 64-bit: the queue compares exact distances
+  for (let j = 0; j < FND; j++) for (let i = 0; i < FNX; i++) {
+    const x = FX0 + (i + 0.5) * FS, d = FD0 + (j + 0.5) * FS, lim = (d > RAMP_D + 1.1 ? ARENA_X - 0.1 : 7.85) - (margin - 0.25);
+    if (Math.abs(x) > lim || d > ARENA_D1) continue;
+    if (walls.some((w) => x > w.x0 - margin && x < w.x1 + margin && d > w.d0 - margin && d < w.d1 + margin)) continue;
+    open[j * FNX + i] = 1;
+  }
+  const heap = [];
+  const push = (v, c) => { heap.push([v, c]); let k = heap.length - 1; while (k > 0) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
+  const pop = () => { const top = heap[0], end = heap.pop(); if (heap.length) { heap[0] = end; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  for (let j = 0; j < FND && FD0 + (j + 0.5) * FS < GOAL_D; j++) for (let i = 0; i < FNX; i++) { const c = j * FNX + i; if (open[c]) { dist[c] = 0; push(0, c); } }
+  const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
+  while (heap.length) {
+    const [dc, c] = pop(); if (dc > dist[c]) continue;
+    const i = c % FNX, j = (c / FNX) | 0;
+    for (const [di, dj, cost] of NB) {
+      const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= FNX || jj >= FND) continue;
+      const n = jj * FNX + ii; if (!open[n] || (di && dj && (!open[j * FNX + ii] || !open[jj * FNX + i]))) continue;   // no cutting corners
+      const nd = dc + cost * FS; if (nd < dist[n]) { dist[n] = nd; push(nd, n); }
+    }
+  }
+  // every open spot points downhill; spots inside a wall's margin point at the best open neighbour, so nobody sticks to a wall
+  const ok = (ii, jj) => ii >= 0 && jj >= 0 && ii < FNX && jj < FND && open[jj * FNX + ii] && dist[jj * FNX + ii] < 1e9;
+  for (let j = 0; j < FND; j++) for (let i = 0; i < FNX; i++) {
+    const c = j * FNX + i; FX[c] = 0; FD[c] = -1;
+    if (ok(i, j)) {
+      const at = (ii, jj) => (ok(ii, jj) ? dist[jj * FNX + ii] : dist[c] + FS);
+      const gx = at(i + 1, j) - at(i - 1, j), gd = at(i, j + 1) - at(i, j - 1), l = Math.hypot(gx, gd);
+      if (l > 1e-6) { FX[c] = -gx / l; FD[c] = -gd / l; }
+    } else {
+      let best = 1e9, bx = 0, bd = -1;
+      for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if ((di || dj) && ok(i + di, j + dj) && dist[(j + dj) * FNX + i + di] < best) { best = dist[(j + dj) * FNX + i + di]; const l = Math.hypot(di, dj); bx = di / l; bd = dj / l; }
+      FX[c] = bx; FD[c] = bd;
+    }
+  }
+}
+
+// =====================================================================================
+// soldiers: instanced low-poly riders with baked colours, blob shadows, sparks
+// =====================================================================================
+function soldierGeo(body, trim, extra) {
+  const parts = [];
+  const add = (g, hex) => {
+    g = g.index ? g.toNonIndexed() : g; const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g);
+  };
+  add(new THREE.CylinderGeometry(0.15, 0.11, 0.34, 7).translate(0, 0.21, 0), body);
+  add(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 7).translate(0, 0.05, 0), trim);
+  add(new THREE.IcosahedronGeometry(0.11, 0).translate(0, 0.49, 0), 0xf1c9a0);
+  add(new THREE.SphereGeometry(0.125, 7, 3, 0, TAU, 0, Math.PI / 2).translate(0, 0.5, 0), trim);
+  add(extra, trim);
+  let n = 0; for (const p of parts) n += p.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+  for (const p of parts) { pos.set(p.attributes.position.array, o * 3); nor.set(p.attributes.normal.array, o * 3); col.set(p.attributes.color.array, o * 3); o += p.attributes.position.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+// glowing soldiers: lit by the moon plus a glow of their own, each standing in a pool of light in its army's colour
+const blueMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0b3aa0, emissiveIntensity: 0.9 });
+const redMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x700a18, emissiveIntensity: 0.9 });
+const BLUE_MAX = BLUE_CAP + 900, RED_MAX = 6000;
+const blueMesh = new THREE.InstancedMesh(soldierGeo(0x2e8dff, 0x0d4fe0, new THREE.BoxGeometry(0.04, 0.07, 0.22).translate(0, 0.66, 0)), blueMat, BLUE_MAX);
+const redMesh = new THREE.InstancedMesh(soldierGeo(0xff3347, 0x8a0f1e, new THREE.ConeGeometry(0.035, 0.14, 4).translate(0, 0.68, 0)), redMat, RED_MAX);
+const glowGeo = new THREE.PlaneGeometry(0.72, 0.72).rotateX(-Math.PI / 2);
+const blueGlow = new THREE.InstancedMesh(glowGeo, new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2a7bff, opacity: 0.32, polygonOffset: true, polygonOffsetFactor: -2, ...add }), BLUE_MAX);
+const redGlow = new THREE.InstancedMesh(glowGeo, new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2440, opacity: 0.1, polygonOffset: true, polygonOffsetFactor: -2, ...add }), RED_MAX);
+for (const m of [blueMesh, redMesh, blueGlow, redGlow]) { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+
+const PMAX = 1400;
+const pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 4), pSize = new Float32Array(PMAX);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3).setUsage(THREE.DynamicDrawUsage)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 4).setUsage(THREE.DynamicDrawUsage)); pGeo.setAttribute('size', new THREE.BufferAttribute(pSize, 1).setUsage(THREE.DynamicDrawUsage));
+const pMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uScale: { value: 400 } },
+  vertexShader: 'attribute vec4 color; attribute float size; uniform float uScale; varying vec4 vC; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'varying vec4 vC; void main(){ vec2 p = gl_PointCoord - 0.5; float d = length(p); if (d > 0.5) discard; gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(0.5, 0.1, d)); }' });
+const points = new THREE.Points(pGeo, pMat); points.frustumCulled = false; scene.add(points);
+let parts = [];
+function spark(x, y, d, vx, vy, vd, life, size, r, g, b, a = 1, grav = 9) { if (parts.length < PMAX) parts.push({ x, y, d, vx, vy, vd, life, max: life, size, r, g, b, a, grav }); }
+// neon dust drifting up over the whole battlefield
+const MOTES = 90, motes = [], mGeo = new THREE.BufferGeometry(), mPos = new Float32Array(MOTES * 3), mCol = new Float32Array(MOTES * 4), mSize = new Float32Array(MOTES);
+for (let i = 0; i < MOTES; i++) motes.push({ x: rnd(-28, 28), d: rnd(-14, 100), y: rnd(0, 9), v: rnd(0.15, 0.5), ph: Math.random() * TAU, s: rnd(0.1, 0.24), g: Math.random() < 0.45 });
+mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3).setUsage(THREE.DynamicDrawUsage)); mGeo.setAttribute('color', new THREE.BufferAttribute(mCol, 4).setUsage(THREE.DynamicDrawUsage)); mGeo.setAttribute('size', new THREE.BufferAttribute(mSize, 1));
+const moteLayer = new THREE.Points(mGeo, pMat); moteLayer.frustumCulled = false; scene.add(moteLayer);
+function drawMotes() {
+  for (let i = 0; i < MOTES; i++) {
+    const m = motes[i], y = (m.y + t * m.v) % 9, c = m.g ? moteG : moteA, a = Math.sin((Math.PI * y) / 9) * 0.75;
+    mPos[i * 3] = m.x + Math.sin(t * 0.5 + m.ph) * 0.8; mPos[i * 3 + 1] = y + 0.2; mPos[i * 3 + 2] = -(m.d + Math.cos(t * 0.4 + m.ph) * 0.8);
+    mCol[i * 4] = c[0]; mCol[i * 4 + 1] = c[1]; mCol[i * 4 + 2] = c[2]; mCol[i * 4 + 3] = a; mSize[i] = m.s;
+  }
+  mGeo.attributes.position.needsUpdate = true; mGeo.attributes.color.needsUpdate = true; mGeo.attributes.size.needsUpdate = true;
+}
+
+// cannon on its rail: dark gunmetal ringed with the army's neon
+const cannonGrp = new THREE.Group(), barrel = new THREE.Group(); scene.add(cannonGrp);
+{
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.1, 0.44), M.dark); rail.position.set(0, 0.05, 0.6); scene.add(rail);
+  const line = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.03, 0.05), M.team); line.position.set(0, 0.115, 0.6); scene.add(line);
+  cannonGrp.add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.2).translate(0, 0.42, 0), M.gun));
+  cannonGrp.add(new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.05, 1.24).translate(0, 0.66, 0), M.team));
+  for (const x of [-0.72, 0.72]) {
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 18).rotateZ(Math.PI / 2), M.gun); hub.position.set(x, 0.42, 0.05); cannonGrp.add(hub);
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 8, 26).rotateY(Math.PI / 2), M.team); tire.position.set(x * 1.12, 0.42, 0.05); cannonGrp.add(tire);
+  }
+  barrel.position.set(0, 0.78, 0.1); cannonGrp.add(barrel);
+  barrel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 1.7, 18).rotateX(Math.PI / 2).translate(0, 0, -0.55), M.gun));
+  for (const z of [-1.38, -0.9, -0.35]) barrel.add(new THREE.Mesh(new THREE.TorusGeometry(z < -1 ? 0.28 : 0.31, 0.04, 8, 22).translate(0, 0, z), M.team));
+  barrel.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10), M.gun));
+  barrel.rotation.x = 0.2;
+}
+
+// =====================================================================================
+// simulation
+// =====================================================================================
+const GX0 = -13, GD0 = -6, GCS = 0.8, GNX = Math.ceil(26 / GCS), GND = Math.ceil(82 / GCS);
+class Grid {
+  constructor() { this.head = new Int32Array(GNX * GND); this.next = new Int32Array(8192); }
+  build(arr) {
+    this.head.fill(-1); if (this.next.length < arr.length) this.next = new Int32Array(arr.length * 2);
+    for (let k = 0; k < arr.length; k++) { const u = arr[k]; if (u.w <= 0) continue; const i = Math.floor((u.x - GX0) / GCS), j = Math.floor((u.d - GD0) / GCS); if (i < 0 || j < 0 || i >= GNX || j >= GND) continue; this.next[k] = this.head[j * GNX + i]; this.head[j * GNX + i] = k; }
+  }
+}
+const blueGrid = new Grid(), redGrid = new Grid();
+function nearestIn(grid, arr, x, d, maxR, pred) {
+  const ci = Math.floor((x - GX0) / GCS), cj = Math.floor((d - GD0) / GCS), rings = Math.ceil(maxR / GCS);
+  let best = null, bd = maxR * maxR;
+  for (let r = 0; r <= rings; r++) {
+    for (let j = cj - r; j <= cj + r; j++) {
+      if (j < 0 || j >= GND) continue;
+      const edge = j === cj - r || j === cj + r;
+      for (let i = ci - r; i <= ci + r; i += edge || r === 0 ? 1 : 2 * r) {
+        if (i < 0 || i >= GNX) continue;
+        for (let k = grid.head[j * GNX + i]; k !== -1; k = grid.next[k]) { const o = arr[k]; if (o.w <= 0 || (pred && !pred(o))) continue; const dx = o.x - x, dd = o.d - d, q = dx * dx + dd * dd; if (q < bd) { bd = q; best = o; } }
+      }
+    }
+    if (best && (r * GCS) * (r * GCS) >= bd) break;
+  }
+  return best;
+}
+// cells within reach of a rider who has broken into the field: only the horde there needs to look for a fight
+const hot = new Uint32Array(GNX * GND), seen = new Uint32Array(GNX * GND); let hotGen = 0, sample = [], sampleT = 0;
+function markHot() {
+  hotGen++; const R = Math.ceil(ENGAGE_R / GCS);
+  for (const u of blue) {
+    if (u.w <= 0 || u.d < 4) continue;
+    const ci = Math.floor((u.x - GX0) / GCS), cj = Math.floor((u.d - GD0) / GCS), c = cj * GNX + ci;
+    if (ci < 0 || cj < 0 || ci >= GNX || cj >= GND || seen[c] === hotGen) continue; seen[c] = hotGen;
+    for (let j = Math.max(0, cj - R); j <= Math.min(GND - 1, cj + R); j++) for (let i = Math.max(0, ci - R); i <= Math.min(GNX - 1, ci + R); i++) hot[j * GNX + i] = hotGen;
+  }
+}
+// far from the horde, aim at the closest of a few dozen random enemies
+function nearestSample(x, d) {
+  if (sampleT <= t || sample.some((o) => o.w <= 0)) { sample = []; for (let i = 0; i < 48 && red.length; i++) sample.push(red[(Math.random() * red.length) | 0]); sampleT = t + 0.5; }
+  let best = null, bd = 1e18; for (const o of sample) { if (o.w <= 0) continue; const q = (o.x - x) ** 2 + (o.d - d) ** 2; if (q < bd) { bd = q; best = o; } }
+  return best;
+}
+// the wall straight ahead of a runner (if any), and which way to slide around it
+function wallAhead(x, d) {
+  let best = null, bd = 0.62;
+  for (const w of walls) { if (x <= w.x0 - UNIT_R || x >= w.x1 + UNIT_R) continue; const gap = w.d0 - d; if (gap >= -0.05 && gap < bd) { bd = gap; best = w; } }
+  return best;
+}
+function slideSide(w, x) {
+  if (!w.openL) return 1; if (!w.openR) return -1;
+  return x - (w.x0 - UNIT_R) <= w.x1 + UNIT_R - x ? -1 : 1;
+}
+function collideWalls(u, R = UNIT_R) {
+  for (const w of walls) {
+    if (u.x <= w.x0 - R || u.x >= w.x1 + R || u.d <= w.d0 - R || u.d >= w.d1 + R) continue;
+    const l = u.x - (w.x0 - R), r = w.x1 + R - u.x, b = u.d - (w.d0 - R), t2 = w.d1 + R - u.d, m = Math.min(l, r, b, t2);
+    if (m === b) { u.d -= b; if (u.vd > 0) u.vd = 0; } else if (m === l) { u.x -= l; if (u.vx > 0) u.vx = 0; } else if (m === r) { u.x += r; if (u.vx < 0) u.vx = 0; } else { u.d += t2; if (u.vd < 0) u.vd = 0; }
+  }
+}
+
+let level = Math.max(1, +(store.get('siege-level') || 1));
+let phase = 'menu', paused = false, blue = [], red = [], dying = [], t = 0, fireAcc = 0, frameNo = 0, blueTotal = 0, redTotal = 0, redStart = 1, elapsed = 0;
+let shownBlue = 0, shownRed = 0, charged = false, shake = 0, hordeFront = HORDE_D0, hordeBack = HORDE_D1, nextId = 1, aimed = false;
+let gateHP = 1, marching = false, breached = false, hurtT = 0, slain = 0, redFig = 1, breachN = 0;
+let reserveFigs = 0, streamRate = 0, emitAcc = 0, giantQ = [], entries = [], giantW = 0, giants = [];   // the part of the horde still to pour in, and the giants
+const cannon = { x: 0, tx: 0, recoil: 0 };
+
+function reset() {
+  buildLevel(level);
+  blue = []; red = []; dying = []; parts = []; t = 0; fireAcc = 0; elapsed = 0; charged = false; shake = 0; nextId = 1;
+  cannon.x = cannon.tx = 0; cannon.recoil = 0;
+  redStart = L.horde;
+  // the giants' share comes out of the regular soldiers, so the whole horde still adds up to exactly redStart
+  giantW = redStart * GIANT_SHARE;
+  const cols = Math.floor((ARENA_X * 2 - 0.6) / RED_SPACING), rows = Math.floor((HORDE_D1 - HORDE_D0) / RED_SPACING), figs = cols * rows, w = (redStart - giantW * L.giants) / figs;
+  const field = Math.round(figs * FIELD_SHARE); let placed = 0;
+  for (let j = 0; j < rows && placed < field; j++) for (let i = 0; i < cols && placed < field; i++, placed++)
+    red.push({ x: -ARENA_X + 0.3 + i * RED_SPACING + (j % 2) * RED_SPACING * 0.5 + rnd(-0.09, 0.09), d: HORDE_D0 + j * RED_SPACING + rnd(-0.09, 0.09), w, ph: Math.random() * TAU, spd: rnd(0.8, 1.25), st: 0, tg: null, eng: false, mv: false, vx: 0, vd: 0 });   // each runs at its own pace, so the front breaks up as they charge
+  reserveFigs = figs - placed; streamRate = reserveFigs / STREAM_T; emitAcc = 0;
+  // the back portals open first; the side breaches open later on later levels
+  entries = ENTRIES.map(([x, d], i) => ({ x, d, i, t0: i < 4 ? 0 : i < 6 ? (level >= 2 ? 3.5 : -1) : (level >= 4 ? 7 : -1) })).filter((e) => e.t0 >= 0);
+  giantQ = Array.from({ length: L.giants }, (_, k) => ({ t: STREAM_T * (L.giants > 1 ? 0.25 + 0.45 * k : 0.4), side: (k + level) % 2 ? 1 : -1, done: false }));   // giants burst in through the side breaches
+  clearGiants();
+  redTotal = shownRed = redStart; blueTotal = shownBlue = 0; hordeFront = HORDE_D0; hordeBack = HORDE_D1; redFig = w;
+  gateHP = L.gate; marching = false; breached = false; hurtT = 0; slain = 0; breachN = 0;
+}
+function spawnBlue() {
+  if (blue.length >= BLUE_CAP) return;
+  blue.push({ x: cannon.x + rnd(-0.1, 0.1), d: 1.1, vx: 0, vd: LANE_SPEED, w: 1, passed: 0, arena: false, air: 0.3, ph: Math.random() * TAU, tgt: null, id: nextId++ });
+  cannon.recoil = 1; sfx.shot();
+  if (Math.random() < 0.5) spark(cannon.x, 1.0, 1.2, rnd(-0.6, 0.6), rnd(0.5, 1.5), rnd(0.5, 1.5), 0.45, 0.28, 0.3, 0.85, 1, 0.45, -0.5);
+}
+function applyGate(u, g) {
+  u.passed |= g.bit; g.pulse = 1;
+  const before = u.w;
+  if (g.op === '÷') { u.w /= g.v; g.added -= before - u.w; spark(u.x, 0.8, g.d, 0, 1.5, 0, 0.4, 0.22, 1, 0.2, 0.32); sfx.bad(); return; }
+  const total = g.op === '×' ? u.w * g.v : u.w + g.v;
+  const want = g.op === '×' ? (g.v <= 6 ? g.v - 1 : g.v < 50 ? 5 : 7) : 3;   // a x5 gate makes five riders, never more figures than its number
+  // fewer, heavier clones as the field fills up, keeping room for fresh cannon shots
+  const fill = blue.length / BLUE_CAP, scale = fill < 0.45 ? 1 : Math.max(0, 1 - (fill - 0.45) / 0.35);
+  // past the wall, split only as far as every figure still carries at least two of the horde's, so riders plow through them
+  const carry = g.d >= RAMP_D ? Math.max(0, Math.floor(total / (redFig * 2)) - 1) : Infinity;
+  const clones = Math.max(0, Math.min(Math.round(want * scale), carry, Math.floor(BLUE_CAP * 0.85) - blue.length)), each = total / (clones + 1);
+  u.w = each;
+  for (let k = 0; k < clones; k++) blue.push({ x: rnd(Math.max(g.x0 + 0.2, u.x - 1.6), Math.min(g.x1 - 0.2, u.x + 1.6)), d: g.d + rnd(0.05, 0.7), vx: u.vx, vd: u.vd, w: each, passed: u.passed, arena: u.arena, air: 0, ph: Math.random() * TAU, tgt: null, id: nextId++ });
+  g.added += total - before;
+  for (let k = 0; k < (g.mega ? 3 : 1); k++) spark(u.x + rnd(-0.3, 0.3), rnd(0.4, 1.6), g.d, rnd(-1, 1), rnd(1, 3), rnd(-0.5, 1), 0.5, g.mega ? 0.2 : 0.14, g.mega ? 1 : 0.25, g.mega ? 0.82 : 0.85, g.mega ? 0.25 : 1, 1, 4);
+  sfx.gate(g.mega);
+  if (g.mega && !g.announced) { g.announced = true; banner(`×${short(g.v)}!`, 'Mega gate', 'gold'); sfx.mega(); flash(0.45); shake = 0.45; }
+}
+function killRed(o) { if (o.giant) return giantDown(o); dying.push({ x: o.x, d: o.d, t: 0, red: true }); if (Math.random() < 0.1) spark(o.x, 0.4, o.d, rnd(-1, 1), rnd(1, 2.5), rnd(-1, 1), 0.5, 0.26, 1, 0.22, 0.38, 0.7, 3); }
+function killBlue(u) { dying.push({ x: u.x, d: u.d, t: 0, red: false }); }
+function hitGate(o) {
+  const dmg = o.w; o.w = 0; if (o.giant) removeGiant(o, true); else killRed(o);
+  for (let k = 0; k < 2; k++) spark(o.x, 0.6, o.d, rnd(-1, 1), rnd(1.5, 3), rnd(-2, -0.5), 0.5, 0.3, 1, 0.2, 0.3, 1, 6);
+  if (phase !== 'play') return;
+  gateHP -= dmg; hurtT = 0.35; shake = Math.max(shake, o.giant ? 0.7 : 0.18); sfx.hurt();
+  if (o.giant) { banner('THE GIANT HIT YOUR GATE', `−${fmt(dmg)}`, 'red'); flash(0.3); }
+  if (!breached) { breached = true; banner('AT THE GATE!', 'Hold them at the wall', 'red'); }
+  if (gateHP <= 0) { gateHP = 0; lose(); }
+}
+
+// ---- the horde pouring in, and the giants ----
+const pendingW = () => reserveFigs * redFig + giantQ.reduce((a, g) => a + (g.done ? 0 : giantW), 0);
+function emitHorde(dt) {
+  const ts = elapsed - MARCH_DELAY;
+  for (const g of giantQ) if (!g.done && ts >= g.t) { g.done = true; spawnGiant(g); }
+  if (reserveFigs <= 0) return;
+  const open = entries.filter((e) => ts >= e.t0); if (!open.length) return;
+  emitAcc += dt * streamRate;
+  while (emitAcc >= 1 && reserveFigs > 0 && red.length < RED_MAX - 8) {
+    emitAcc -= 1; reserveFigs--;
+    const e = open[(Math.random() * open.length) | 0], side = e.i >= 4, x = side ? e.x : e.x + rnd(-0.7, 0.7), d = side ? e.d + rnd(-0.7, 0.7) : e.d - rnd(0, 0.5);
+    red.push({ x, d, w: redFig, ph: Math.random() * TAU, spd: rnd(0.9, 1.3), st: 0, tg: null, eng: false, mv: true, vx: side ? -Math.sign(e.x) * 2 : 0, vd: side ? 0 : -2 });
+    portals[e.i].pulse = 1;
+  }
+}
+const giantProto = (() => {   // a hulking armoured brute in the horde's red, with a glowing visor and a spiked club
+  const g = new THREE.Group(), body = new THREE.MeshLambertMaterial({ color: 0x8a1428, emissive: 0xd0153a, emissiveIntensity: 0.55 }), plate = new THREE.MeshLambertMaterial({ color: 0x24070f, emissive: 0x3a0612 });
+  const add = (geo, mat, x, y, z, name) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (name) m.name = name; g.add(m); return m; };
+  const leg = new THREE.CylinderGeometry(0.17, 0.13, 0.85, 8).translate(0, -0.42, 0);
+  const legL = add(leg, plate, -0.24, 0.9, 0, 'legL'), legR = add(leg, plate, 0.24, 0.9, 0, 'legR');
+  add(new THREE.CylinderGeometry(0.46, 0.34, 0.9, 10), body, 0, 1.35, 0);                    // torso
+  add(new THREE.BoxGeometry(0.98, 0.26, 0.5), plate, 0, 1.78, 0);                             // shoulder plate
+  add(new THREE.SphereGeometry(0.2, 10, 8), plate, -0.55, 1.78, 0); add(new THREE.SphereGeometry(0.2, 10, 8), plate, 0.55, 1.78, 0);
+  add(new THREE.BoxGeometry(0.36, 0.34, 0.36), plate, 0, 2.06, 0);                            // helmet
+  const gold = new THREE.MeshBasicMaterial({ color: 0xffc23a, toneMapped: false });
+  add(new THREE.BoxGeometry(0.3, 0.06, 0.04), gold, 0, 2.08, 0.19);                          // glowing visor
+  for (const sx of [-1, 1]) add(new THREE.ConeGeometry(0.06, 0.22, 6), gold, sx * 0.16, 2.3, 0);   // horns
+  const arm = new THREE.CylinderGeometry(0.11, 0.09, 0.78, 8).translate(0, -0.39, 0);
+  add(arm, body, -0.62, 1.72, 0, 'armL');
+  const armR = add(arm, body, 0.62, 1.72, 0, 'armR');
+  const club = new THREE.Group(); club.position.set(0, -0.78, 0); armR.add(club);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6).rotateX(Math.PI / 2).translate(0, 0, 0.2), plate), head = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.36, 8).rotateX(Math.PI / 2).translate(0, 0, 0.55), body);
+  club.add(h, head); for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 4), M.enemy); const a = (k / 4) * TAU; sp.position.set(Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0.55); sp.rotation.z = a - Math.PI / 2; club.add(sp); }
+  const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(1.3, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffa21a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  glowDisc.position.y = 0.03; glowDisc.name = 'glow'; g.add(glowDisc);
+  // a neon outline: a slightly bigger glowing shell behind every part, so a giant stands out from the crowd
+  const outline = new THREE.MeshBasicMaterial({ color: 0xffa21a, side: THREE.BackSide, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });   // gold: a giant stands out from the red horde
+  g.traverse((m) => { if (m.isMesh && m.name !== 'glow' && m.material !== outline) { const o = new THREE.Mesh(m.geometry, outline); o.scale.setScalar(1.12); m.add(o); } });
+  return g;
+})();
+function spawnGiant(q) {
+  const x = q.side * (ARENA_X - 1.2), o = { giant: true, x, d: 59 + rnd(-0.5, 0.5), w: giantW, w0: giantW, ph: Math.random() * TAU, spd: 1, st: 0, tg: null, eng: false, mv: true, vx: 0, vd: -0.5, anim: 0, hitT: 0, dieT: 0 };
+  o.mesh = giantProto.clone(); scene.add(o.mesh); o.tag = document.createElement('div'); o.tag.className = 'tag red giant'; labelLayer.appendChild(o.tag);
+  red.push(o); giants.push(o);
+  const p = portals[q.side < 0 ? 4 : 5]; if (p) p.pulse = 1;
+  banner('GIANT!', `${fmt(giantW)} strong · stop it before your gate`, 'red'); sfx.giant(); shake = Math.max(shake, 0.5); flash(0.2);
+}
+function giantDown(o) {
+  o.w = 0; o.dieT = 0; banner('GIANT DOWN', '', 'gold'); sfx.giantDown(); shake = Math.max(shake, 0.55); flash(0.35);
+  for (let k = 0; k < 40; k++) spark(o.x, rnd(0.4, 2.2), o.d, rnd(-3, 3), rnd(2, 6), rnd(-3, 3), rnd(0.5, 1), rnd(0.2, 0.4), 1, rnd(0.2, 0.5), 0.3, 1, 8);
+}
+function removeGiantMesh(o) { if (o.mesh) { scene.remove(o.mesh); o.mesh = null; } if (o.tag) { o.tag.remove(); o.tag = null; } return false; }
+function removeGiant(o) { o.w = 0; o.dieT = 1; removeGiantMesh(o); }
+function clearGiants() { for (const o of giants) removeGiantMesh(o); giants = []; }
+function stepGiant(o, dt) {
+  // lumbers along its own path to your gate (keeping clear of the walls), shouldering its own soldiers aside
+  let tx = 0, td = -1; const c = flowAt(o.x, o.d); if (c >= 0) { tx = gflowX[c]; td = gflowD[c]; }
+  const sp = marching ? L.march * 0.8 * (o.d < RAMP_D + 0.5 ? 1.4 : 1) : 0, k = 1 - Math.exp(-4 * dt);
+  o.vx += (tx * sp - o.vx) * k; o.vd += (td * sp - o.vd) * k; o.x += o.vx * dt; o.d += o.vd * dt; o.mv = sp > 0.1; o.anim += dt * (o.mv ? 4.2 : 1.2);
+  const ci = Math.floor((o.x - GX0) / GCS), cj = Math.floor((o.d - GD0) / GCS), RR = GIANT_R + 0.2, R2 = RR * RR;
+  for (let j = cj - 2; j <= cj + 2; j++) for (let i = ci - 2; i <= ci + 2; i++) {
+    if (i < 0 || j < 0 || i >= GNX || j >= GND) continue;
+    for (let n = redGrid.head[j * GNX + i]; n !== -1; n = redGrid.next[n]) { const p = red[n]; if (p === o || p.w <= 0 || p.giant) continue; const ex = p.x - o.x, ed = p.d - o.d, q = ex * ex + ed * ed; if (q < R2 && q > 1e-6) { const dq = Math.sqrt(q), push = (RR - dq) / dq; p.x += ex * push * 0.5; p.d += ed * push * 0.5; } }
+  }
+  if (o.d < RAMP_D + 1.7) collideWalls(o, GIANT_R);
+  const lim = (o.d > RAMP_D + 1.1 ? ARENA_X : 7.83) - (GIANT_R - UNIT_R); o.x = clamp(o.x, -lim, lim); o.d = Math.min(o.d, ARENA_D1 - 0.3);
+  if (o.d < GOAL_D + 0.5) { hitGate(o); return true; }
+  return false;
+}
+function moveGates() { for (const g of gates) if (g.move) { const c = g.c0 + Math.sin(t * g.move.w + g.move.p) * g.move.a; g.x0 = c - g.half; g.x1 = c + g.half; } }
+function step(dt) {
+  t += dt; frameNo++;
+  if (phase === 'play') elapsed += dt;
+  if (keys.left) cannon.tx = clamp(cannon.tx - 10 * dt, -7.3, 7.3);
+  if (keys.right) cannon.tx = clamp(cannon.tx + 10 * dt, -7.3, 7.3);
+  cannon.x += (cannon.tx - cannon.x) * (1 - Math.exp(-16 * dt)); cannon.recoil = Math.max(0, cannon.recoil - dt * 7);
+  // the cannon heats up: fire rate climbs through the fight
+  if (phase === 'play') { fireAcc += dt * Math.min(L.rateMax, L.rate + elapsed * 0.56); while (fireAcc >= 1) { fireAcc -= 1; spawnBlue(); } }
+  moveGates(); for (const g of gates) g.pulse = Math.max(0, g.pulse - dt * 3);
+  blueGrid.build(blue); redGrid.build(red);
+  // ---- riders: run straight from the cannon, slide around walls, then hunt the nearest enemy ----
+  const kV = 1 - Math.exp(-10 * dt), C2 = CONTACT * CONTACT, CH2 = CONTACT_HEAVY * CONTACT_HEAVY, S2 = 0.34 * 0.34;
+  markHot();
+  for (let k = 0; k < blue.length; k++) {
+    const u = blue[k]; if (u.w <= 0) continue;
+    let tx = 0, td = 1, sp = LANE_SPEED;
+    if (u.air > 0) u.air -= dt;
+    if (!u.arena) {
+      const w = wallAhead(u.x, u.d);
+      if (w) { tx = slideSide(w, u.x); td = 0.1; }
+      else if (breachN && (frameNo + u.id) % 4 === 0) u.tgt = nearestIn(redGrid, red, u.x, u.d, YARD_HUNT);   // reds inside the walls: cut across to stop them
+      if (!w && u.tgt && u.tgt.w > 0) { const dx = u.tgt.x - u.x, dd = u.tgt.d - u.d, l = Math.hypot(dx, dd) || 1; tx = dx / l; td = dd / l; }
+    }
+    else {
+      // each rider favours its own slice of the enemy line, so the army fans out across the front
+      if (!u.tgt || u.tgt.w <= 0 || u.tgt.d < RAMP_D || (frameNo + u.id) % 12 === 0) { const fx = clamp(u.x + u.fan, -ARENA_X, ARENA_X); u.tgt = nearestIn(redGrid, red, fx, u.d + 1.5, 6) || nearestSample(fx, u.d); }
+      if (u.tgt) { const dx = u.tgt.x - u.x, dd = u.tgt.d - u.d, l = Math.hypot(dx, dd) || 1; tx = dx / l; td = dd / l; }
+      else if (!red.length) { tx = 0; td = 0; }   // victory: stand and celebrate
+      sp = ARENA_SPEED;
+    }
+    u.vx += (tx * sp - u.vx) * kV; u.vd += (td * sp - u.vd) * kV;
+    const ci = Math.floor((u.x - GX0) / GCS), cj = Math.floor((u.d - GD0) / GCS);
+    let dead = false;
+    for (const gnt of giants) {
+      if (gnt.w <= 0 || dead) continue;
+      const ex = u.x - gnt.x, ed = u.d - gnt.d;
+      if (ex * ex + ed * ed < GC2) {
+        const m = Math.min(u.w, gnt.w); u.w -= m; gnt.w -= m; slain += m; gnt.hitT = 0.12;
+        if (!charged) { charged = true; banner('CHARGE!', ''); shake = 0.3; }
+        sfx.clash(); if (Math.random() < 0.3) spark(u.x, 0.9, u.d, rnd(-1, 1), rnd(1, 2.5), rnd(-1, 1), 0.4, 0.2, 1, 0.3, 0.4, 0.8, 4);
+        if (gnt.w <= redFig * 1e-6) { gnt.w = 0; giantDown(gnt); }
+        if (u.w <= 1e-6) { u.w = 0; killBlue(u); dead = true; }
+      }
+    }
+    if (dead) continue;
+    for (let j = cj - 1; j <= cj + 1 && !dead; j++) {
+      if (j < 0 || j >= GND) continue;
+      for (let i = ci - 1; i <= ci + 1 && !dead; i++) {
+        if (i < 0 || i >= GNX) continue;
+        const cell = j * GNX + i;
+        if (u.air <= 0) for (let n = blueGrid.head[cell]; n !== -1; n = blueGrid.next[n]) {
+          const o = blue[n]; if (o === u || o.w <= 0 || o.air > 0) continue;
+          const ex = u.x - o.x, ed = u.d - o.d, q = ex * ex + ed * ed;
+          if (q < S2 && q > 1e-6) { const dq = Math.sqrt(q), push = ((0.34 - dq) / dq) * 0.25; u.x += ex * push; u.d += ed * push * (u.arena ? 1 : 0.3); }
+        }
+        for (let n = redGrid.head[cell]; n !== -1; n = redGrid.next[n]) {
+          const o = red[n]; if (o.w <= 0 || o.giant) continue;   // giants are checked on their own, below
+          const ex = u.x - o.x, ed = u.d - o.d;
+          if (ex * ex + ed * ed < (u.w > o.w * 3 ? CH2 : C2)) {
+            // one for one, so "Your army" and "Horde" always drop by the same amount: every rider takes one of the horde down.
+            // A figure worth more than the one it hits plows on into the next; one worth less leaves it wounded (smaller)
+            const m = Math.min(u.w, o.w); u.w -= m; o.w -= m; slain += m;
+            if (!charged) { charged = true; banner('CHARGE!', ''); shake = 0.3; }
+            sfx.clash();
+            if (o.w <= redFig * 1e-6) { o.w = 0; killRed(o); }
+            if (u.w <= 1e-6) { u.w = 0; killBlue(u); dead = true; break; }
+          }
+        }
+      }
+    }
+    if (dead) continue;
+    const pd = u.d;
+    u.x += u.vx * dt; u.d += u.vd * dt;
+    if (!u.arena) { collideWalls(u); u.x = clamp(u.x, -7.83, 7.83); }
+    else { u.x = clamp(u.x, -ARENA_X, ARENA_X); u.d = clamp(u.d, RAMP_D + 1.2, ARENA_D1 - 0.3); }
+    if (phase === 'play') for (const g of gates) if (!(u.passed & g.bit) && pd < g.d && u.d >= g.d && u.x >= g.x0 && u.x <= g.x1) applyGate(u, g);   // after the battle the count stays put
+    if (!u.arena && u.d > RAMP_D + 1.15) { u.arena = true; u.fan = rnd(-1, 1) * 7 * Math.min(1, blue.length / 300); }
+  }
+  // ---- the horde: marches on your gate along the flow field, queues behind its own front line, and charges riders near it ----
+  if (phase === 'play' && !marching && elapsed > MARCH_DELAY) { marching = true; banner('HERE THEY COME', '', 'red'); sfx.horn(); shake = 0.3; }
+  if (phase === 'play' && marching) emitHorde(dt);
+  for (const p of portals) { p.pulse = Math.max(0, p.pulse - dt * 2.5); }
+  let front = 1e9, back = -1e9, inYard = 0;
+  const Q2 = 0.44 * 0.44;
+  for (let k = 0; k < red.length; k++) {
+    const o = red[k]; if (o.w <= 0) continue;
+    if (o.giant) { if (!stepGiant(o, dt)) { if (o.d < front) front = o.d; if (o.d > back) back = o.d; if (o.d < RAMP_D) inYard++; } continue; }
+    if ((frameNo + k) % 6 === 0) { const ci = Math.floor((o.x - GX0) / GCS), cj = Math.floor((o.d - GD0) / GCS); o.tg = ci >= 0 && cj >= 0 && ci < GNX && cj < GND && hot[cj * GNX + ci] === hotGen ? nearestIn(blueGrid, blue, o.x, o.d, o.d < RAMP_D ? YARD_ENGAGE : ENGAGE_R) : null; }   // inside your walls they run for the gate
+    let tx = 0, td = 0, sp = 0;
+    if (o.tg && o.tg.w > 0) { const dx = o.tg.x - o.x, dd = o.tg.d - o.d, l = Math.hypot(dx, dd) || 1; tx = dx / l; td = dd / l; sp = RED_SPEED; o.eng = true; }
+    else {
+      o.tg = null; o.eng = false;
+      if (marching) { const c = flowAt(o.x, o.d); if (c >= 0) { tx = flowX[c]; td = flowD[c]; } else td = -1; sp = L.march * o.spd * (o.d < RAMP_D + 0.5 ? LANE_RUSH : 1); }
+    }
+    if (sp > 0) {
+      // keep a little room around each soldier, and follow the one in front at its pace instead of walking through it
+      const ci = Math.floor((o.x - GX0) / GCS), cj = Math.floor((o.d - GD0) / GCS);
+      let lead = Infinity;
+      for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+        if (i < 0 || j < 0 || i >= GNX || j >= GND) continue;
+        for (let n = redGrid.head[j * GNX + i]; n !== -1; n = redGrid.next[n]) {
+          const p = red[n]; if (p === o || p.w <= 0) continue;
+          const ex = p.x - o.x, ed = p.d - o.d, q = ex * ex + ed * ed;
+          if (q < 0.09 && q > 1e-6) { const dq = Math.sqrt(q), push = ((0.3 - dq) / dq) * 0.3; o.x -= ex * push; o.d -= ed * push; }
+          if (!o.eng && q < Q2 && ex * tx + ed * td > 0.45 * Math.sqrt(q)) { const f = p.vx * tx + p.vd * td; if (f < lead) lead = f; }
+        }
+      }
+      if (lead < Infinity && o.st < 1.2) sp = Math.min(sp, Math.max(0.05, lead + 0.1));
+      if (o.st >= 1.2) { const k2 = o.ph > Math.PI ? 1 : -1, ux = tx, ud = td; tx = ux * 0.5 - ud * 0.87 * k2; td = ud * 0.5 + ux * 0.87 * k2; if (o.st > 1.9) o.st = 0; }   // been stuck a while: sidestep and push on
+    }
+    o.st = !o.eng && marching && Math.hypot(o.vx, o.vd) < 0.15 ? o.st + dt : o.st >= 1.2 ? o.st + dt : 0;
+    o.vx += (tx * sp - o.vx) * kV; o.vd += (td * sp - o.vd) * kV; o.mv = sp > 0.3;
+    o.x += o.vx * dt; o.d += o.vd * dt;
+    if (o.d < RAMP_D + 1.7) collideWalls(o);
+    const lim = o.d > RAMP_D + 1.1 ? ARENA_X : 7.83; o.x = clamp(o.x, -lim, lim); o.d = Math.min(o.d, ARENA_D1 - 0.3);
+    if (o.d < GOAL_D) { hitGate(o); continue; }        // they reached your gate
+    if (o.d < front) front = o.d; if (o.d > back) back = o.d; if (o.d < RAMP_D) inYard++;
+  }
+  breachN = inYard;
+  if (front < 1e8) { hordeFront = front; hordeBack = back; }
+  // clear the fallen
+  let n = 0; for (let k = 0; k < blue.length; k++) if (blue[k].w > 0) blue[n++] = blue[k]; blue.length = n;
+  n = 0; for (let k = 0; k < red.length; k++) if (red[k].w > 0) red[n++] = red[k]; red.length = n;
+  for (const q of dying) q.t += dt; dying = dying.filter((q) => q.t < 0.32); if (dying.length > 900) dying.splice(0, dying.length - 900);
+  blueTotal = 0; for (const u of blue) blueTotal += u.w;
+  redTotal = pendingW(); for (const o of red) redTotal += o.w;   // the horde's count includes everyone still to pour in
+  if (phase === 'play' && red.length === 0 && reserveFigs === 0 && giantQ.every((g) => g.done)) win();
+  for (const g of giants) { g.hitT = Math.max(0, (g.hitT || 0) - dt); if (g.w <= 0) g.dieT += dt; }
+  giants = giants.filter((g) => g.w > 0 || g.dieT < 0.7 || (g.mesh && removeGiantMesh(g)));
+  if (phase === 'play') for (const g of gates) { g.popT -= dt; if (g.added !== 0 && g.popT <= 0) { popup((g.added > 0 ? '+' : '−') + fmt(Math.abs(g.added)), (g.x0 + g.x1) / 2, g.d >= RAMP_D ? 5.4 : 4.7, g.d, g.mega ? 'gold' : ''); g.added = 0; g.popT = 0.55; } }
+  for (const p of parts) { p.life -= dt; p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.d += p.vd * dt; if (p.y < 0.02 && p.grav > 0) { p.y = 0.02; p.vy *= -0.3; p.vx *= 0.6; p.vd *= 0.6; } }
+  parts = parts.filter((p) => p.life > 0);
+  shake = Math.max(0, shake - dt); hurtT = Math.max(0, hurtT - dt);
+  shownBlue = Math.abs(blueTotal - shownBlue) < 1 ? blueTotal : lerp(shownBlue, blueTotal, 1 - Math.exp(-8 * dt));
+  shownRed = Math.abs(redTotal - shownRed) < 1 ? redTotal : lerp(shownRed, redTotal, 1 - Math.exp(-8 * dt));
+}
+
+// =====================================================================================
+// camera: the cannon sits at the bottom of the screen, the battle front near the top
+// =====================================================================================
+let PITCH = THREE.MathUtils.degToRad(55);
+const rig = { dist: 40, td: 20 };
+function ndc(dist, td, x, d) {
+  const sp = Math.sin(PITCH), cp = Math.cos(PITCH), cy = dist * sp, cz = -td + dist * cp, vy = -cy, vz = -d - cz;
+  const yc = vy * cp + vz * -sp, zc = vy * -sp + vz * -cp, th = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  return [x / (zc * th * camera.aspect), yc / (zc * th)];
+}
+function solveRig(nearD, farD, nearW, farW, topK = 1) {
+  for (let dist = 14; dist < 220; dist += 0.75) {
+    let lo = nearD - 40, hi = farD + 60;
+    const wide = camera.aspect > 1, bottom = wide ? -0.97 : -0.84, top = (wide ? 0.62 : 0.66) * topK;
+    for (let it = 0; it < 30; it++) { const mid = (lo + hi) / 2; if (ndc(dist, mid, 0, nearD)[1] < bottom) hi = mid; else lo = mid; }
+    const td = (lo + hi) / 2, far = ndc(dist, td, farW, farD), near = ndc(dist, td, nearW, nearD + 5);
+    if (far[1] <= top && Math.abs(near[0]) <= 1.0) return { dist, td };
+  }
+  return { dist: 220, td: farD };
+}
+function updateCamera(dt, instant = false) {
+  PITCH = THREE.MathUtils.degToRad(camera.aspect > 1 ? 47 : 55);
+  const intro = phase === 'menu' || (phase === 'play' && elapsed < 1.6);
+  const pouring = phase === 'play' && (reserveFigs > 0 || giantQ.some((g) => !g.done) || giants.some((g) => g.w > 0 && g.d > 52));
+  const farD = intro ? HORDE_D0 + 10 : pouring ? ARENA_D1 + 1 : clamp(Math.max(HORDE_D0 + 10, hordeFront + 8), RAMP_D + 6, HORDE_D1 - 2);   // while they pour in, show the portals   // hold the whole field while they charge, so you see them come; follow them back if you push them
+  const want = solveRig(-1.2, farD, 8.1, 0, pouring ? (camera.aspect > 1 ? 0.72 : 0.84) : 1), k = instant ? 1 : 1 - Math.exp(-1.6 * dt);   // while they pour in, the far end sits lower, clear of the HUD
+  rig.dist = lerp(rig.dist, want.dist, k); rig.td = lerp(rig.td, want.td, k);
+  const sp = Math.sin(PITCH), cp = Math.cos(PITCH), s = shake * shake * 0.5 * (window.ARCADE_CALM ? 0.15 : 1);
+  camera.position.set(rnd(-s, s), rig.dist * sp + rnd(-s, s), -rig.td + rig.dist * cp);
+  camera.lookAt(0, 0, -rig.td); camera.updateMatrixWorld();
+  pMat.uniforms.uScale.value = (H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))) * renderer.getPixelRatio();
+}
+
+// =====================================================================================
+// drawing
+// =====================================================================================
+const mArr = { b: blueMesh.instanceMatrix.array, r: redMesh.instanceMatrix.array, bg: blueGlow.instanceMatrix.array, rg: redGlow.instanceMatrix.array };
+function put(a, i, x, y, z, s, sy = s) { const o = i * 16; a[o] = s; a[o + 1] = 0; a[o + 2] = 0; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = sy; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = 0; a[o + 9] = 0; a[o + 10] = s; a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1; }
+function draw() {
+  let nb = 0, nr = 0;
+  for (const u of blue) {
+    if (nb >= BLUE_MAX) break;
+    // champions: a rider worth several of the horde stands taller
+    const pw = u.w / redFig, sc = pw > 1.6 ? Math.min(1.4, 1 + 0.17 * Math.log2(pw)) : 1;
+    const air = u.air > 0 ? Math.sin(Math.PI * (1 - u.air / 0.3)) * 0.9 : 0;
+    const hop = phase === 'won' && u.arena ? Math.abs(Math.sin(t * 7 + u.ph)) * 0.32 : Math.abs(Math.sin(t * 14 + u.ph)) * 0.06;
+    put(mArr.b, nb, u.x, air + hop, -u.d, sc); put(mArr.bg, nb, u.x, 0.03, -u.d, sc); nb++;
+  }
+  for (const o of red) {
+    if (nr >= RED_MAX) break;
+    if (o.giant) continue;   // giants are drawn as their own models
+    const bob = o.eng || o.mv ? Math.abs(Math.sin(t * 13 + o.ph)) * 0.07 : Math.sin(t * 3 + o.ph) * 0.012;
+    const hp = o.w < redFig ? 0.55 + 0.45 * Math.sqrt(o.w / redFig) : 1;   // wounded: a rider took part of this one down
+    put(mArr.r, nr, o.x, bob, -o.d, hp); put(mArr.rg, nr, o.x, 0.025, -o.d, 0.9 * hp); nr++;
+  }
+  blueGlow.count = nb; redGlow.count = nr;
+  drawGiants();
+  for (const p of portals) { const k = 0.22 + 0.5 * p.pulse + 0.06 * Math.sin(t * 6 + p.grp.position.x); p.disc.material = portalMat; p.grp.scale.setScalar(1 + 0.08 * p.pulse); p.disc.scale.setScalar(0.9 + 0.1 * Math.sin(t * 3)); }
+  portalMat.opacity = 0.2 + 0.35 * Math.max(0, ...portals.map((p) => p.pulse), 0);
+  for (const q of dying) {
+    const k = 1 - q.t / 0.32;
+    if (q.red) { if (nr < RED_MAX) put(mArr.r, nr++, q.x, -0.25 * (1 - k), -q.d, k, k * 0.7); }
+    else if (nb < BLUE_MAX) put(mArr.b, nb++, q.x, -0.25 * (1 - k), -q.d, k, k * 0.7);
+  }
+  blueMesh.count = nb; redMesh.count = nr;
+  for (const m of [blueMesh, redMesh, blueGlow, redGlow]) m.instanceMatrix.needsUpdate = true;
+  gates.forEach((g, i) => { const m = gateMeshes[i]; m.grp.position.x = (g.x0 + g.x1) / 2; m.curtain.material.uniforms.uTime.value = t; m.curtain.material.uniforms.uPulse.value = g.pulse; const s = 1 + g.pulse * 0.08; m.sign.scale.set(s, s, s); });
+  cannonGrp.position.set(cannon.x, 0, 0); barrel.position.z = 0.1 + cannon.recoil * 0.18;
+  let k = 0;
+  for (const p of parts) { if (k >= PMAX) break; pPos[k * 3] = p.x; pPos[k * 3 + 1] = p.y; pPos[k * 3 + 2] = -p.d; pCol[k * 4] = p.r; pCol[k * 4 + 1] = p.g; pCol[k * 4 + 2] = p.b; pCol[k * 4 + 3] = p.a * (p.life / p.max); pSize[k] = p.size; k++; }
+  pGeo.setDrawRange(0, k); pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true; pGeo.attributes.size.needsUpdate = true;
+  drawMotes(); spectrum(); groundMat.uniforms.uTime.value = arenaMat.uniforms.uTime.value = t;
+  if (HD) HD.render(); else renderer.render(scene, camera);
+  placeLabels();
+}
+
+function drawGiants() {
+  for (const o of giants) {
+    if (!o.mesh) continue;
+    const m = o.mesh, frac = o.w0 ? clamp(o.w / o.w0, 0, 1) : 0, dying = o.w <= 0 ? clamp(o.dieT / 0.7, 0, 1) : 0;
+    const sc = (1.5 + 0.55 * Math.sqrt(frac)) * (1 - 0.85 * dying), step = Math.sin(o.anim * 2);   // towers over the horde, shrinking as riders wear it down
+    const gd = m.getObjectByName('glow'); if (gd) gd.material.opacity = 0.45 + 0.25 * Math.sin(t * 5 + o.ph);
+    m.position.set(o.x, Math.abs(step) * 0.06 - dying * 0.6, -o.d); m.scale.setScalar(Math.max(0.01, sc));
+    m.rotation.y = Math.atan2(-o.vx, -o.vd || -1e-6) + Math.PI; m.rotation.z = dying * 1.2;
+    const by = (n) => m.getObjectByName(n);
+    by('legL').rotation.x = step * 0.5; by('legR').rotation.x = -step * 0.5; by('armL').rotation.x = -step * 0.4;
+    by('armR').rotation.x = o.hitT > 0 ? -1.6 : -0.6 + Math.sin(o.anim * 1.3) * 0.5;   // swings the club when riders hit it
+  }
+}
+// floating numbers over the gates, and army tags over each side
+const labelLayer = $('labels'), pops = []; let labelDt = 1 / 60;
+function popup(text, x, y, d, cls) {
+  let p = pops.find((q) => q.t >= q.max);
+  if (!p) { if (pops.length > 24) return; p = { el: document.createElement('div') }; labelLayer.appendChild(p.el); pops.push(p); }
+  p.el.className = cls || ''; p.el.textContent = text; p.x = x; p.y = y; p.d = d; p.t = 0; p.max = 1.0;
+}
+const tagBlue = document.createElement('div'), tagRed = document.createElement('div'); tagBlue.className = 'tag'; tagRed.className = 'tag red'; tagBlue.style.opacity = tagRed.style.opacity = 0; labelLayer.append(tagBlue, tagRed);
+const _v = new THREE.Vector3();
+function toScreen(x, y, d) { _v.set(x, y, -d).project(camera); return [(_v.x * 0.5 + 0.5) * W, (-_v.y * 0.5 + 0.5) * H]; }
+function placeLabels() {
+  for (const p of pops) {
+    if (p.t >= p.max) { if (p.el.style.opacity !== '0') p.el.style.opacity = 0; continue; }
+    p.t += labelDt; const [sx, sy] = toScreen(p.x, p.y + p.t * 1.4, p.d), a = p.t < 0.15 ? p.t / 0.15 : 1 - Math.max(0, (p.t - 0.6) / 0.4), s = 1 + Math.max(0, 0.2 - p.t) * 2;
+    p.el.style.opacity = a; p.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-50%) scale(${s})`;
+  }
+  const playing = phase === 'play' || phase === 'won' || phase === 'lost';
+  if (playing && !hudBottom && !$('hud').hidden) hudBottom = $('hud').getBoundingClientRect().bottom;
+  for (const o of giants) {
+    if (!o.tag) continue;
+    if (o.w <= 0 || !playing) { o.tag.style.opacity = 0; continue; }
+    const [sx, sy] = toScreen(o.x, 5.4, o.d); o.tag.style.opacity = 1; o.tag.textContent = `GIANT ${fmt(o.w)}`;
+    o.tag.style.transform = `translate(${sx}px,${Math.max(sy, (hudBottom || 60) + 20)}px) translate(-50%,-100%)`;
+  }
+  const top = Math.max(hudBottom, 60) + 6;
+  let bx = 0, bd = -1e9, n = 0; for (const u of blue) if (u.arena) { bx += u.x; if (u.d > bd) bd = u.d; n++; }
+  let rx = 0, ry = -1e9;
+  if (playing && red.length) { const [sx, sy0] = toScreen(0, 1.2, clamp((Math.max(hordeFront, RAMP_D + 2) + hordeBack) / 2, RAMP_D + 4, HORDE_D1 - 6)), sy = Math.max(sy0, top + 14); rx = sx; ry = sy; tagRed.style.opacity = 1; tagRed.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-50%)`; tagRed.textContent = fmt(shownRed); } else tagRed.style.opacity = 0;
+  if (playing && n > 6) {
+    const [sx, sy0] = toScreen(bx / n, 1.5, bd); let sy = Math.max(sy0, top + 28);
+    if (Math.abs(sx - rx) < 100 && Math.abs(sy - 14 - ry) < 30) sy = ry + 46;   // never on top of the horde's tag: drop just below it
+    tagBlue.style.opacity = 1; tagBlue.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`; tagBlue.textContent = fmt(shownBlue);
+  } else tagBlue.style.opacity = 0;
+}
+
+// =====================================================================================
+// audio (synthesised)
+// =====================================================================================
+let actx = null, master, muted = store.get('siege-muted') === '1';
+function initAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  try { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = muted ? 0 : 0.6; master.connect(actx.destination); } catch (e) { actx = null; }
+}
+function tone(f, dur = 0.3, vol = 0.1, type = 'sine', delay = 0, slide = 0) {
+  if (!actx || muted || (window.ArcadeSound && !window.ArcadeSound.sfx)) return;   // Sound effects can be switched off in Music & sound
+  const tt = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, tt); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, tt + dur);
+  g.gain.setValueAtTime(0, tt); g.gain.linearRampToValueAtTime(vol, tt + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, tt + dur);
+  o.connect(g); g.connect(master); o.start(tt); o.stop(tt + dur + 0.05);
+}
+let lastPop = 0, lastClash = 0, lastShot = 0, lastHurt = 0;
+const sfx = {
+  shot() { const now = performance.now(); if (now - lastShot < 60) return; lastShot = now; tone(150, 0.09, 0.05, 'triangle', 0, 0.5); },
+  gate(big) { const now = performance.now(); if (now - lastPop < 60) return; lastPop = now; tone(big ? 880 : 600 + Math.random() * 160, 0.12, big ? 0.06 : 0.04, 'sine'); },
+  bad() { const now = performance.now(); if (now - lastPop < 80) return; lastPop = now; tone(220, 0.18, 0.05, 'sawtooth', 0, 0.6); },
+  mega() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.6, 0.08, 'triangle', i * 0.06)); tone(65, 0.8, 0.2, 'sine'); },
+  clash() { const now = performance.now(); if (now - lastClash < 40) return; lastClash = now; tone(90 + Math.random() * 110, 0.06, 0.045, 'square'); },
+  horn() { tone(147, 0.9, 0.12, 'sawtooth', 0, 1.01); tone(220, 0.9, 0.08, 'sawtooth', 0.05, 1.01); },
+  win() { [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.8, 0.08, 'triangle', i * 0.08)); },
+  hurt() { const now = performance.now(); if (now - lastHurt < 140) return; lastHurt = now; tone(72, 0.26, 0.14, 'sawtooth', 0, 0.5); tone(50, 0.3, 0.12, 'square'); },
+  giant() { tone(55, 1.3, 0.24, 'sawtooth', 0, 0.9); tone(82, 1.1, 0.16, 'square', 0.05, 0.92); tone(41, 1.5, 0.2, 'sine'); },
+  giantDown() { tone(60, 1.0, 0.24, 'sawtooth', 0, 0.5); [523, 784, 1047, 1568].forEach((f, i) => tone(f, 0.6, 0.07, 'triangle', 0.1 + i * 0.07)); },
+  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.7, 0.09, 'sawtooth', i * 0.16, 0.98)); tone(55, 1.2, 0.2, 'sine'); }
+};
+function setMuted(m) { muted = m; if (window.ArcadeSound) window.ArcadeSound.mute(m); store.set('siege-muted', m ? '1' : '0'); $('mute').innerHTML = m ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>'; $('mute').setAttribute('aria-pressed', String(m)); if (master) master.gain.value = m ? 0 : 0.6; }
+setMuted(muted);
+if (window.ArcadeSound) window.ArcadeSound.style('battle');                     // this game's soundtrack: battle techno
+
+// =====================================================================================
+// input: point anywhere and the cannon slides under your finger
+// =====================================================================================
+const keys = { left: false, right: false }, ray = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), ndcV = new THREE.Vector2();
+let dragging = false;
+function aimAt(cx, cy) {
+  if (phase !== 'play' || paused) return;
+  ndcV.set((cx / W) * 2 - 1, -(cy / H) * 2 + 1); ray.setFromCamera(ndcV, camera);
+  if (ray.ray.intersectPlane(groundPlane, hit)) cannon.tx = clamp(hit.x, -7.3, 7.3);
+  if (!aimed) { aimed = true; $('hint').style.opacity = 0; }
+}
+addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) return; initAudio(); dragging = true; aimAt(e.clientX, e.clientY); }, { passive: true });
+addEventListener('pointermove', (e) => { if (dragging || e.pointerType === 'mouse') aimAt(e.clientX, e.clientY); }, { passive: true });
+addEventListener('pointerup', () => { dragging = false; });
+addEventListener('pointercancel', () => { dragging = false; });
+addEventListener('keydown', (e) => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true; if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true; });
+addEventListener('keyup', (e) => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false; if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false; });
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+// =====================================================================================
+// flow: menu, play, win, pause
+// =====================================================================================
+const bannerEl = $('banner'); let bannerAnim = null;
+function banner(text, sub, cls = '') {
+  bannerEl.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`; bannerEl.className = cls; if (bannerAnim) bannerAnim.cancel();
+  bannerAnim = bannerEl.animate([{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)', offset: 0.12 }, { opacity: 1, offset: 0.75 }, { opacity: 0, transform: 'scale(.96)' }], { duration: 1500, easing: 'ease-out' });
+}
+function flash(a) { a *= (window.ARCADE_CALM ? 0.15 : 1); $('flash').animate([{ opacity: a }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); }
+function updateMenu() { const s = +(store.get('siege-stars-' + level) || 0), gN = giantsFor(level); $('menuLvl').innerHTML = `Level ${level} · ${levelName(level)}${gN ? ` · ${gN === 1 ? 'Giant' : 'Boss level'}` : ''}${s ? ' · ' + '★'.repeat(s) : ''}<span class="pal">${themeOf(level).name}</span>`; }
+$('mute').addEventListener('click', () => { initAudio(); setMuted(!muted); });
+$('play').addEventListener('click', start);
+$('next').addEventListener('click', () => { level++; store.set('siege-level', String(level)); start(); });
+$('again').addEventListener('click', start);
+$('retry').addEventListener('click', start);
+// back to the title screen at your furthest level; a level you leave from pause doesn't count
+function toMenu() {
+  paused = false; dragging = false; level = Math.max(1, +(store.get('siege-level') || 1)); phase = 'menu'; reset(); updateCamera(0, true);
+  if (window.ArcadeSound) window.ArcadeSound.pause(false);
+  for (const p of pops) p.t = p.max;   // as on first load: the field behind the menu, no leftover popups
+  for (const id of ['pauseMenu', 'win', 'lose', 'hud', 'hint', 'gate']) $(id).hidden = true;
+  labelLayer.hidden = false; $('menu').hidden = false; $('logo').hidden = false; updateMenu();
+}
+for (const id of ['pauseHome', 'winHome', 'loseHome']) $(id).addEventListener('click', toMenu);
+// level select: every level you have reached with its stars; giant and boss levels marked; more appear as you unlock them
+function showLevels() {
+  const max = Math.max(1, +(store.get('siege-level') || 1)), n = Math.max(12, Math.ceil((max + 3) / 4) * 4);
+  $('lvGrid').innerHTML = Array.from({ length: n }, (_, i) => { const k = i + 1, st = +(store.get('siege-stars-' + k) || 0), locked = k > max, g = giantsFor(k);
+    const tag = locked ? 'Locked' : st ? '★'.repeat(st) : g ? (g === 1 ? 'Giant' : 'Boss') : 'New';
+    return `<button class="lvtile${k === level ? ' cur' : ''}" data-pad data-l="${k}" style="--c:${themeOf(k).a}"${locked ? ' disabled' : ''} aria-label="Level ${k}, ${locked ? 'locked' : st ? st + ' of 3 stars' : tag}">${k}<small>${tag}</small></button>`; }).join('');
+  $('menu').hidden = true; $('logo').hidden = true; $('levels').hidden = false;
+}
+const hideLevels = () => { $('levels').hidden = true; $('menu').hidden = false; $('logo').hidden = false; };
+$('levelsBtn').addEventListener('click', showLevels); $('levelsBack').addEventListener('click', hideLevels);
+$('lvGrid').addEventListener('click', (e) => { const b = e.target.closest('.lvtile'); if (!b || b.disabled) return; level = +b.dataset.l; $('levels').hidden = true; updateMenu(); start(); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('levels').hidden) hideLevels(); });
+function start() {
+  initAudio(); reset(); phase = 'play'; paused = false; aimed = false; $('pauseMenu').hidden = true; labelLayer.hidden = false;
+  if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.play(); }
+  for (const p of pops) p.t = p.max;
+  for (const id of ['menu', 'win', 'lose', 'logo']) $(id).hidden = true;
+  $('hud').hidden = false; $('gate').hidden = false; $('lvl').innerHTML = `Level ${level}<small>${L.name}</small>`;
+  const hint = $('hint'); hint.hidden = false; hint.style.opacity = 1;
+  banner(`HORDE OF ${fmt(redStart)}`, `${L.name} · ${theme.name}${L.giants ? ` · ${L.giants === 1 ? 'a giant' : L.giants + ' giants'}` : ''}`, 'red'); sfx.horn();
+}
+function win() {
+  phase = 'won';
+  const secs = Math.round(elapsed * 10) / 10, gatePct = Math.floor(clamp(gateHP / L.gate, 0, 1) * 100);   // judge on the numbers the screen shows
+  const stars = Math.max(1, (secs <= L.par ? 3 : secs <= L.par * 1.6 ? 2 : 1) - (gatePct < 50 ? 1 : 0));   // a battered gate costs a star
+  $('stars').innerHTML = [0, 1, 2].map((i) => `<span class="${i < stars ? '' : 'off'}">★</span>`).join('');
+  $('winTitle').textContent = stars === 3 ? 'Total domination' : stars === 2 ? 'Victory' : 'They fell at last';
+  $('winCount').textContent = fmt(blueTotal);
+  $('winSub').textContent = `${fmt(redStart)} defeated in ${secs.toFixed(1)}s · gate ${gatePct}%` + (stars < 3 ? ` · ★★★: win within ${L.par}s with half the gate or more` : '');
+  sfx.win(); flash(0.5); banner('VICTORY', `${fmt(redStart)} defeated`, 'gold');
+  const best = +(store.get('siege-stars-' + level) || 0); if (stars > best) store.set('siege-stars-' + level, String(stars));
+  if (+(store.get('siege-level') || 1) <= level) store.set('siege-level', String(level + 1));   // the next level is yours even if you close the game now
+  setTimeout(() => { if (phase === 'won') { $('hud').hidden = true; $('hint').hidden = true; $('gate').hidden = true; $('win').hidden = false; labelLayer.hidden = true; } }, 1600);
+}
+function lose() {
+  phase = 'lost'; sfx.lose(); shake = 0.6; flash(0.25); banner('OVERRUN', 'The horde broke through', 'red');
+  $('loseSub').textContent = slain >= 1 ? `You took down ${fmt(slain)} of ${fmt(redStart)} in ${elapsed.toFixed(1)}s` : `${fmt(redStart)} came for your gate`;
+  setTimeout(() => { if (phase === 'lost') { $('hud').hidden = true; $('hint').hidden = true; $('gate').hidden = true; $('lose').hidden = false; labelLayer.hidden = true; } }, 1800);
+}
+function setPaused(on) { if (on && phase !== 'play') return; paused = on; if (window.ArcadeSound) window.ArcadeSound.pause(on); $('pauseMenu').hidden = !on; if (on) dragging = false; }
+$('pauseBtn').addEventListener('click', () => setPaused(true));
+$('resume').addEventListener('click', () => setPaused(false));
+$('restart').addEventListener('click', () => { setPaused(false); start(); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') setPaused(!paused); }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+
+function hud() {
+  if (phase !== 'play' && phase !== 'won') return;
+  $('blueN').textContent = fmt(shownBlue); $('redN').textContent = fmt(shownRed);
+  $('bar').style.width = `${clamp(1 - shownRed / redStart, 0, 1) * 100}%`;
+  const g = clamp(gateHP / L.gate, 0, 1); $('gateBar').style.width = `${g * 100}%`; $('gate').classList.toggle('low', g < 0.4);
+  $('hurt').style.opacity = hurtT / 0.35;
+}
+
+// =====================================================================================
+// main loop
+// =====================================================================================
+let last = performance.now();
+function tick(dt) {
+  labelDt = paused ? 0 : dt;
+  if ((phase === 'play' || phase === 'won' || phase === 'lost') && !paused) step(dt);
+  else if (phase === 'menu') { t += dt; moveGates(); }
+  updateCamera(dt);
+  draw(); hud();
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000)); last = now;
+  if (!window.__hold) tick(dt);
+}
+const fontsReady = document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('400 100px Audiowide'), document.fonts.load('800 100px Jost')]), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
+if (window.NAGFX && window.NAGFX.is3D) {
+  try { HD = (await import('./js/hd.js')).attach({ renderer, scene, camera, groundMat, arenaMat, units: [blueMesh, redMesh] }); HD.setSize(W, H); }
+  catch (e) { console.warn('3D mode unavailable:', e); HD = null; window.NAGFX.fallback(String((e && e.message) || e)); }
+}
+if (window.NAGFX) { window.NAGFX.mountRow('#menu'); window.NAGFX.mountRow('#pauseMenu'); }
+fontsReady.then(() => { reset(); updateMenu(); updateCamera(0, true); requestAnimationFrame(frame); });
+if (DEBUG) window.__S = { get giants() { return giants; }, get reserve() { return reserveFigs; }, get giantQ() { return giantQ; }, get state() { return { phase, level, blue: blue.length, red: red.length, blueTotal, redTotal, elapsed, hordeFront, hordeBack, gateHP, gateMax: L.gate, marching, cannon: cannon.x }; }, sim(sec, stp = 1 / 60, render = true) { for (let i = 0; i < sec / stp; i++) { if (phase === 'play' || phase === 'won' || phase === 'lost') step(stp); updateCamera(stp); } if (render) { draw(); hud(); } }, aim(x) { cannon.tx = x; }, start, setLevel(n) { level = n; }, reset() { reset(); updateMenu(); updateCamera(0, true); }, menu() { phase = 'menu'; for (const id of ['menu', 'logo']) $(id).hidden = false; for (const id of ['win', 'lose', 'hud', 'gate', 'hint']) $(id).hidden = true; }, blues: () => blue, reds: () => red, walls: () => walls, level: () => L, tune(o) { Object.assign(L, o); }, flow: (x, d) => { const c = flowAt(x, d); return c < 0 ? null : [+flowX[c].toFixed(2), +flowD[c].toFixed(2), flowDbg.open[c], Math.round(flowDbg.dist[c] * 10) / 10]; } };
+</script>
