@@ -59,6 +59,26 @@
     var rz = 0; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(floorAll, 400); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', floorWatch); else setTimeout(floorWatch, 0);
+  // keyboard and screen-reader players land on the pause menu's Resume button when a game pauses, and focus is let go
+  // (not parked on a button that Space or Enter would press mid-game) when it closes
+  function shownEl(el) { if (!el || el.hidden || el.closest('[hidden]') || el.getAttribute('aria-hidden') === 'true') return false; var cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden'; }
+  function pauseFocus() {
+    ['pauseMenu', 'sPause'].forEach(function (id) {
+      var el = document.getElementById(id); if (!el || el.__hqpf) return; el.__hqpf = 1; var was = shownEl(el);
+      new MutationObserver(function () {
+        var now = shownEl(el);
+        if (now && !was) setTimeout(function () {
+          if (!shownEl(el) || el.contains(document.activeElement)) return;
+          var bs = [].slice.call(el.querySelectorAll('button, a[href]')).filter(function (b) { return !b.disabled && shownEl(b); });
+          var b = bs.filter(function (x) { return /resume|continue|keep (playing|going)|back to (the )?(game|race|run|street)/i.test(x.textContent); })[0] || bs[0];
+          if (b) try { b.focus({ preventScroll: true }); } catch (e) {}
+        }, 60);
+        if (!now && was && el.contains(document.activeElement)) document.activeElement.blur();
+        was = now;
+      }).observe(el, { attributes: true, attributeFilter: ['hidden', 'class', 'style', 'aria-hidden'] });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pauseFocus); else setTimeout(pauseFocus, 0);
   classes();
   // calm motion: the games already turn off shake, flashes and fast camera moves when ARCADE_CALM is set
   var calmV = false;
