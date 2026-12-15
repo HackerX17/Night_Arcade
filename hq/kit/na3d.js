@@ -18,10 +18,16 @@ const Q = new URLSearchParams(location.search);
 // Quality tier: phones and tablets start on medium, desktops on high; ?q=high|medium|low overrides.
 export const HQ = window.NAHQ || { prefs: { quality: 'auto', fx: 'full', calm: false } };
 export function tier() {
-  const q = Q.get('q'); if (q === 'high' || q === 'medium' || q === 'low') return q;
-  const p = HQ.prefs && HQ.prefs.quality; if (p === 'high' || p === 'medium' || p === 'low') return p;
+  const q = Q.get('q'); if (q === 'high' || q === 'medium' || q === 'low') return q; if (q === 'ultra') return 'high';
+  const p = HQ.prefs && HQ.prefs.quality; if (p === 'high' || p === 'medium' || p === 'low') return p; if (p === 'ultra') return 'high';
+  if (HQ.autoTier) return HQ.autoTier();
   return TOUCH ? 'medium' : 'high';
 }
+// Ultra is High plus the costliest extras (ambient occlusion, lens dirt, a sharper bloom). Games only ever see 'high',
+// so no game's own choices change; the kit adds the extras on top.
+export const ultra = () => Q.get('q') === 'ultra' || (!Q.get('q') && HQ.prefs && HQ.prefs.quality === 'ultra');
+// the real clock: the Game speed assist slows the clock the game sees, but frame timing must use real time
+export const realNow = () => (HQ.realNow ? HQ.realNow() : performance.now());
 export const calm = () => !!window.ARCADE_CALM;
 export const fxScale = () => (HQ.prefs && HQ.prefs.fx === 'soft' ? 0.6 : 1);
 export const can3D = (renderer) => !!(renderer && renderer.capabilities && renderer.capabilities.isWebGL2);
@@ -113,8 +119,18 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
   let bStr = B0 * fxScale(); Object.defineProperty(bloomPass, 'strength', { get: () => bStr, set: (v) => { bStr = (calm() ? Math.min(B0, v) : Math.min(0.75, v)) * fxScale(); } });   // calm: no bloom pulses
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
-  const gradePass = makeGrade({ vignette, grain });
+  const gradePass = makeGrade({ vignette, grain, lens: T === 'high' });
   gradePass.enabled = grade; composer.addPass(gradePass);
+  // edge smoothing where there is no multisampling (medium and low draw without MSAA), then a light sharpen
+  const aaPass = edgeAA(); aaPass.enabled = T !== 'high'; composer.addPass(aaPass);
+  // Ultra: ground-truth ambient occlusion in the corners and under things, loaded only when asked for
+  let aoPass = null;
+  if (ultra() && !TOUCH) import('./addons/postprocessing/GTAOPass.js').then(({ GTAOPass }) => {
+    try {
+      aoPass = new GTAOPass(scene, camera, Math.max(2, sw), Math.max(2, sh), undefined, { radius: 0.6, distanceExponent: 1.2, thickness: 1.2, scale: 1.1, samples: 12, distanceFallOff: 1 }, { lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
+      aoPass.blendIntensity = 0.85; composer.insertPass(aoPass, 1); apply();
+    } catch (e) { aoPass = null; }
+  }).catch(() => {});
   // the white flash is softened with the Effects setting, and never fills the whole screen
   const fl = gradePass.uniforms.flash; let flV = 0; gradePass.uniforms.flash = { get value() { return flV; }, set value(v) { flV = Math.min(0.55, v) * fxScale() * (calm() ? 0.2 : 1); } };
   // calm motion also steadies the speed blur, so nothing streaks or smears across the screen
@@ -122,6 +138,7 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
   // automatic resolution: the game asks for a pixel ratio; HQ draws at that times a scale that drops when frames run
   // slow and climbs back when there is room, so play stays smooth on phones without losing sharpness on desktops
   const lim = { high: [0.7, 1], medium: [0.6, 1], low: [0.5, 0.9] }[T], cap = { high: 2, medium: 1.5, low: 1 }[T];
+  let fpsCap = 0;   // the Frame rate setting can hold a game at 30: then 33 ms frames are on target, not slow
   let want = 1, scale = lim[1], slow = 0, fast = 0, lastNow = 0, sw = 1, sh = 1;
   // shedding, after the resolution floor: 1 = reflections at half detail, 2 = reflections off, 3 = bloom off.
   // Only what HQ itself turned off is turned back on, so a game's own choices (reflections off on low quality) stand.
@@ -131,16 +148,20 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
       if (shed >= 1 && !m.halved) { m.halved = true; m.resize(m.baseScale * 0.5); } else if (shed < 1 && m.halved) { m.halved = false; m.resize(m.baseScale); }
       if (shed >= 2 && m.on && !shedOff.has(m)) { shedOff.add(m); m.on = false; } else if (shed < 2 && shedOff.has(m)) { shedOff.delete(m); m.on = true; }
     }
+    if (aoPass) aoPass.enabled = shed < 1;
     if (shed >= 3 && bloomPass.enabled && !shedOff.has(bloomPass)) { shedOff.add(bloomPass); bloomPass.enabled = false; } else if (shed < 3 && shedOff.has(bloomPass)) { shedOff.delete(bloomPass); bloomPass.enabled = true; }
   };
   const rawSetPR = renderer.setPixelRatio.bind(renderer), rawComposerPR = composer.setPixelRatio.bind(composer);
-  const apply = () => { const pr = Math.max(0.5, Math.min(want, cap) * scale); rawSetPR(pr); rawComposerPR(pr); composer.setSize(sw, sh); };
+  const apply = () => { const pr = Math.max(0.5, Math.min(want, cap) * scale); rawSetPR(pr); rawComposerPR(pr); composer.setSize(sw, sh);
+    aaPass.uniforms.texel.value.set(1 / Math.max(1, sw * pr), 1 / Math.max(1, sh * pr)); aaPass.uniforms.sharp.value = scale < 0.95 ? 0.35 : 0.2; };
   renderer.setPixelRatio = (p) => { want = p || 1; apply(); };
   composer.setPixelRatio = (p) => { want = p || 1; apply(); };
   const adapt = () => {
-    const now = performance.now(), ms = lastNow ? now - lastNow : 16.7; lastNow = now;
+    const now = realNow(), ms = lastNow ? now - lastNow : 16.7; lastNow = now;
     if (ms > 250 || document.hidden || window.__HQ_FIXED_RES) return;          // a pause or a background tab says nothing about speed
-    if (ms > 20.5) { slow += ms; fast = 0; } else if (ms < 17.6) { fast += ms; slow = Math.max(0, slow - ms * 0.5); }
+    fpsCap = (HQ.prefs && +HQ.prefs.fps) || 0; const slowAt = fpsCap === 30 ? 38 : 20.5, fastAt = fpsCap === 30 ? 34.5 : 17.6;
+    if (HQ.frame) HQ.frame(ms);
+    if (ms > slowAt) { slow += ms; fast = 0; } else if (ms < fastAt) { fast += ms; slow = Math.max(0, slow - ms * 0.5); }
     if (slow > 1200 && scale > lim[0]) { scale = Math.max(lim[0], scale - 0.1); slow = 0; apply(); }
     else if (slow > 2500 && shed < 3) { shed++; slow = 0; shedApply(); }            // at the lowest resolution and still slow: give up the costliest extras, one at a time
     else if (fast > 4000 && shed > 0) { shed--; fast = 0; shedApply(); }            // room again: take them back in reverse order, before sharpness
@@ -155,29 +176,101 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
   if (HQ.on) HQ.on(() => { bStr = B0 * fxScale(); });
   const api = {
     composer, bloom: bloomPass, grade: gradePass, get scale() { return scale; }, get tier() { return T; },
-    setSize(w, h) { sw = w; sh = h; composer.setSize(w, h); bloomPass.resolution.set(Math.max(1, w / 2), Math.max(1, h / 2)); gradePass.uniforms.res.value.set(w, h); },
+    ao: () => aoPass, aa: aaPass,
+    setSize(w, h) { sw = w; sh = h; composer.setSize(w, h); bloomPass.resolution.set(Math.max(1, w / 2), Math.max(1, h / 2)); gradePass.uniforms.res.value.set(w, h); if (aoPass) aoPass.setSize(w, h); apply(); },
     render(dt = 0.016) { if (lost) return; adapt(); gradePass.uniforms.time.value = (gradePass.uniforms.time.value + dt) % 100; composer.render(dt); },
   };
   const sz = renderer.getSize(new THREE.Vector2()); sw = sz.x; sh = sz.y; want = renderer.getPixelRatio(); apply(); api.setSize(sz.x, sz.y);
   return api;
 }
 
-// the colour grade on its own (vignette, violet shadows, grain, flash, speed blur), for games that already have a composer
-export function makeGrade({ vignette = 0.8, grain = 0.025 } = {}) {
-  return new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, speed: { value: 0 }, flash: { value: 0 }, vig: { value: vignette }, grain: { value: grain }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+// the colour grade on its own (vignette, violet shadows, grain, flash, speed blur), for games that already have a composer.
+// HQ Engine 2 adds, all built in code: a per-game colour look (lift, gamma, gain, saturation, split toning), lens edge
+// fringing, procedural lens dirt that lights up around bright neon (High and Ultra), and colour-vision correction.
+// Fringing, dirt and grain are off with Softer effects; fringing and dirt are off with Calm motion.
+const CB = {   // daltonisation matrices (column-major), from Machado-2009 simulation and error redistribution
+  deut: [1.0, 0.1628, 0.4547, 0.0, 0.7250, -0.6454, 0.0, 0.1122, 1.1907],
+  prot: [1.0, 0.4789, 0.5973, 0.0, 0.4769, -0.6887, 0.0, 0.0442, 1.0914],
+  trit: [0.7412, 0.0751, 0.0, -0.4072, 0.5852, 0.0, 0.6660, 0.3397, 1.0],
+};
+// each game's colour look: [lift rgb, gain rgb, saturation, shadow tint rgb, highlight tint rgb]
+const LOOKS = {
+  'redline-nights': [[0.006, 0.0, 0.016], [1.02, 0.99, 1.04], 1.08, [0.02, 0.0, 0.05], [0.04, 0.02, 0.0]],
+  'wakeglow': [[0.0, 0.006, 0.016], [0.99, 1.01, 1.04], 1.06, [0.0, 0.02, 0.05], [0.02, 0.03, 0.0]],
+  'iron-sector': [[0.006, 0.004, 0.0], [1.03, 1.0, 0.97], 0.96, [0.0, 0.02, 0.04], [0.05, 0.03, 0.0]],
+  'night-reef': [[0.0, 0.008, 0.014], [0.98, 1.02, 1.03], 1.1, [0.0, 0.03, 0.05], [0.02, 0.0, 0.04]],
+  'sandblade': [[0.01, 0.004, 0.0], [1.04, 1.0, 0.97], 1.06, [0.03, 0.0, 0.05], [0.05, 0.03, 0.0]],
+  'shadow-courier': [[0.0, 0.0, 0.012], [0.98, 1.0, 1.04], 0.92, [0.0, 0.01, 0.05], [0.02, 0.02, 0.0]],
+};
+const LOOK0 = [[0.004, 0.0, 0.012], [1.01, 0.99, 1.03], 1.05, [0.015, 0.0, 0.04], [0.03, 0.015, 0.0]];
+export function makeGrade({ vignette = 0.8, grain = 0.025, lens = false, look = null } = {}) {
+  const L = look || LOOKS[HQ.id] || LOOK0;
+  const pass = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, speed: { value: 0 }, flash: { value: 0 }, vig: { value: vignette }, grain: { value: grain }, tint: { value: new THREE.Vector3(1, 1, 1) },
+      lift: { value: new THREE.Vector3(...L[0]) }, gain: { value: new THREE.Vector3(...L[1]) }, sat: { value: L[2] }, sTint: { value: new THREE.Vector3(...L[3]) }, hTint: { value: new THREE.Vector3(...L[4]) },
+      ca: { value: 0 }, dirt: { value: 0 }, grainK: { value: 1 }, cbOn: { value: 0 }, cbM: { value: new THREE.Matrix3() } },
     vertexShader: QUAD_VS,
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float time, speed, flash, vig, grain; uniform vec2 res; uniform vec3 tint; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float time, speed, flash, vig, grain, sat, ca, dirt, grainK, cbOn; uniform vec2 res; uniform vec3 tint, lift, gain, sTint, hTint; uniform mat3 cbM; varying vec2 vUv;
       float h(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      float smudge(vec2 uv){ vec2 p = uv * vec2(res.x / res.y, 1.0) * 3.0; float n = vn(p) * 0.55 + vn(p * 2.3 + 7.1) * 0.3 + vn(p * 6.1 - 3.7) * 0.15; float spots = smoothstep(0.78, 0.95, vn(p * 4.7 + 19.0)); return smoothstep(0.45, 0.9, n) * 0.7 + spots * 0.5; }
       void main(){ vec2 d = vUv - 0.5; float r2 = dot(d, d); vec3 col;
         if (speed > 0.001) { col = vec3(0.0); for (int i = 0; i < 6; i++) { float k = float(i) / 5.0 * speed * r2 * 0.6; col += texture2D(tDiffuse, vUv - d * k).rgb; } col /= 6.0; }
+        else if (ca > 0.0) { vec2 o = d * r2 * ca; col = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b); }
         else col = texture2D(tDiffuse, vUv).rgb;
+        if (dirt > 0.0) { vec3 g = (texture2D(tDiffuse, vUv + vec2(0.06, 0.04)).rgb + texture2D(tDiffuse, vUv - vec2(0.05, 0.06)).rgb + texture2D(tDiffuse, vUv + vec2(-0.07, 0.05)).rgb + texture2D(tDiffuse, vUv + vec2(0.05, -0.07)).rgb) * 0.25;
+          float lum = dot(g, vec3(0.299, 0.587, 0.114)); col += g * smudge(vUv) * max(0.0, lum - 0.35) * dirt; }
         col *= tint;
-        col = mix(col, col * vec3(1.03, 0.97, 1.07), 0.6) + vec3(0.010, 0.003, 0.022) * (1.0 - col);
+        // colour look: lift and gain, split toning (cool shadows, warm highlights by default), saturation
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = col * gain + lift * (1.0 - col);
+        col += sTint * (1.0 - smoothstep(0.0, 0.45, l)) * 0.6 + hTint * smoothstep(0.55, 1.0, l) * 0.6;
+        col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, sat);
         col *= 1.0 - r2 * vig;
-        col += (h(vUv * res + time) - 0.5) * grain;
+        col += (h(vUv * res + time) - 0.5) * grain * grainK;
         col = mix(col, vec3(1.0), flash);
+        if (cbOn > 0.5) col = clamp(cbM * col, 0.0, 1.0);
         gl_FragColor = vec4(col, 1.0); }`,
+  });
+  const U = pass.uniforms;
+  const sync = () => {
+    const P = HQ.prefs || {}, soft = P.fx === 'soft', still = calm();
+    U.ca.value = soft || still ? 0 : 0.012;
+    U.dirt.value = lens && !soft && !still ? (ultra() ? 0.55 : 0.35) : 0;
+    U.grainK.value = soft ? 0 : 1;
+    const m = CB[P.cb]; U.cbOn.value = m ? 1 : 0; if (m) U.cbM.value.fromArray(m);
+  };
+  sync(); if (HQ.on) HQ.on(sync);
+  return pass;
+}
+
+// edge smoothing for frames drawn without multisampling: finds edges by contrast and blends along them (FXAA-style,
+// written for HQ), then sharpens a touch so a lowered resolution still reads crisp
+export function edgeAA() {
+  return new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, sharp: { value: 0.2 } },
+    vertexShader: QUAD_VS,
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 texel; uniform float sharp; varying vec2 vUv;
+      float L(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+      void main(){
+        vec3 cM = texture2D(tDiffuse, vUv).rgb;
+        vec3 cN = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb, cS = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+        vec3 cE = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb, cW = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
+        float lM = L(cM), lN = L(cN), lS = L(cS), lE = L(cE), lW = L(cW);
+        float lo = min(lM, min(min(lN, lS), min(lE, lW))), hi = max(lM, max(max(lN, lS), max(lE, lW))), range = hi - lo;
+        vec3 col = cM;
+        if (range > max(0.04, hi * 0.12)) {
+          float gx = abs(lE - lW), gy = abs(lN - lS);
+          vec2 dir = gx > gy ? vec2(0.0, texel.y) : vec2(texel.x, 0.0);   // blend along the edge, not across it
+          vec3 a = texture2D(tDiffuse, vUv + dir * 0.5).rgb, b = texture2D(tDiffuse, vUv - dir * 0.5).rgb;
+          vec3 c2 = texture2D(tDiffuse, vUv + dir * 1.5).rgb, d2 = texture2D(tDiffuse, vUv - dir * 1.5).rgb;
+          vec3 near = (a + b) * 0.5, far = (a + b + c2 + d2) * 0.25;
+          float lf = L(far); col = (lf < lo || lf > hi) ? near : far;
+          col = mix(cM, col, clamp(range * 4.0, 0.0, 0.85));
+        } else {
+          col = cM + (cM * 4.0 - cN - cS - cE - cW) * sharp * 0.25;   // flat areas: a gentle sharpen
+        }
+        gl_FragColor = vec4(max(col, 0.0), 1.0); }`,
   });
 }
 

@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>HQ shader check</title>
+<script type="importmap">{"imports":{"three":"../three.module.min.js","three/addons/":"../addons/"}}</script></head>
+<body><pre id="o">running</pre>
+<script type="module">
+const o = document.getElementById('o'), out = [];
+const c = document.createElement('canvas');
+const g2 = c.getContext('webgl2'); const gl = g2 || document.createElement('canvas').getContext('webgl');
+out.push('webgl2: ' + !!g2 + ' webgl1: ' + !!gl);
+function check(name, fs, v2) {
+  if (!gl) { out.push(name + ': no GL'); return; }
+  let src = 'precision highp float;\n' + fs;
+  if (g2) src = '#version 300 es\nprecision highp float;\nout vec4 hqOut;\n#define gl_FragColor hqOut\n#define texture2D texture\n#define varying in\n' + fs;
+  const s = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(s, src); gl.compileShader(s);
+  out.push(name + ': ' + (gl.getShaderParameter(s, gl.COMPILE_STATUS) ? 'OK' : 'FAIL ' + gl.getShaderInfoLog(s)));
+}
+try {
+  const K = await import('../na3d.js');
+  check('grade', K.makeGrade({ lens: true }).material.fragmentShader);
+  check('edgeAA', K.edgeAA().material.fragmentShader);
+  for (const f of (window.EXTRA || [])) check(f[0], f[1]);
+} catch (e) { out.push('ERR ' + e); }
+o.textContent = out.join('\n'); document.title = 'done';
+</script></body></html>
