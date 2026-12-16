@@ -41,9 +41,9 @@ export function attach(S) {
     const a = Math.PI + (i - 2) * 0.5, px = Math.sin(a) * R, pz = Math.cos(a) * R, col = S.COL[b.id];
     const grp = add(new THREE.Group()); grp.position.set(px, 0, pz); grp.rotation.y = a + Math.PI; // faces the middle
     const W = 6.4, Hh = 4.2, D = 3;
-    add(new THREE.Mesh(new THREE.BoxGeometry(W, Hh, 0.2), dark), grp).position.set(0, Hh / 2, -D / 2);
+    add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, Hh, 0.2), dark), grp).position.set(0, Hh / 2, -D / 2);
     for (const sx of [-1, 1]) { add(new THREE.Mesh(new THREE.BoxGeometry(0.22, Hh + 0.6, 0.22), wood), grp).position.set(sx * W / 2, (Hh + 0.6) / 2, D / 2); add(new THREE.Mesh(new THREE.BoxGeometry(0.2, Hh, D), dark), grp).position.set(sx * (W / 2 - 0.1), Hh / 2, 0); }
-    const counter = add(new THREE.Mesh(new THREE.BoxGeometry(W, 1.1, 0.7), wood), grp); counter.position.set(0, 0.55, D / 2 - 0.2);
+    const counter = add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 1.1, 0.7), wood), grp); counter.position.set(0, 0.55, D / 2 - 0.2);
     add(new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: glowC(col, 1.2) })), grp).position.set(0, 1.11, D / 2 + 0.16);
     // the striped awning, sloping out over the counter
     const aw = add(new THREE.Mesh(new THREE.PlaneGeometry(W + 0.6, 2.2), new THREE.MeshStandardMaterial({ map: stripe(col, "#f2ecff"), roughness: 0.7, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: stripe(col, "#f2ecff"), emissiveIntensity: 0.12 })), grp);

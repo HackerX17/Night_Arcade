@@ -52,7 +52,7 @@ export class Renderer {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(r.domElement);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 1600); this.camera.rotation.order = 'YXZ';
+    this.camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.12, 1600); this.camera.rotation.order = 'YXZ';
     this.vmScene = new THREE.Scene(); this.vmCam = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.01, 20);
     this._lights();
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });

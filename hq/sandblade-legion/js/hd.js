@@ -147,9 +147,9 @@ export function attach(S) {
     const col = gold ? [1, 0.64, 0.05] : good ? [0.02, 0.69, 1] : [1, 0.03, 0.07], pulse = o.pulse ? 1 + o.pulse * 4 : 1;
     g.position.set((o.lane - 1) * laneW, 0, -o.d); g.visible = true;
     const set = (m, x, y, sx, sy, sz, z = 0) => { m.position.set(x, y, z); m.scale.set(sx, sy, sz); };
-    set(P.postL, -w / 2 - pw / 2, (h + pw) / 2, pw, h + pw, th); set(P.postR, w / 2 + pw / 2, (h + pw) / 2, pw, h + pw, th); set(P.top, 0, h + pw - 1.5, w + pw * 2, 3, th + 1);
+    set(P.postL, -w / 2 - pw / 2, (h + pw) / 2, pw, h + pw, th); set(P.postR, w / 2 + pw / 2, (h + pw) / 2, pw, h + pw, th); set(P.top, 0, h + pw - 1.5, w + pw * 2 - 0.8, 3, th + 1);
     const fw = 3; set(P.fl, -w / 2 + fw / 2, h / 2, fw, h, 2, 1); set(P.fr, w / 2 - fw / 2, h / 2, fw, h, 2, 1); set(P.ft, 0, h - fw / 2, w, fw, 2, 1); set(P.fb, 0, fw / 2, w, fw, 2, 1);
-    const hw = gold ? 16 : 10; set(P.hl, -w / 2, h / 2, hw, h + hw, 1, 1.5); set(P.hr, w / 2, h / 2, hw, h + hw, 1, 1.5); set(P.ht, 0, h, w + hw, hw, 1, 1.5);
+    const hw = gold ? 16 : 10; set(P.hl, -w / 2, h / 2, hw, h + hw, 1, 1.4); set(P.hr, w / 2, h / 2, hw, h + hw, 1, 1.4); set(P.ht, 0, h, w + hw, hw, 1, 1.4);
     P.cur.position.set(0, h / 2, 0); P.cur.scale.set(w, h, 1); P.cur.material.uniforms.uC.value.setRGB(col[0], col[1], col[2]); P.cur.material.uniforms.uA.value = (gold ? 0.24 : 0.17) * pulse;
     neon.color.setRGB(col[0] * 2.4 * pulse, col[1] * 2.4 * pulse, col[2] * 2.4 * pulse); halo.color.setRGB(col[0], col[1], col[2]); postM.color.copy(gU.uCity1.value).multiplyScalar(1.6);
     glow((o.lane - 1) * laneW, h * 0.6, -o.d + 4, w * 1.6, col[0] * 0.12, col[1] * 0.12, col[2] * 0.12);
@@ -178,7 +178,8 @@ export function attach(S) {
     P.body.position.set(0, h / 2, -dep / 2); P.body.scale.set(w, h, dep);
     const e = 2.5, set = (m, x, y, sx, sy) => { m.position.set(x, y, 1); m.scale.set(sx, sy, 2); };
     set(P.l, -w / 2, h / 2, e, h + e); set(P.r, w / 2, h / 2, e, h + e); set(P.t, 0, h, w + e, e); set(P.b, 0, 0, w + e, e);
-    set(P.hl, -w / 2, h / 2, 9, h + 9); set(P.hr, w / 2, h / 2, 9, h + 9); set(P.ht, 0, h, w + 9, 9);
+    const seth = (m, x, y, sx, sy) => { m.position.set(x, y, 0.9); m.scale.set(sx, sy, 1.8); };
+    seth(P.hl, -w / 2, h / 2, 9, h + 9); seth(P.hr, w / 2, h / 2, 9, h + 9); seth(P.ht, 0, h, w + 9, 9);
     neon.color.copy(gU.uA.value).multiplyScalar(2.2 + (o.pulse ? 2 : 0)); halo.color.copy(gU.uA.value);
   };
 
@@ -280,7 +281,7 @@ export function attach(S) {
       for (let k = 0; k < PY / 2; k++) { const d0 = ((k * 380 - sc) % 7600 + 7600) % 7600 - 150;
         for (const [side, dd] of [[-0.95, d0], [2.95, d0 + 190]]) { const x = (side - 1) * laneW;
           M.compose(V.set(x, 0, -dd), Q.identity(), SC.set(8, 150, 8)); pylon.setMatrixAt(npy, M); pylon.setColorAt(npy, C.copy(gU.uCity1.value).multiplyScalar(1.8));
-          M.compose(V.set(x, 0, -dd + 4.2), Q.identity(), SC.set(2.4, 150, 1)); strip.setMatrixAt(npy, M); strip.setColorAt(npy, C.copy(gU.uA.value).multiplyScalar(2.2));
+          M.compose(V.set(x, 0, -dd + 4.2), Q.identity(), SC.set(2.4, 149.6, 1)); strip.setMatrixAt(npy, M); strip.setColorAt(npy, C.copy(gU.uA.value).multiplyScalar(2.2));
           M.compose(V.set(x, 150, -dd), Q.identity(), SC.setScalar(5)); orb.setMatrixAt(npy, M); orb.setColorAt(npy, C.setRGB(3, 3, 3));
           const g2 = gU.uG.value; glow(x, 150, -dd, 78, g2.r * 0.85, g2.g * 0.85, g2.b * 0.85); npy++; } }
       for (const m of [pylon, strip, orb]) { m.count = npy; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }

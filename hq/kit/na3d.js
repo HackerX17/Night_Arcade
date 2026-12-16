@@ -454,7 +454,7 @@ export function puffs(n, { spread = [1, 2, 1], size = [1, 3], color = 0xffffff, 
 let blobTex = null;
 export function blobMaterial(strength = 0.7) {
   if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); blobTex = new THREE.CanvasTexture(c); }
-  return new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: strength, depthWrite: false });
+  return new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: strength, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
 }
 export function blob(w, d, strength = 0.7) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), blobMaterial(strength)); m.rotation.x = -Math.PI / 2; m.position.y = 0.02; return m; }
 

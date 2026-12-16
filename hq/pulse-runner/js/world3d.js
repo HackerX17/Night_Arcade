@@ -22,7 +22,7 @@ const canvas = renderer.domElement; canvas.id = "gl"; canvas.setAttribute("aria-
 const c2d = document.getElementById("c"); c2d.parentNode.insertBefore(canvas, c2d); c2d.style.display = "none";
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(FOG, 0.0105);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 900);
 
 // ---------- sky, sun, stars ----------
 {
@@ -70,6 +70,7 @@ const plainMat = new THREE.ShaderMaterial({
       float l = 1.0 - smoothstep(0.0, 0.02 + vD * 0.0004, min(g.x, g.y));
       vec3 col = vec3(0.025, 0.0, 0.06) + vec3(0.9, 0.08, 0.85) * l * 0.45;
       float f = 1.0 - exp(-uFogD * uFogD * vD * vD); gl_FragColor = vec4(mix(col, uFog, f), 1.0); }`,
+  polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
 });
 const plain = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), plainMat); plain.rotation.x = -Math.PI / 2; plain.position.set(0, -0.02, 380); scene.add(plain);
 // ---------- light pylons at the roadside, and a city that keeps coming ----------

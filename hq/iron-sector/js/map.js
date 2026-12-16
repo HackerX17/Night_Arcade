@@ -355,7 +355,7 @@ export function buildMap(scene, world) {
   }
   function dumpster(x, z, yaw) { box(x, 0, z, 1.9, 1.2, 1.1, 'metalGreen', { yaw }); box(x, 1.2, z, 2.0, 0.08, 1.2, 'metalGreen', { yaw: yaw + 0.02, noCollide: true }); }
   function trash(x, z) { for (let i = 0; i < 4; i++) { const g = new THREE.SphereGeometry(r(0.22, 0.32), 8, 6); place(g, 'black', x + r(-0.5, 0.5), 0.2, z + r(-0.5, 0.5), 0, rnd() * 3, 0); g.dispose(); } }
-  function crater(x, z) { const g = new THREE.CircleGeometry(r(1.6, 2.4), 18); place(g, 'burnt', x, 0.045, z, -Math.PI / 2, 0, 0, { uvScale: 2, shadow: false }); g.dispose(); for (let i = 0; i < 5; i++) rubble(x + r(-2, 2), z + r(-2, 2), r(0.2, 0.45)); }
+  function crater(x, z) { const g = new THREE.CircleGeometry(r(1.6, 2.4), 18); place(g, 'burnt', x, 0.05, z, -Math.PI / 2, 0, 0, { uvScale: 2, shadow: false }); g.dispose(); for (let i = 0; i < 5; i++) rubble(x + r(-2, 2), z + r(-2, 2), r(0.2, 0.45)); }
   function rubble(x, z, s) { for (let i = 0; i < 4; i++) box(x + r(-s, s), 0, z + r(-s, s), r(0.2, 0.6) * s * 1.6, r(0.1, 0.4) * s, r(0.2, 0.6) * s * 1.6, rnd() < 0.5 ? 'concrete' : 'brick', { yaw: rnd() * 3, noCollide: s < 0.8 }); }
   function tree(x, z) { B.cyl(x, 0, z, 0.18, 5.5, 'wood', { r2: 0.06, seg: 8 }); for (let i = 0; i < 6; i++) { const g = new THREE.CylinderGeometry(0.015, 0.06, r(1.2, 2.4), 5); g.translate(0, 0.9, 0); place(g, 'wood', x, r(2.6, 5), z, r(-1, 1), rnd() * 6, r(-1, 1)); g.dispose(); } }
   function powerline(x0, z0, x1, z1) {
@@ -395,7 +395,7 @@ export function buildMap(scene, world) {
   // a glowing curb edge with light spilling onto the road
   function curb(ax, az, bx, bz, nx, nz, color) {
     const L = Math.hypot(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, yaw = Math.atan2(-(bz - az), bx - ax);
-    box(cx + nx * 0.02, 0.11, cz + nz * 0.02, L, 0.04, 0.04, 'lane' + color, { ...NO, yaw });
+    box(cx + nx * 0.02, 0.11, cz + nz * 0.02, L, 0.05, 0.04, 'lane' + color, { ...NO, yaw });
     const g = new THREE.PlaneGeometry(L, 1.2).rotateX(-Math.PI / 2); place(g, 'haze' + color, cx, 0.045, cz, 0, yaw, 0, { shadow: false }); g.dispose();
   }
   function litWindow(along, x0, z0, c, y) {

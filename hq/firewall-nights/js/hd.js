@@ -60,7 +60,7 @@ export function attach(S) {
     add(new THREE.Mesh(new THREE.BoxGeometry(130, 26, 130), new THREE.MeshStandardMaterial({ color: 0x06101e, roughness: 0.3, metalness: 0.6 })), coreG).position.y = 13;
     coreTop = add(new THREE.Mesh(new THREE.BoxGeometry(104, 4, 104), new THREE.MeshStandardMaterial({ color: 0x0a1a30, emissive: lin(col), emissiveIntensity: 0.4, roughness: 0.2 })), coreG); coreTop.position.y = 27;
     const ring = add(new THREE.Mesh(new THREE.TorusGeometry(62, 2.5, 8, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4), traceMat), coreG); ring.position.y = 27; ring.scale.set(1.06, 1, 1.06);
-    const pins = add(new THREE.InstancedMesh(new THREE.BoxGeometry(6, 4, 14), pinMat, 20), coreG); let k = 0;
+    const pins = add(new THREE.InstancedMesh(new THREE.BoxGeometry(6.4, 4, 14), pinMat, 20), coreG); let k = 0;
     for (let i = -2; i <= 2; i++) for (const sg of [-1, 1]) { M.makeTranslation(i * 22, 4, sg * 72); pins.setMatrixAt(k++, M); M.makeTranslation(sg * 72, 4, i * 22); M.multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)); pins.setMatrixAt(k++, M); }
     coreBar = add(new THREE.Mesh(new THREE.BoxGeometry(80, 3, 8).translate(40, 0, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })), coreG); coreBar.position.set(-40, 30, 34);
     coreGlow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(col, 1.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), coreG); coreGlow.scale.setScalar(300); coreGlow.position.y = 30; K.liftGlow(coreGlow, { hole: 0.55 });

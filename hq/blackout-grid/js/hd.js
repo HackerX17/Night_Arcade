@@ -84,7 +84,7 @@ export function attach(S) {
   function build(L) {
     clearBoard(); built = L;
     const w = L.w, h = L.h, x0 = -(w - 1) / 2, z0 = -(h - 1) / 2;
-    plinth.scale.set(w + 0.5, 0.3, h + 0.5); plinth.position.set(0, -0.17, 0); edge.scale.set(w + 0.56, 1, h + 0.56); edge.position.set(0, -0.03, 0);
+    plinth.scale.set(w + 0.5, 0.3, h + 0.5); plinth.position.set(0, -0.17, 0); edge.scale.set(w + 0.56, 1, h + 0.56); edge.position.set(0, -0.035, 0);
     placeCity(w, h);
     L.cells.forEach((c, i) => {
       const g = new THREE.Group(), x = x0 + (i % w), z = z0 + ((i / w) | 0); g.position.set(x, 0, z); boardG.add(g);

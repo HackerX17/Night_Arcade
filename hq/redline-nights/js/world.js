@@ -424,10 +424,10 @@ export function buildWorld(scene) {
     const mast = new THREE.Mesh(new THREE.BoxGeometry(1.4, 32, 1.4), new THREE.MeshBasicMaterial({ color: 0x15102a })); mast.position.y = 16; pivot.add(mast);
     const col = new THREE.Color(...towerCols[c.k % towerCols.length]);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(c.axis === 0 ? 1 : 15, 7, c.axis === 0 ? 15 : 1), new THREE.MeshBasicMaterial({ color: 0x0c0820 })); panel.position.y = 28; pivot.add(panel);
-    const face = new THREE.Mesh(new THREE.BoxGeometry(c.axis === 0 ? 1.15 : 14, 6, c.axis === 0 ? 14 : 1.15), new THREE.MeshBasicMaterial({ color: col, wireframe: true })); face.position.y = 28; pivot.add(face);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.6, 26, 1.6), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, depthWrite: false })); stripe.position.y = 13; pivot.add(stripe);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(c.axis === 0 ? 1.7 : 14, 6, c.axis === 0 ? 14 : 1.7), new THREE.MeshBasicMaterial({ color: col, wireframe: true })); face.position.y = 28; pivot.add(face);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.4, 26, 2.4), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, depthWrite: false })); stripe.position.y = 13; pivot.add(stripe);
     scene.add(g);
-    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.2, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.5, 0.6), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.2, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.5, 0.6), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
     ringMesh.rotation.x = -Math.PI / 2; ringMesh.position.set(c.rx, 0.06, c.rz); scene.add(ringMesh);
     c.group = g; c.pivot = pivot; c.ring = ringMesh;
   }
@@ -449,7 +449,7 @@ export function makeBeacon(color) {
     fragmentShader: `varying vec2 vUv; uniform vec3 uCol; uniform float uTime; void main() { float a = (1.0 - vUv.y) * (0.35 + 0.15 * sin(uTime * 3.0 + vUv.y * 20.0)); gl_FragColor = vec4(uCol * a * 1.6, a); }`
   });
   const pillar = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 240, 20, 1, true), mat); pillar.position.y = 120; g.add(pillar);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(4.5, 5.4, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(4.5, 5.4, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; g.add(ring);
   g.userData.mat = mat;
   return g;

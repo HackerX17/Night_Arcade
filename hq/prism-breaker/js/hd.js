@@ -18,7 +18,7 @@ export function attach(S) {
   scene.environment = K.cityEnv(renderer, { sky: [0.02, 0.01, 0.08], horizon: [0.4, 0.1, 0.5], windows: 0.4 });
   scene.add(new THREE.HemisphereLight(0x8a6aff, 0x100818, 0.4));
   const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-4, 14, 6); key.castShadow = q !== "low";
-  Object.assign(key.shadow.camera, { left: -7, right: 7, top: 8, bottom: -8, near: 1, far: 40 }); key.shadow.mapSize.set(1024, 1024); scene.add(key, key.target);
+  Object.assign(key.shadow.camera, { left: -7, right: 7, top: 8, bottom: -8, near: 1, far: 40 }); key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.02; scene.add(key, key.target);
   const cx0 = COLS / 2, cz0 = FLOOR / 2, P = (x, y, h = 0) => new THREE.Vector3(x - cx0, h, y - cz0);
 
   // the field: a dark glossy floor with a faint grid, a neon frame, the red line, a soft glow beneath
@@ -29,7 +29,7 @@ export function attach(S) {
   for (let r = 1; r < LINE; r++) { const b = new THREE.Mesh(new THREE.BoxGeometry(COLS, 0.004, 0.012), lineM); b.position.copy(P(COLS / 2, r, 0.003)); lines.add(b); }
   const frameMat = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.2) });
   for (const [w, d, x, y, c] of [[COLS + 0.12, 0.06, COLS / 2, -0.03, 0x00e5ff], [0.06, FLOOR + 0.12, -0.03, FLOOR / 2, 0x8a2bff], [0.06, FLOOR + 0.12, COLS + 0.03, FLOOR / 2, 0xff2bd6], [COLS + 0.12, 0.06, COLS / 2, FLOOR + 0.03, 0xff2bd6]]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), frameMat(c)); m.position.copy(P(x, y, 0.04)); scene.add(m); }
+    const th = d > 1 ? 0.082 : 0.08, m = new THREE.Mesh(new THREE.BoxGeometry(d > 1 ? w : w - 0.02, th, d > 1 ? d - 0.02 : d), frameMat(c)); m.position.copy(P(x, y, th / 2)); scene.add(m); }
   const deadMat = new THREE.ShaderMaterial({ transparent: true, uniforms: { uA: { value: 0.5 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `uniform float uA; varying vec2 vUv; void main(){ if (fract(vUv.x * ${(COLS * 2.6).toFixed(1)}) > 0.58) discard; gl_FragColor = vec4(vec3(1.0, 0.18, 0.3) * 2.0, uA); }` });
   const dead = new THREE.Mesh(new THREE.PlaneGeometry(COLS, 0.05), deadMat); dead.rotation.x = -Math.PI / 2; dead.position.copy(P(COLS / 2, LINE, 0.01)); scene.add(dead);

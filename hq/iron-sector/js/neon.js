@@ -184,7 +184,7 @@ export function neonMaterials(MAT, UVS, SURF) {
     const gm = new THREE.MeshBasicMaterial({ color: hdr(hex, E), map: glowTex(), transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     add('glow' + cap(k), gm); GLOWS.push({ m: gm, base: gm.opacity });
     add('lane' + cap(k), new THREE.MeshBasicMaterial({ color: hdr(hex, 1.6 * E) }));
-    const hz = new THREE.MeshBasicMaterial({ color: hdr(hex, E), map: glowTex(), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const hz = new THREE.MeshBasicMaterial({ color: hdr(hex, E), map: glowTex(), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     add('haze' + cap(k), hz); GLOWS.push({ m: hz, base: hz.opacity });
   }
   for (const [k, hex, s] of [['warm', 0xffc98a, 1.25], ['amber', 0xffa94a, 1.15], ['cool', 0x9fe6ff, 1.2], ['pink', 0xff86d6, 1.2], ['white', 0xe2ebff, 1.15]]) add('win' + cap(k), new THREE.MeshBasicMaterial({ color: hdr(hex, s) }));

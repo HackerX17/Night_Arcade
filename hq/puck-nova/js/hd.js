@@ -66,7 +66,7 @@ export function attach(S) {
   // goals: a dark mouth with a bar of the player's colour that narrows when the goal shrinks
   const goals = [0, 1].map((side) => { const c = side ? C2 : C1, grp = add(new THREE.Group()); grp.position.set(0, 0, Z(side ? L : 0));
     const mouth = new THREE.Mesh(new THREE.BoxGeometry(1, 30, 40), new THREE.MeshBasicMaterial({ color: 0x000000 })); mouth.position.set(0, 4, side ? -14 : 14); grp.add(mouth);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 8), new THREE.MeshBasicMaterial({ color: lin(c, 3) })); bar.position.set(0, 16, side ? -2 : 2); grp.add(bar);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 8, 8), new THREE.MeshBasicMaterial({ color: lin(c, 3) })); bar.position.set(0, 16, side ? -2 : 2); grp.add(bar);
     const glow = new THREE.Sprite(fogOff(new THREE.SpriteMaterial({ map: K.softTexture(), color: lin(c, 1.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(360, 160, 1); glow.position.set(0, 30, side ? -30 : 30); grp.add(K.liftGlow(glow));
     return { grp, mouth, bar, glow }; });
 

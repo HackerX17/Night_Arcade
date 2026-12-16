@@ -379,7 +379,7 @@ export function attach(S) {
     const showH = state !== "dead" || S.deadT < 0.05, blink = S.grace > 0 && !S.powers.shield && Math.sin(t * 30) < -0.6;
     heli.visible = HO.visible = !!h && showH && !blink;
     if (h) { heli.position.set(X(S.HELI_X), Y(h.y), 0.05); heli.rotation.set(0, 0, -h.tilt); HO.position.copy(heli.position); HO.rotation.copy(heli.rotation);
-      blades.rotation.y = t * 38; sweep.scale.set(8 + 56 * Math.abs(Math.cos(t * 38)), 6, 1); trot.rotation.z = t * 26; navL.visible = Math.sin(t * 9) > 0; heliGlow.color.copy(A); }
+      blades.rotation.y = t * 38; sweep.scale.set(46 + 10 * Math.sin(t * 6), 6, 1); trot.rotation.z = t * 26; navL.visible = Math.sin(t * 9) > 0; heliGlow.color.copy(A); }
     const shOn = !!h && state === "play" && S.mode !== "hyper" && (S.powers.shield || S.grace > 0) && !(S.grace > 0 && !S.powers.shield && Math.sin(t * 30) < 0);
     shield.visible = shOn; if (shOn) { shield.position.copy(heli.position); shieldMat.uniforms.uA.value = 0.75 + 0.25 * Math.sin(t * 6); } };
   const trailAndSparks = (A, S2) => {

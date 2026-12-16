@@ -113,7 +113,7 @@ export async function attach(S) {
       for (let i = 0; i < farB.length; i++) { const b = farB[i]; M.compose(V.set(b.x, yc - 30 + b.h / 2, b.z), Q.identity(), SC3.set(b.w, b.h, b.w)); far.setMatrixAt(i, M); } far.instanceMatrix.needsUpdate = true;
       // ledges every 60 units along both inner edges
       const y0 = Math.floor((camY - H * 0.5 / SCk) / 60) * 60; let nl = 0;
-      for (let k = 0; k < LEDGES && nl < LEDGES * 2; k++) { const y = y0 + k * 60; for (const side of [0, 1]) { M.compose(V.set(side ? X(WR) + 7 * U : X(WL) - 7 * U, Y(y), 0.1), Q.identity(), SC3.set(1, 1, 1)); ledges.setMatrixAt(nl++, M); } }
+      for (let k = 0; k < LEDGES && nl < LEDGES * 2; k++) { const y = y0 + k * 60; for (const side of [0, 1]) { M.compose(V.set(side ? X(WR) + 7 * U + 0.01 : X(WL) - 7 * U - 0.01, Y(y), 0.15), Q.identity(), SC3.set(1, 1, 1)); ledges.setMatrixAt(nl++, M); } }
       ledges.count = nl; ledges.instanceMatrix.needsUpdate = true;
       const top = camY + (H * 0.7) / SCk + 60, bot = camY - (H * 0.3) / SCk - 60, vis = (y) => y < top && y > bot;
       // coins
