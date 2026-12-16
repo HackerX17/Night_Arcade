@@ -85,6 +85,7 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
     defines: { SPEEDBLUR: 1 },
     fragmentShader: `uniform sampler2D scene, bloom; uniform float bloomK, exposure, time, vig, grain, flash, speed, sat, ca, dirt, grainK, cbOn; uniform mat3 cbM; uniform vec2 res; uniform vec3 flashCol, lift; varying vec2 vUv;
       float h(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+      float gh(vec2 p){ p = mod(p, 512.0); vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
       float smudge(vec2 uv){ vec2 p = uv * vec2(res.x / res.y, 1.0) * 3.0; float n = vn2(p) * 0.55 + vn2(p * 2.3 + 7.1) * 0.3 + vn2(p * 6.1 - 3.7) * 0.15; return smoothstep(0.45, 0.9, n) * 0.7 + smoothstep(0.78, 0.95, vn2(p * 4.7 + 19.0)) * 0.5; }
       vec3 aces(vec3 c){ // the ACES fit three.js uses (RRT + ODT)
@@ -106,14 +107,14 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
         col *= 1.0 - r2 * vig;
         col = mix(col, flashCol, flash);
         col = srgb(col);
-        col += (h(vUv * res + time) - 0.5) * grain * grainK;      // grain after encoding, so it reads the same in shadows and lights
+        col += (gh(floor(gl_FragCoord.xy) + floor(time * 24.0) * vec2(37.0, 17.0)) - 0.5) * grain * grainK;      // grain after encoding, so it reads the same in shadows and lights
         if (cbOn > 0.5) col = clamp(cbM * col, 0.0, 1.0);
         gl_FragColor = vec4(col, 1.0); }` });
   // HQ Engine 2 settings: fringing, lens dirt and grain follow Effects and Motion; colour-vision correction
   const CBM = { deut: [1.0, 0.1628, 0.4547, 0.0, 0.7250, -0.6454, 0.0, 0.1122, 1.1907], prot: [1.0, 0.4789, 0.5973, 0.0, 0.4769, -0.6887, 0.0, 0.0442, 1.0914], trit: [0.7412, 0.0751, 0.0, -0.4072, 0.5852, 0.0, 0.6660, 0.3397, 1.0] };
   const syncPrefs = () => {
     const H = window.NAHQ, P = (H && H.prefs) || {}, soft = P.fx === 'soft', still = !!window.ARCADE_CALM;
-    fin.uniforms.ca.value = soft || still ? 0 : 0.01; fin.uniforms.dirt.value = soft || still || T.name === 'low' ? 0 : 1.2; fin.uniforms.grainK.value = soft ? 0 : 1;
+    fin.uniforms.ca.value = soft || still || T.name !== 'high' ? 0 : 0.004; fin.uniforms.dirt.value = soft || still || T.name !== 'high' ? 0 : 0.35; /* gentler: strong fringing and dirt looked like a glitch */ fin.uniforms.grainK.value = soft ? 0 : 1;
     const m = CBM[P.cb]; fin.uniforms.cbOn.value = m ? 1 : 0; if (m) fin.uniforms.cbM.value.fromArray(m);
   };
   const copyM = new THREE.ShaderMaterial({ vertexShader: FS_VS, depthTest: false, depthWrite: false, uniforms: { src: { value: null } },

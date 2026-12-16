@@ -99,14 +99,19 @@
   setSpd(spOf());
   var rAF0 = window.requestAnimationFrame && window.requestAnimationFrame.bind(window), cAF0 = window.cancelAnimationFrame && window.cancelAnimationFrame.bind(window);
   if (rAF0 && cAF0) {
-    var seq = 0, live = {}, lastT = -1, frameOK = true, lastOK = -1e9;
+    // Every callback in one frame gets that frame's own timestamp, moved onto the game clock, so motion is as even as
+    // the screen's refresh. (Reading the clock at call time instead made each frame's step a little uneven: stutter.)
+    var seq = 0, live = {}, lastT = -1, frameOK = true, lastOK = -1e9, frameV = 0;
     window.requestAnimationFrame = function (cb) {
       var my = ++seq;
       var run = function (t) {
         if (!(my in live)) return;
-        if (t !== lastT) { lastT = t; var cap = +prefs.fps || 0; frameOK = !cap || t - lastOK >= 1000 / cap - 3; if (frameOK) lastOK = t; }
+        if (t !== lastT) {
+          lastT = t; var cap = +prefs.fps || 0; frameOK = !cap || t - lastOK >= 1000 / cap - 3; if (frameOK) lastOK = t;
+          var v = canSpeed ? vBase + (t - rBase) * spd : t; if (v < frameV) v = frameV; frameV = v;   // never runs backwards
+        }
         if (!frameOK) { live[my] = rAF0(run); return; }
-        delete live[my]; cb(canSpeed ? vnow() : t);
+        delete live[my]; cb(frameV);
       };
       live[my] = rAF0(run); return my;
     };
@@ -118,13 +123,15 @@
   // still lowers and raises its resolution with the measured frame time
   NAHQ.autoTier = function () {
     if (NAHQ._auto) return NAHQ._auto;
+    // Phones and tablets start on Medium and computers on High, as before HQ Engine 2; only a software renderer or a
+    // very small phone starts on Low. The game still lowers and raises its resolution with the measured frame time.
+    // (Guessing Low from the core count or chip name put many good phones on a blurry, low-resolution picture.)
     var t = 'high', gpu = '', touch = false;
     try { touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window; } catch (e) { /* none */ }
-    try { var cv = document.createElement('canvas'), gl = cv.getContext('webgl2') || cv.getContext('webgl'); if (gl) { var x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); var lc = gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); } } catch (e) { /* unknown chip */ }
-    var mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 4;
-    if (touch) t = (mem <= 3 || cores <= 4 || /Mali-(T|G5|G3)|Adreno \(TM\) [1-5]\d\d|PowerVR|SGX/i.test(gpu)) ? 'low' : 'medium';
-    else if (/SwiftShader|llvmpipe|Software/i.test(gpu) || cores <= 2) t = 'low';
-    else if (/Intel/i.test(gpu) && !/Arc/i.test(gpu)) t = 'medium';
+    try { var cv = document.createElement('canvas'), gl = cv.getContext('webgl2') || cv.getContext('webgl'); if (gl) { var x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''); var lc = gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); } } catch (e) { /* none */ }
+    var mem = navigator.deviceMemory || 8;
+    if (/SwiftShader|llvmpipe|Software/i.test(gpu)) t = 'low';
+    else if (touch) t = mem <= 2 ? 'low' : 'medium';
     NAHQ._auto = t; NAHQ.gpu = gpu; return t;
   };
   // frame counter: average frame rate, the 1% low and the worst frame of the last ten seconds, on the real clock

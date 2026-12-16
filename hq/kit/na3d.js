@@ -125,7 +125,7 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
   composer.addPass(new OutputPass());
   const gradePass = makeGrade({ vignette, grain, lens: T === 'high' });
   gradePass.enabled = grade; composer.addPass(gradePass);
-  // edge smoothing where there is no multisampling (medium and low draw without MSAA), then a light sharpen
+  // edge smoothing where there is no multisampling (medium and low draw without MSAA)
   const aaPass = edgeAA(); aaPass.enabled = T !== 'high'; composer.addPass(aaPass);
   // Ultra: ground-truth ambient occlusion in the corners and under things, loaded only when asked for
   let aoPass = null;
@@ -146,7 +146,7 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
   let want = 1, scale = lim[1], slow = 0, fast = 0, lastNow = 0, sw = 1, sh = 1;
   // shedding, after the resolution floor: 1 = reflections at half detail, 2 = reflections off, 3 = bloom off.
   // Only what HQ itself turned off is turned back on, so a game's own choices (reflections off on low quality) stand.
-  let shed = 0; const shedOff = new Set();
+  let shed = 0; const shedOff = new Set(); const SHED_MAX = 2;   // bloom stays on: switching it off and on made the picture pop
   const shedApply = () => {
     for (const m of MIRRORS) {
       if (shed >= 1 && !m.halved) { m.halved = true; m.resize(m.baseScale * 0.5); } else if (shed < 1 && m.halved) { m.halved = false; m.resize(m.baseScale); }
@@ -157,19 +157,23 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
   };
   const rawSetPR = renderer.setPixelRatio.bind(renderer), rawComposerPR = composer.setPixelRatio.bind(composer);
   const apply = () => { const pr = Math.max(0.5, Math.min(want, cap) * scale); rawSetPR(pr); rawComposerPR(pr); composer.setSize(sw, sh);
-    aaPass.uniforms.texel.value.set(1 / Math.max(1, sw * pr), 1 / Math.max(1, sh * pr)); aaPass.uniforms.sharp.value = scale < 0.95 ? 0.35 : 0.2; };
+    aaPass.uniforms.texel.value.set(1 / Math.max(1, sw * pr), 1 / Math.max(1, sh * pr)); aaPass.uniforms.sharp.value = 0; };
   renderer.setPixelRatio = (p) => { want = p || 1; apply(); };
   composer.setPixelRatio = (p) => { want = p || 1; apply(); };
+  // after stepping down, wait before stepping back up; if a step up is followed by a step down within 10 s, wait twice as
+  // long next time (up to 2 minutes), so the sharpness and reflections don't keep flipping back and forth
+  let holdUp = 0, holdMs = 15000, lastUp = -1e9;
+  const down = () => { const now = realNow(); if (now - lastUp < 10000) holdMs = Math.min(120000, holdMs * 2); holdUp = now + holdMs; };
   const adapt = () => {
     const now = realNow(), ms = lastNow ? now - lastNow : 16.7; lastNow = now;
     if (ms > 250 || document.hidden || window.__HQ_FIXED_RES) return;          // a pause or a background tab says nothing about speed
     fpsCap = (HQ.prefs && +HQ.prefs.fps) || 0; const slowAt = fpsCap === 30 ? 38 : 20.5, fastAt = fpsCap === 30 ? 34.5 : 17.6;
     if (HQ.frame) HQ.frame(ms);
     if (ms > slowAt) { slow += ms; fast = 0; } else if (ms < fastAt) { fast += ms; slow = Math.max(0, slow - ms * 0.5); }
-    if (slow > 1200 && scale > lim[0]) { scale = Math.max(lim[0], scale - 0.1); slow = 0; apply(); }
-    else if (slow > 2500 && shed < 3) { shed++; slow = 0; shedApply(); }            // at the lowest resolution and still slow: give up the costliest extras, one at a time
-    else if (fast > 4000 && shed > 0) { shed--; fast = 0; shedApply(); }            // room again: take them back in reverse order, before sharpness
-    else if (fast > 4000 && scale < lim[1]) { scale = Math.min(lim[1], scale + 0.05); fast = 0; apply(); }
+    if (slow > 1200 && scale > lim[0]) { scale = Math.max(lim[0], scale - 0.1); slow = 0; down(); apply(); }
+    else if (slow > 2500 && shed < SHED_MAX) { shed++; slow = 0; down(); shedApply(); }            // at the lowest resolution and still slow: give up the costliest extras, one at a time
+    else if (fast > 4000 && shed > 0 && now > holdUp) { shed--; fast = 0; lastUp = now; shedApply(); }            // room again: take them back in reverse order, before sharpness
+    else if (fast > 4000 && scale < lim[1] && now > holdUp) { scale = Math.min(lim[1], scale + 0.05); fast = 0; lastUp = now; apply(); }
   };
   // a GPU reset (common on phones that switch apps): stop drawing until the context returns, then carry on
   let lost = false; const cv = renderer.domElement;
@@ -228,6 +232,8 @@ export function makeGrade({ vignette = 0.8, grain = 0.025, lens = false, look = 
     vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; uniform float time, speed, flash, vig, grain, sat, ca, dirt, grainK, cbOn; uniform vec2 res; uniform vec3 tint, lift, gain, sTint, hTint; uniform mat3 cbM; varying vec2 vUv;
       float h(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+      // film grain: a sin-free hash of the whole pixel, so it never turns into stripes or blocks on phone GPUs
+      float gh(vec2 p){ p = mod(p, 512.0); vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       float smudge(vec2 uv){ vec2 p = uv * vec2(res.x / res.y, 1.0) * 3.0; float n = vn(p) * 0.55 + vn(p * 2.3 + 7.1) * 0.3 + vn(p * 6.1 - 3.7) * 0.15; float spots = smoothstep(0.78, 0.95, vn(p * 4.7 + 19.0)); return smoothstep(0.45, 0.9, n) * 0.7 + spots * 0.5; }
       void main(){ vec2 d = vUv - 0.5; float r2 = dot(d, d); vec3 col;
@@ -243,7 +249,7 @@ export function makeGrade({ vignette = 0.8, grain = 0.025, lens = false, look = 
         col += sTint * (1.0 - smoothstep(0.0, 0.45, l)) * 0.6 + hTint * smoothstep(0.55, 1.0, l) * 0.6;
         col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, sat);
         col *= 1.0 - r2 * vig;
-        col += (h(vUv * res + time) - 0.5) * grain * grainK;
+        col += (gh(floor(gl_FragCoord.xy) + floor(time * 24.0) * vec2(37.0, 17.0)) - 0.5) * grain * grainK;
         col = mix(col, vec3(1.0), flash);
         if (cbOn > 0.5) col = clamp(cbM * col, 0.0, 1.0);
         gl_FragColor = vec4(col, 1.0); }`,
@@ -251,9 +257,10 @@ export function makeGrade({ vignette = 0.8, grain = 0.025, lens = false, look = 
   const U = pass.uniforms;
   const sync = () => {
     const P = HQ.prefs || {}, soft = P.fx === 'soft', still = calm();
-    U.ca.value = soft || still ? 0 : 0.012;
-    U.dirt.value = lens && !soft && !still ? (ultra() ? 0.55 : 0.35) : 0;
-    U.grainK.value = soft ? 0 : 1;
+    // fringing and lens dirt made edges and bright lights look doubled; now a trace of fringing on High only, and dirt on Ultra only
+    U.ca.value = lens && !soft && !still ? 0.004 : 0;
+    U.dirt.value = lens && ultra() && !soft && !still ? 0.35 : 0;
+    U.grainK.value = soft ? 0 : TOUCH ? 0.6 : 1;
     const m = CB[P.cb]; U.cbOn.value = m ? 1 : 0; if (m) U.cbM.value.fromArray(m);
   };
   sync(); if (HQ.on) HQ.on(sync);
@@ -269,11 +276,11 @@ export function visionPass() {
 }
 
 // edge smoothing for frames drawn without multisampling: finds edges by contrast and blends along them (FXAA-style,
-// written for HQ), then sharpens a touch so a lowered resolution still reads crisp
+// written for HQ). It only blends along edges; it no longer sharpens.
 export function edgeAA() {
   return new ShaderPass({
     name: 'HQEdgeAA',
-    uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, sharp: { value: 0.2 } },
+    uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, sharp: { value: 0 } },
     vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 texel; uniform float sharp; varying vec2 vUv;
       float L(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -292,9 +299,8 @@ export function edgeAA() {
           vec3 near = (a + b) * 0.5, far = (a + b + c2 + d2) * 0.25;
           float lf = L(far); col = (lf < lo || lf > hi) ? near : far;
           col = mix(cM, col, clamp(range * 4.0, 0.0, 0.85));
-        } else {
-          col = cM + (cM * 4.0 - cN - cS - cE - cW) * sharp * 0.25;   // flat areas: a gentle sharpen
         }
+        // no sharpening: on top of film grain and a lowered resolution it made flat areas crawl and shimmer
         gl_FragColor = vec4(max(col, 0.0), 1.0); }`,
   });
 }
