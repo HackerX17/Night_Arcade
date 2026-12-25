@@ -35,6 +35,7 @@ export function attach(P) {
   const railGeo = new THREE.BoxGeometry(0.07, 0.09, 700);
   for (const lane of [-1, 0, 1]) for (const s of [-1, 1]) { const r = new THREE.Mesh(railGeo, railMat); r.position.set(X(lane * LANE) + s * 0.42, 0.06, 330); scene.add(r); }
   const SLEEP = 130, sleepMat = new THREE.MeshStandardMaterial({ color: 0x4a4458, roughness: 0.85, metalness: 0.05, map: K.tex("concrete_panels", "diff", { repeat: [0.3, 0.1] }), normalMap: K.tex("concrete_panels", "nor", { repeat: [0.3, 0.1] }) });
+  if (P.setGroundLift) P.setGroundLift(0.118);   // above the rail tops (0.105), so the sleepers can't strobe through the runner's ring and shadow
   const sleepers = new THREE.InstancedMesh(new THREE.BoxGeometry(1.12, 0.06, 0.2), sleepMat, SLEEP * 3); sleepers.frustumCulled = false; scene.add(sleepers);
   const M4 = new THREE.Matrix4(), I = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
 

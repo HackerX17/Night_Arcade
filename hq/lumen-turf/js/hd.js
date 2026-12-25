@@ -74,7 +74,7 @@ export function attach(S) {
   }
 
   // ---------- trails: low walls of light, one segment per cell ----------
-  const walls = add(new THREE.InstancedMesh(boxGeo, wallMat, 4000)); walls.count = 0; walls.frustumCulled = false;
+  const walls = add(new THREE.InstancedMesh(boxGeo, wallMat, 4000)); walls.count = 0; walls.frustumCulled = false; walls.setColorAt(0, new THREE.Color(1, 1, 1));   // colour attribute from the start: no recompile at the first trail
   function seg(k, ax, az, bx, bz, c, h) { const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 1e-3) return k;
     M.compose(V.set((ax + bx) / 2, h / 2, (az + bz) / 2), Qn.setFromAxisAngle(V2.set(0, 1, 0), -Math.atan2(dz, dx)), Sc.set(L + 0.14, h, 0.14)); walls.setMatrixAt(k, M); walls.setColorAt(k, c); return k + 1; }
   const V2 = new THREE.Vector3();

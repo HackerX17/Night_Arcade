@@ -46,7 +46,11 @@ export function attach(S) {
   const blocks = new THREE.InstancedMesh(new K.RoundedBoxGeometry(1 - 2 * GAP, 0.5, 1 - 2 * GAP, 3, 0.1), blockMat, MAXK); blocks.castShadow = true; blocks.receiveShadow = true; blocks.count = 0; scene.add(blocks);
   const edges = new THREE.InstancedMesh(new THREE.BoxGeometry(1 - 2 * GAP + 0.02, 0.02, 1 - 2 * GAP + 0.02), new THREE.MeshBasicMaterial({ color: 0xffffff }), MAXK); edges.count = 0; scene.add(edges);
   const numCache = new Map(), numGeo = new THREE.PlaneGeometry(0.8, 0.8), numPool = [];
-  const numTex = (txt) => { let t = numCache.get(txt); if (t) return t; if (numCache.size > 260) { for (const v of numCache.values()) v.dispose(); numCache.clear(); }
+  // most recently used last; when full, drop a few of the oldest that no block on screen is showing (the whole cache used to
+  // be thrown away at once, so every number on screen re-uploaded in the same frame)
+  const numTex = (txt) => { let t = numCache.get(txt); if (t) { numCache.delete(txt); numCache.set(txt, t); return t; }
+    if (numCache.size > 260) { const shown = new Set(); for (const m of numPool) if (m.visible && m.material.map) shown.add(m.material.map);
+      let n = 0; for (const [k, v] of numCache) { if (shown.has(v)) continue; v.dispose(); numCache.delete(k); if (++n >= 24) break; } }
     const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), fs = txt.length > 5 ? 34 : txt.length > 3 ? 44 : 62;
     g.font = `800 ${fs}px Jost, "Arial Black", system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 10; g.strokeStyle = "rgba(8,2,26,.85)"; g.strokeText(txt, 64, 68); g.fillStyle = "#fff"; g.fillText(txt, 64, 68);
     t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; numCache.set(txt, t); return t; };
@@ -104,7 +108,7 @@ export function attach(S) {
     render(t) {
       const L = S.layout; resize(L.W, L.H);
       const sk = (S.shake || 0) * 0.25 * (window.ARCADE_CALM ? 0.15 : 1); fit(L, sk ? (Math.random() - 0.5) * sk : 0, sk ? (Math.random() - 0.5) * sk : 0);
-      deco.children.forEach((m, i) => { m.rotation.x += m.userData.spin * 0.016; m.rotation.y += 0.01; m.position.y += Math.sin(t * 0.7 + i) * 0.002; });
+      deco.children.forEach((m, i) => { const y0 = m.userData.y0 ?? (m.userData.y0 = m.position.y); m.rotation.x = m.userData.spin * t + i; m.rotation.y = 0.6 * t + i * 0.7; m.position.y = y0 + Math.sin(t * 0.7 + i) * 0.17; });   // by time, so the same speed at any frame rate
       const grid = S.grid, state = S.state; for (const k in used) used[k] = 0;
       let nb = 0, nn = 0;
       if (grid) {

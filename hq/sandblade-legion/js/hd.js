@@ -147,7 +147,7 @@ export function attach(S) {
     const col = gold ? [1, 0.64, 0.05] : good ? [0.02, 0.69, 1] : [1, 0.03, 0.07], pulse = o.pulse ? 1 + o.pulse * 4 : 1;
     g.position.set((o.lane - 1) * laneW, 0, -o.d); g.visible = true;
     const set = (m, x, y, sx, sy, sz, z = 0) => { m.position.set(x, y, z); m.scale.set(sx, sy, sz); };
-    set(P.postL, -w / 2 - pw / 2, (h + pw) / 2, pw, h + pw, th); set(P.postR, w / 2 + pw / 2, (h + pw) / 2, pw, h + pw, th); set(P.top, 0, h + pw - 1.5, w + pw * 2 - 0.8, 3, th + 1);
+    set(P.postL, -w / 2 - pw / 2, (h + pw) / 2, pw, h + pw, th); set(P.postR, w / 2 + pw / 2, (h + pw) / 2, pw, h + pw, th); set(P.top, 0, h + pw - 1.4, w + pw * 2 - 0.8, 3.2, th + 1);   // its top 0.2 above the post tops, so the two faces don't flicker
     const fw = 3; set(P.fl, -w / 2 + fw / 2, h / 2, fw, h, 2, 1); set(P.fr, w / 2 - fw / 2, h / 2, fw, h, 2, 1); set(P.ft, 0, h - fw / 2, w, fw, 2, 1); set(P.fb, 0, fw / 2, w, fw, 2, 1);
     const hw = gold ? 16 : 10; set(P.hl, -w / 2, h / 2, hw, h + hw, 1, 1.4); set(P.hr, w / 2, h / 2, hw, h + hw, 1, 1.4); set(P.ht, 0, h, w + hw, hw, 1, 1.4);
     P.cur.position.set(0, h / 2, 0); P.cur.scale.set(w, h, 1); P.cur.material.uniforms.uC.value.setRGB(col[0], col[1], col[2]); P.cur.material.uniforms.uA.value = (gold ? 0.24 : 0.17) * pulse;
@@ -251,7 +251,7 @@ export function attach(S) {
       const sx = S.shakeOff[0], sy = S.shakeOff[1];                     // the same shake as the 2D layer, so the numbers stay on their gates
       camera.position.set(-sx, h + sy, F); camera.rotation.set(0, 0, 0); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
       sky.position.copy(camera.position);
-      glowU.uPx.value = (RH * dprNow) / H * F;
+      glowU.uPx.value = (RH * renderer.getPixelRatio()) / H * F;   // the ratio actually drawn (HQ scales it), so glows keep their size when the resolution steps
       // colours of the level (Spectrum Run cycles them)
       hexLin(T.sky[0], skyU.u0.value); hexLin(T.sky[1], skyU.u1.value); hexLin(T.sky[2], skyU.u2.value); skyU.uK.value = F / hz; skyU.uT.value = t;
       hexLin(T.city[0], gU.uCity0.value); hexLin(T.city[1], gU.uCity1.value); hexLin(T.sky[0], gU.uSky0.value); hexLin(T.a, gU.uA.value); hexLin(T.b, gU.uB.value); hexLin(T.sky[2], gU.uG.value);

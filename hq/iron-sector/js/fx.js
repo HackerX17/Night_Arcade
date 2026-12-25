@@ -151,10 +151,11 @@ export class FX {
     for (let i = 0; i < 16; i++) S.spawn(p.x + rand(-1, 1), p.y + rand(0.4, 2.2), p.z + rand(-1, 1), rand(-1.5, 1.5), rand(0.6, 2.2), rand(-1.5, 1.5), rand(3, 5.5), rand(1.8, 3) * s, 0.2, 0.18, 0.16, 0.7, 0, { grow: 1.6 * s, drag: 0.8, fadeIn: 0.15 });
     for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28; S.spawn(p.x, p.y + 0.2, p.z, Math.cos(a) * 7 * s, 0.4, Math.sin(a) * 7 * s, rand(1, 1.6), 1.2 * s, 0.5, 0.42, 0.32, 0.5, 0, { grow: 2.4, drag: 3 }); }
   }
-  fire(p, k = 1) {
-    if (Math.random() < 0.7 * k) this.add.spawn(p.x + rand(-0.35, 0.35), p.y + rand(-0.1, 0.1), p.z + rand(-0.35, 0.35), rand(-0.2, 0.2), rand(1.2, 2.2), rand(-0.2, 0.2), rand(0.4, 0.75), rand(0.45, 0.8) * k, 1, rand(0.42, 0.6), 0.15, 0.85, 2, { grow: -0.4, drag: 0.5 });
-    if (Math.random() < 0.18 * k) this.add.spawn(p.x, p.y + 0.2, p.z, rand(-0.6, 0.6), rand(1.5, 3.5), rand(-0.6, 0.6), rand(0.8, 1.6), 0.035, 1, 0.6, 0.2, 1, 1, { drag: 0.4 });
-    if (Math.random() < 0.3 * k) this.alpha.spawn(p.x + rand(-0.3, 0.3), p.y + 0.9, p.z + rand(-0.3, 0.3), rand(-0.3, 0.3) + 0.25, rand(1.2, 2), rand(-0.3, 0.3), rand(3, 5), rand(0.6, 1.1), 0.1, 0.09, 0.08, 0.5, 0, { grow: 1.1, drag: 0.3, fadeIn: 0.2 });
+  // rate = this frame's length in 60ths of a second, so the same amount of fire and smoke comes out at 30, 60 or 144 fps
+  fire(p, k = 1, rate = 1) {
+    if (Math.random() < 0.7 * k * rate) this.add.spawn(p.x + rand(-0.35, 0.35), p.y + rand(-0.1, 0.1), p.z + rand(-0.35, 0.35), rand(-0.2, 0.2), rand(1.2, 2.2), rand(-0.2, 0.2), rand(0.4, 0.75), rand(0.45, 0.8) * k, 1, rand(0.42, 0.6), 0.15, 0.85, 2, { grow: -0.4, drag: 0.5 });
+    if (Math.random() < 0.18 * k * rate) this.add.spawn(p.x, p.y + 0.2, p.z, rand(-0.6, 0.6), rand(1.5, 3.5), rand(-0.6, 0.6), rand(0.8, 1.6), 0.035, 1, 0.6, 0.2, 1, 1, { drag: 0.4 });
+    if (Math.random() < 0.3 * k * rate) this.alpha.spawn(p.x + rand(-0.3, 0.3), p.y + 0.9, p.z + rand(-0.3, 0.3), rand(-0.3, 0.3) + 0.25, rand(1.2, 2), rand(-0.3, 0.3), rand(3, 5), rand(0.6, 1.1), 0.1, 0.09, 0.08, 0.5, 0, { grow: 1.1, drag: 0.3, fadeIn: 0.2 });
   }
   smokeColumn(p) { this.alpha.spawn(p.x + rand(-3, 3), p.y + rand(0, 4), p.z + rand(-3, 3), 1.2 + rand(-0.5, 0.5), rand(2, 3.5), rand(-0.5, 0.5), rand(12, 18), rand(8, 14), 0.16, 0.15, 0.14, 0.55, 0, { grow: 2.2, drag: 0.05, fadeIn: 0.1 }); }
   // ---------------- decals ----------------

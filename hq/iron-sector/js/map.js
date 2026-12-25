@@ -93,7 +93,7 @@ export function buildMap(scene, world) {
   jersey(-40, -5, Math.PI / 2); jersey(-40, -1.6, Math.PI / 2); jersey(40, 1.6, Math.PI / 2); jersey(-1, 50, 0.1); jersey(2.2, 50.2, -0.1);
   for (const [x, z] of [[-11, 16], [11, 33], [12, -36], [-12, -44], [33, 12], [-36, -12]]) dumpster(x, z, rnd() * 0.3);
   for (const [x, z] of [[-10.5, 14.5], [10.6, 31], [-10.7, -45.5], [33, 10.6]]) trash(x, z);
-  for (const [x, z] of [[-3, -6], [6, 18], [-18, -2], [30, 2], [-5, 38], [2, -48]]) crater(x, z);
+  for (const [x, z] of [[-3, -6], [6, 18], [-18, -2], [30, 2], [-5, 38], [2, -48]]) crater(x, z, x === -3 && z === -6 ? 0.07 : 0.05);   // the first lies on the plaza paving (top 0.06), where it was buried
   for (let i = 0; i < 26; i++) { const x = r(-54, 54), z = r(-54, 54); if (Math.abs(x) < 4 && Math.abs(z) < 4) continue; rubble(x, z, r(0.3, 0.9)); }
   tree(-9.2, -30); tree(9.2, 22); tree(-24, 9.4); tree(36, -9.4);
   powerline(-9.4, -52, -9.4, 52); powerline(9.4, -52, 9.4, 52);
@@ -240,12 +240,12 @@ export function buildMap(scene, world) {
       if (a > cur) seg(cur, a, 0, fh);
       seg(a, b, 0, p.lo); seg(a, b, p.hi, fh);
       if (p.win) {
-        seg(a - 0.08, b + 0.08, p.lo - 0.06, p.lo, 'concrete', T + 0.14, 0, { noCollide: true });               // sill
-        seg(a - 0.05, b + 0.05, p.hi, p.hi + 0.12, 'concrete', T + 0.06, 0, { noCollide: true });              // lintel
+        seg(a - 0.08, b + 0.08, p.lo - 0.06, p.lo + 0.004, 'concrete', T + 0.14, 0, { noCollide: true });       // sill (4 mm proud of the wall top, so the two faces don't flicker)
+        seg(a - 0.05, b + 0.05, p.hi - 0.004, p.hi + 0.12, 'concrete', T + 0.06, 0, { noCollide: true });      // lintel (4 mm below the wall above it)
         if (rnd() < 0.45) info.glass.push(alongX ? { x: start + (a + b) / 2, y: yb + p.lo, z: fixed, w: b - a, h: p.hi - p.lo, d: 0.03 } : { x: fixed, y: yb + p.lo, z: start + (a + b) / 2, w: 0.03, h: p.hi - p.lo, d: b - a });
         else if (rnd() < 0.5) seg(a, b, p.lo, p.hi, 'wood', 0.04, T / 2 - 0.02, { noCollide: true });       // boarded / shuttered
       }
-      if (p.door) { seg(a - 0.1, a, 0, p.hi + 0.1, 'frame', T + 0.08, 0, { noCollide: true }); seg(b, b + 0.1, 0, p.hi + 0.1, 'frame', T + 0.08, 0, { noCollide: true }); }
+      if (p.door) { seg(a - 0.1, a + 0.01, 0, p.hi + 0.1, 'frame', T + 0.08, 0, { noCollide: true }); seg(b - 0.01, b + 0.1, 0, p.hi + 0.1, 'frame', T + 0.08, 0, { noCollide: true }); }   // posts reach 1 cm into the opening, past the wall's end faces
       cur = b;
     }
     if (cur < L) seg(cur, L, 0, fh);
@@ -320,7 +320,7 @@ export function buildMap(scene, world) {
   function container(x, y0, z, yaw, mat) {
     box(x, y0, z, 6.06, 2.59, 2.44, mat, { yaw, uv: 2.6 });
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    for (const lx of [-3.04, 3.04]) box(x + c * lx, y0, z - s * lx, 0.08, 2.59, 2.5, 'metalGrey', { yaw, noCollide: true });
+    for (const lx of [-3.04, 3.04]) box(x + c * lx, y0, z - s * lx, 0.08, 2.605, 2.5, 'metalGrey', { yaw, noCollide: true });   // 1.5 cm taller than the body: no shared top face
   }
   function crates(x, z, n, y0 = 0) { for (let i = 0; i < n; i++) { const sz = r(0.8, 1.2), stack = i >= 2 ? 1 : 0; box(x + (i % 2) * 1.15 + r(-0.1, 0.1), y0 + stack * 1.0, z + (stack ? 0.3 : 0) + r(-0.1, 0.1), sz, sz, sz, 'wood', { yaw: r(-0.2, 0.2), uv: 1.2, flags: { pen: 0.5 } }); } }
   function drum(x, z, mat) { B.cyl(x, 0, z, 0.3, 0.88, mat, { uvScale: 1 }); }
@@ -355,7 +355,7 @@ export function buildMap(scene, world) {
   }
   function dumpster(x, z, yaw) { box(x, 0, z, 1.9, 1.2, 1.1, 'metalGreen', { yaw }); box(x, 1.2, z, 2.0, 0.08, 1.2, 'metalGreen', { yaw: yaw + 0.02, noCollide: true }); }
   function trash(x, z) { for (let i = 0; i < 4; i++) { const g = new THREE.SphereGeometry(r(0.22, 0.32), 8, 6); place(g, 'black', x + r(-0.5, 0.5), 0.2, z + r(-0.5, 0.5), 0, rnd() * 3, 0); g.dispose(); } }
-  function crater(x, z) { const g = new THREE.CircleGeometry(r(1.6, 2.4), 18); place(g, 'burnt', x, 0.05, z, -Math.PI / 2, 0, 0, { uvScale: 2, shadow: false }); g.dispose(); for (let i = 0; i < 5; i++) rubble(x + r(-2, 2), z + r(-2, 2), r(0.2, 0.45)); }
+  function crater(x, z, y = 0.05) { const g = new THREE.CircleGeometry(r(1.6, 2.4), 18); place(g, 'burnt', x, y, z, -Math.PI / 2, 0, 0, { uvScale: 2, shadow: false }); g.dispose(); for (let i = 0; i < 5; i++) rubble(x + r(-2, 2), z + r(-2, 2), r(0.2, 0.45)); }
   function rubble(x, z, s) { for (let i = 0; i < 4; i++) box(x + r(-s, s), 0, z + r(-s, s), r(0.2, 0.6) * s * 1.6, r(0.1, 0.4) * s, r(0.2, 0.6) * s * 1.6, rnd() < 0.5 ? 'concrete' : 'brick', { yaw: rnd() * 3, noCollide: s < 0.8 }); }
   function tree(x, z) { B.cyl(x, 0, z, 0.18, 5.5, 'wood', { r2: 0.06, seg: 8 }); for (let i = 0; i < 6; i++) { const g = new THREE.CylinderGeometry(0.015, 0.06, r(1.2, 2.4), 5); g.translate(0, 0.9, 0); place(g, 'wood', x, r(2.6, 5), z, r(-1, 1), rnd() * 6, r(-1, 1)); g.dispose(); } }
   function powerline(x0, z0, x1, z1) {
@@ -432,10 +432,11 @@ function buildSigns(scene, info) {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const w = 4.2, mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 96 / 512), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }));
     const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
-    if (s.side === 's') { mesh.position.set(cx, s.y, s.z0 - 0.06); mesh.rotation.y = Math.PI; }
-    if (s.side === 'n') mesh.position.set(cx, s.y, s.z1 + 0.06);
-    if (s.side === 'e') { mesh.position.set(s.x1 + 0.06, s.y, cz); mesh.rotation.y = Math.PI / 2; }
-    if (s.side === 'w') { mesh.position.set(s.x0 - 0.06, s.y, cz); mesh.rotation.y = -Math.PI / 2; }
+    // Classic signs stand 0.205 m off the wall, like the Neon ones, clear of the floor and top bands that cut across the letters
+    if (s.side === 's') { mesh.position.set(cx, s.y, s.z0 - 0.205); mesh.rotation.y = Math.PI; }
+    if (s.side === 'n') mesh.position.set(cx, s.y, s.z1 + 0.205);
+    if (s.side === 'e') { mesh.position.set(s.x1 + 0.205, s.y, cz); mesh.rotation.y = Math.PI / 2; }
+    if (s.side === 'w') { mesh.position.set(s.x0 - 0.205, s.y, cz); mesh.rotation.y = -Math.PI / 2; }
     scene.add(mesh);
   }
 }

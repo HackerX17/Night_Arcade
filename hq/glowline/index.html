@@ -918,7 +918,7 @@ function glowSprite(col) {
 const SIZED = new Map();
 function sized(kind, make, col, px) {   // a sprite pre-drawn at its on-screen size, cached (cleared wholesale if it grows past a few hundred)
   const key = (kind === SEG ? "s" : "g") + col + px; let c = SIZED.get(key); if (c) return c;
-  if (SIZED.size > 1400) SIZED.clear();
+  if (SIZED.size > 1400) { let k = 0; for (const old of SIZED.keys()) { SIZED.delete(old); if (++k >= 64) break; } }   // drop the oldest few, not all at once (that made hundreds of redraws in one frame)
   c = document.createElement("canvas"); c.width = c.height = px; c.getContext("2d").drawImage(make(col), 0, 0, px, px); SIZED.set(key, c); return c;
 }
 const RAINBOW = Array.from({ length: 30 }, (_, i) => { const h = i / 30, f = (n) => { const k = (n + h * 12) % 12; return 255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return hexOf([f(0), f(8), f(4)]); });

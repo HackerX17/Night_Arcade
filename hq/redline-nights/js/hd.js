@@ -154,7 +154,7 @@ class HD {
     this.heroes = this.heroes.filter((h) => h.root.parent);
     for (const h of this.heroes) { const ws = h.root.userData.wheels; for (const s of h.spins) { const w = ws.find((x) => x.front === s.front) || ws[0]; if (s.spin) s.spin.rotation.x = w.spin.rotation.x; if (s.steer && s.front) s.steer.rotation.y = w.pivot.rotation.y; } }
     // steam: a slow rise and spin
-    this.steam.children.forEach((g, k) => g.children.forEach((s, j) => { s.material.rotation += dt * 0.15 * (j % 2 ? 1 : -1); s.position.y = ((s.position.y + dt * 0.45) % 4.2); }));
+    this.steam.children.forEach((g, k) => g.children.forEach((s, j) => { s.material.rotation += dt * 0.15 * (j % 2 ? 1 : -1); s.position.y = ((s.position.y + dt * 0.45) % 4.2); const o0 = s.userData.o0 ?? (s.userData.o0 = s.material.opacity), y = s.position.y; s.material.opacity = o0 * Math.min(1, y / 0.6, (4.2 - y) / 0.9); }));   // fade at both ends: no pop when a puff wraps
     // police lights on the nearest chasing cops
     const cops = this.police.cops.filter((c) => c.mode === "chase" || c.mode === "block").sort((a, b) => Math.hypot(a.body.x - me.x, a.body.z - me.z) - Math.hypot(b.body.x - me.x, b.body.z - me.z));
     this.copLights.forEach((l, k) => {

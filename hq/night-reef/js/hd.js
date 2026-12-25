@@ -193,7 +193,7 @@ export function attach(S) {
         totalEmissiveRadiance += uCaus * (c * 0.1 + sp * 1.2) * exp(min(vWp.z, 0.0) * 0.08); }`); };
   let floorMesh = null, rimMesh = null;
   function buildFloor() {
-    if (floorMesh) { scene.remove(floorMesh); floorMesh.geometry.dispose(); } if (rimMesh) { scene.remove(rimMesh); rimMesh.geometry.dispose(); }
+    if (floorMesh) { scene.remove(floorMesh); floorMesh.geometry.dispose(); } if (rimMesh) { scene.remove(rimMesh); rimMesh.geometry.dispose(); rimMesh.material.dispose(); }
     const xs = []; for (let x = -1000; x <= S.WW + 1000; x += 40) xs.push(x);
     const pos = [], idx = [], nz = FZ.length;
     for (const x of xs) for (const z of FZ) pos.push(X(x), Y(terr(x, z)), z);
@@ -385,8 +385,9 @@ export function attach(S) {
   const meG = merge(fishGeo({ hb: 0.22, wb: 0.11, tail: 0.38, fork: 0.85, spread: 1.4, dorsal: 0.9, anal: 0.6, pect: 0.25 }));
   const mePh = new THREE.InstancedBufferAttribute(new Float32Array(1), 1), meAux = new THREE.InstancedBufferAttribute(new Float32Array(1), 1); meG.setAttribute("aPhase", mePh); meG.setAttribute("aAux", meAux);
   let meSkin = null, meMats = null; const meMesh = new THREE.InstancedMesh(meG, [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()], 1); meMesh.frustumCulled = false; scene.add(meMesh);
-  const setSkin = (sk) => { if (meSkin === sk.id) return; meSkin = sk.id; if (meMats) for (const mm of meMats) { mm.dispose(); }
-    const tex = paint(sk.c1, sk.c2, { lateral: sk.c3, dots: sk.c2, chev: sk.c1, eyeU: 0.12, eyeV: 0.17, eyeRX: 30, eyeRY: 12, iris: sk.c3 });
+  let meTex = null;   // the painted skin textures, freed with the old skin (they were left in GPU memory on every change)
+  const setSkin = (sk) => { if (meSkin === sk.id) return; meSkin = sk.id; if (meMats) for (const mm of meMats) { mm.dispose(); } if (meTex) { if (meTex.map) meTex.map.dispose(); if (meTex.emi) meTex.emi.dispose(); }
+    const tex = meTex = paint(sk.c1, sk.c2, { lateral: sk.c3, dots: sk.c2, chev: sk.c1, eyeU: 0.12, eyeV: 0.17, eyeRX: 30, eyeRY: 12, iris: sk.c3 });
     meMats = [bodyMat(sk.c1, 0, { map: tex.map, emi: tex.emi, amp: 0.06, wave: 3, rimK: 3.8, emK: 3.2 }), glowMat(sk.c2, 0, { amp: 0.06, wave: 3, k: 1.6 })]; meMesh.material = meMats; };
   const shield = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: 1 } },
     vertexShader: "varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
@@ -425,10 +426,14 @@ export function attach(S) {
     renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); post.composer.setPixelRatio(dpr); post.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); };
   // frame guard: if frames keep running long, give up the costliest things one at a time (resolution, then the back reef, then bloom)
   let lastNow = 0, warm = 0, slowT = 0, level = q === "low" ? 2 : 0;
-  const guard = () => { const now = performance.now(), fdt = lastNow ? (now - lastNow) / 1000 : 0; lastNow = now; if (warm < 90) { warm++; return; }
-    if (fdt <= 0 || fdt > 0.25) return; slowT = fdt > 0.022 ? slowT + fdt : Math.max(0, slowT - fdt * 0.5); if (slowT < 1.5 || level >= 3) return; slowT = 0; level++;
-    if (level === 1) { if (Math.min(devicePixelRatio || 1, dprCap) > 1) { dprCap = 1; resize(W, H, true); } else level++; }
-    if (level === 3) post.bloom.enabled = false; };
+  // real clock (not the slowed Game speed one); a steady 30 fps (Frame rate setting or a 30 Hz screen) is on target, not slow;
+  // bloom stays on (switching it off made the picture pop)
+  let floorT = 0.016;
+  const guard = () => { const now = K.realNow(), fdt = lastNow ? (now - lastNow) / 1000 : 0; lastNow = now; if (warm < 90) { warm++; return; }
+    if (fdt <= 0 || fdt > 0.25) return; floorT = Math.min(fdt, floorT + 0.0004);
+    const slowAt = (+((window.NAHQ && NAHQ.prefs && NAHQ.prefs.fps) || 0) === 30 || floorT > 0.028) ? 0.038 : 0.022;
+    slowT = fdt > slowAt ? slowT + fdt : Math.max(0, slowT - fdt * 0.5); if (slowT < 1.5 || level >= 2) return; slowT = 0; level++;
+    if (level === 1) { if (Math.min(devicePixelRatio || 1, dprCap) > 1) { dprCap = 1; resize(W, H, true); } else level++; } };
 
   let builtFor = null, camD = 20, lastT = 0;
   const lc = (c, k, o) => lin(c, k, o || new THREE.Color());

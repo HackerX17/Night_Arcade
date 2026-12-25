@@ -153,7 +153,7 @@ export function attach(S) {
     let sx = 0, sy = 0; if (S.shake > 0 && !CALM()) { sx = (Math.random() - 0.5) * S.shake * 0.04; sy = (Math.random() - 0.5) * S.shake * 0.04; }
     camera.position.set(S.cam.x + sx, cy + sy, dist); camera.lookAt(S.cam.x + sx, cy + sy, 0);
     sky.position.set(S.cam.x, cy + 40, -200);
-    moon.position.set(S.cam.x * 0.98 + 60, cy + 46, -190); halo.position.copy(moon.position);
+    moon.position.set(S.cam.x * 0.98 + 60, cy + 46, -190); halo.position.copy(moon.position); halo.position.z += 0.5;
     for (const f of far) f.position.x = Math.floor((S.cam.x - PERIOD / 2) / PERIOD) * PERIOD;
     street.position.x = S.cam.x; haze.position.set(S.cam.x, 4.5, -6);
   }

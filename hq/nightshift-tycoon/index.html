@@ -1155,11 +1155,15 @@ function refreshMenu() {
 // ---------- the skyline behind the street ----------
 const canvas = $("c"), g = canvas.getContext("2d");
 let VW = 0, VH = 0, DPR = 1;
-function layout() { DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; canvas.width = Math.round(VW * DPR); canvas.height = Math.round(VH * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+function layout() { sbAt = -1e9; DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; canvas.width = Math.round(VW * DPR); canvas.height = Math.round(VH * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0); }
 const FAR = (() => { let s = 4; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647); return Array.from({ length: 40 }, () => ({ x: R(), w: 0.02 + R() * 0.05, h: 0.12 + R() * 0.3, k: R() })); })();
 const STARS = (() => { let s = 9; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647); return Array.from({ length: 70 }, () => [R(), R() * 0.5, R()]); })();
 const D3 = () => !!(window.NT3D && window.NT3D.ok);
-function skyBase() { const st = $("street"); const top = st.hidden ? VH : st.getBoundingClientRect().top; return clamp(top - 6, VH * 0.34, VH * 0.85); }
+// the street's top is read at most 4 times a second (reading it every frame, right after the HUD writes, forced a full layout each frame)
+var sbAt = -1e9, sbV = 0, sbHid = null;   // var: layout() may run before this line
+function skyBase() { const st = $("street"), now = performance.now();
+  if (now - sbAt > 250 || st.hidden !== sbHid) { sbAt = now; sbHid = st.hidden; const top = st.hidden ? VH : st.getBoundingClientRect().top; sbV = clamp(top - 6, VH * 0.34, VH * 0.85); }
+  return sbV; }
 const slots = (base) => { const n = NT.V.length, w = Math.min(VW * 0.94, 1100), x0 = (VW - w) / 2, cw = w / n; return NT.V.map((v, i) => ({ x: x0 + i * cw + cw * 0.08, w: cw * 0.84, h: Math.min(base - 70, (base - 70) * (0.42 + (i % 3) * 0.12 + i * 0.045)), base })); };
 function draw() {
   if (D3()) { g.clearRect(0, 0, VW, VH); window.NT3D.render(frameDt); return; }

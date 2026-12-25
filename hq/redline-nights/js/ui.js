@@ -128,7 +128,7 @@ export function createUI(G, A) {
     if (hud.hidden) { octx.clearRect(0, 0, over.width, over.height); return; }
     const dpr = Math.min(devicePixelRatio || 1, 2), spd = A.speed();
     // speedometer
-    const sw = 190, sh = 118; if (speedo.width !== sw * dpr) { speedo.width = sw * dpr; speedo.height = sh * dpr; }
+    const sw = 190, sh = 118; if (speedo.width !== Math.round(sw * dpr)) { speedo.width = Math.round(sw * dpr); speedo.height = Math.round(sh * dpr); }
     sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, sw, sh);
     const cx = sw / 2, cy = 82, r = 64, a0 = Math.PI * 0.82, a1 = Math.PI * 2.18, rpm = me.rpm || 0;
     sctx.lineCap = "round"; sctx.lineWidth = 7; sctx.strokeStyle = "rgba(255,255,255,.12)"; sctx.beginPath(); sctx.arc(cx, cy, r, a0, a1); sctx.stroke();

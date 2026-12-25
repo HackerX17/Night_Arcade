@@ -137,8 +137,12 @@ export class Renderer {
   }
   // keep the sun's shadow box centred on the player, snapped to texels so shadows don't shimmer
   follow(p) {
-    const texel = 96 / settings.shadowRes, x = Math.round(p.x / texel) * texel, z = Math.round(p.z / texel) * texel;
-    this.sun.target.position.set(x, 0, z); this.sun.position.copy(this.lightDir).multiplyScalar(160).add(this.sun.target.position);
+    // snap in the light's own view (across and up the shadow map), not in world x and z: with a low sun a world step was a
+    // fraction of a shadow texel, so edges still crawled
+    const texel = 96 / settings.shadowRes, L = this.lightDir, A = this._sa || (this._sa = { r: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3() });
+    A.r.set(0, 1, 0).cross(L).normalize(); A.u.copy(L).cross(A.r).normalize(); A.v.set(p.x, 0, p.z);
+    const a = Math.round(A.v.dot(A.r) / texel) * texel, b = Math.round(A.v.dot(A.u) / texel) * texel, c = A.v.dot(L) / L.lengthSq();
+    this.sun.target.position.copy(A.r).multiplyScalar(a).addScaledVector(A.u, b).addScaledVector(L, c); this.sun.position.copy(this.lightDir).multiplyScalar(160).add(this.sun.target.position);
     this.sun.target.updateMatrixWorld();
     // light the first-person gun from the same direction as the world sun
     const q = this.camera.quaternion.clone().invert(); this.vmSun.position.copy(this.lightDir).applyQuaternion(q).multiplyScalar(5);

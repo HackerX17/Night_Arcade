@@ -264,7 +264,7 @@ function tick(dt) {
   } else if (G.input) menuPad(dt);
   // ambience: burning wrecks and distant smoke columns
   if (!paused && G.fx) {
-    for (const p of G.mapInfo.fires) G.fx.fire(p, 1);
+    for (const p of G.mapInfo.fires) G.fx.fire(p, 1, Math.min(2, dt * 60));
     ambT -= dt; if (ambT <= 0) { ambT = 0.55; for (const p of G.mapInfo.smoke) G.fx.smokeColumn(p); }
     G.fx.update(dt, G.camera, R);
   }
@@ -279,8 +279,9 @@ function adapt(dt) {
   if (perf.skip > 0) { perf.skip -= dt; return; }
   perf.acc += dt; perf.n++; if (perf.acc < 2) return;
   const fps = perf.n / perf.acc; perf.acc = 0; perf.n = 0;
-  if (fps < 44) { perf.good = 0; if (settings.ao && !R.aoShed) R.aoShed = true; else if (R.dynScale > 0.55) R.dynScale = Math.max(0.55, R.dynScale - 0.1); else return; R.applyQuality(); }
-  else if (fps > 58) { if (++perf.good >= 4 && R.dynScale < 1) { perf.good = 0; R.dynScale = Math.min(1, R.dynScale + 0.1); R.applyQuality(); } }
+  const cap = +((window.NAHQ && NAHQ.prefs && NAHQ.prefs.fps) || 0) || 60, lo = Math.min(44, cap * 0.73), hi = Math.min(58, cap * 0.95);   // the 30 fps setting is on target, not slow
+  if (fps < lo) { perf.good = 0; if (settings.ao && !R.aoShed) R.aoShed = true; else if (R.dynScale > 0.55) R.dynScale = Math.max(0.55, R.dynScale - 0.1); else return; R.applyQuality(); }
+  else if (fps > hi) { if (++perf.good >= 4 && R.dynScale < 1) { perf.good = 0; R.dynScale = Math.min(1, R.dynScale + 0.1); R.applyQuality(); } }
   else perf.good = 0;
 }
 // debug: run the simulation for a while at a fixed step without drawing (headless tests)

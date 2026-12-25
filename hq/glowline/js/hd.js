@@ -68,20 +68,25 @@ export function attach(S) {
   const resize = (w, h, force) => { if (w === W && h === H && !force) return; W = w; H = h; const dpr = Math.min(devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); post.composer.setPixelRatio(dpr); post.setSize(W, H); mir.resize(); camera.aspect = W / H; camera.updateProjectionMatrix(); };   // the reflection follows the screen size
   const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), C = new THREE.Color(), V2 = new THREE.Vector3();
+  // colour strings parsed once and kept (parsing up to 13,000 of them a frame made garbage and GC hitches)
+  const COLS = new Map(), colOf = (str) => { let c = COLS.get(str); if (!c) { if (COLS.size > 4096) COLS.clear(); c = new THREE.Color(str); COLS.set(str, c); } return c; };
   const TILT = THREE.MathUtils.degToRad(18);
   // frame guard: if frames keep running long, give up the costliest effects one at a time (reflections, then resolution,
   // then bloom), so the snakes always move as smoothly as in the Original
-  let lastNow = 0, warm = 0, slow = 0, level = 0;
+  // On the real clock (the Game speed assist slows performance.now), and a steady 30 fps (the Frame rate setting, or a
+  // 30 Hz screen) counts as on target, not slow. Bloom stays on: switching it off made the whole picture pop.
+  let lastNow = 0, warm = 0, slow = 0, level = 0, floor = 0.016;
   const guard = (v) => {
-    const now = performance.now(), dt = lastNow ? (now - lastNow) / 1000 : 0; lastNow = now;
+    const now = K.realNow(), dt = lastNow ? (now - lastNow) / 1000 : 0; lastNow = now;
     if (dt <= 0 || dt > 0.25) return;   // the first frame, or a tab that was hidden
+    floor = Math.min(dt, floor + 0.0004);   // follows the quickest recent frames: about 33 ms on a 30 Hz screen
     warm += dt; if (warm < 2.5) return;   // shaders compile in the first seconds
-    slow = dt > 0.021 ? slow + dt : Math.max(0, slow - dt * 0.5);
-    if (slow < 1.2 || level >= 3) return;
+    const cap30 = +((window.NAHQ && NAHQ.prefs && NAHQ.prefs.fps) || 0) === 30 || floor > 0.028, slowAt = cap30 ? 0.038 : 0.021;
+    slow = dt > slowAt ? slow + dt : Math.max(0, slow - dt * 0.5);
+    if (slow < 1.2 || level >= 2) return;
     slow = 0; level++;
     if (level === 1) mir.on = false;
-    else if (level === 2) { dprCap = 1; resize(v.W, v.H, true); }
-    else post.bloom.enabled = false;
+    else { dprCap = 1; resize(v.W, v.H, true); }
   };
   // beads at an even spacing measured from the head, placed between the body's points, so they glide with the body
   const placeBeads = (s, x0, x1, y0, y1, t, nb) => {
@@ -95,7 +100,7 @@ export function attach(S) {
       const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f; if (x < x0 - r || x > x1 + r || y < y0 - r || y > y1 + r) continue;
       const u = total > 0 ? D / total : 0, rr = (k === 0 ? r * 1.1 : u > 0.7 ? r * (1 - ((u - 0.7) / 0.3) * 0.38) : r) * U;
       M.compose(V.set(x * U, rr, y * U), Q.identity(), SC.set(rr, rr * 0.92, rr)); beads.setMatrixAt(nb, M);
-      C.setStyle(S.skinCol(s.skin, Math.min(n - 1, Math.round(u * (n - 1))), n, t)); if (k % 3 === 1) C.multiplyScalar(0.8); beads.setColorAt(nb, C); nb++;
+      C.copy(colOf(S.skinCol(s.skin, Math.min(n - 1, Math.round(u * (n - 1))), n, t))); if (k % 3 === 1) C.multiplyScalar(0.8); beads.setColorAt(nb, C); nb++;
     }
     return nb;
   };
@@ -119,7 +124,7 @@ export function attach(S) {
       let nf = 0;
       for (let r = r0; r <= r1 && nf < MAXF; r++) for (let c = c0; c <= c1 && nf < MAXF; c++) for (const f of grid[r * FGN + c]) { if (nf >= MAXF) break;
         const pulse = 1 + 0.14 * Math.sin(t * 3 + (f.ph || 0)); fPos[nf * 3] = f.x * U; fPos[nf * 3 + 1] = f.r * U * 1.2; fPos[nf * 3 + 2] = f.y * U;
-        C.set(f.col); fCol[nf * 3] = C.r; fCol[nf * 3 + 1] = C.g; fCol[nf * 3 + 2] = C.b; fSize[nf] = f.r * U * 5.2 * pulse; nf++; }
+        C.copy(colOf(f.col)); fCol[nf * 3] = C.r; fCol[nf * 3 + 1] = C.g; fCol[nf * 3 + 2] = C.b; fSize[nf] = f.r * U * 5.2 * pulse; nf++; }
       fGeo.setDrawRange(0, nf); fGeo.attributes.position.needsUpdate = fGeo.attributes.color.needsUpdate = fGeo.attributes.size.needsUpdate = true;
       // snakes in view, smallest first
       let nb = 0, ne = 0; const me = S.me;

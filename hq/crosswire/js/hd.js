@@ -146,7 +146,7 @@ export function attach(S) {
       // the towers beside the street; on moving lanes, a low portal the traffic comes out of
       for (const sd of [-1, 1]) {
         const hh = row.type === "pad" ? 2.5 + hash(r * 2 + (sd > 0 ? 1 : 0)) * 9 : 1.7, wx = 6 + hash(r * 5 + sd) * 2;
-        towers.put(sd * (8.4 + wx / 2), hh / 2 - 0.05, z, wx, hh, 1.02, CC.set(0xffffff));
+        towers.put(sd * (8.4 + wx / 2), hh / 2 - 0.05, z, wx, hh, 1.0, CC.set(0xffffff));
         if (moving) { portals.put(sd * 8.38, 0.82, z, 0.06, 0.08, 0.9, CC.copy(lin(row.type === "canal" ? CY : row.type === "rail" ? RED : GOLD, 2)));
           portals.put(sd * 8.38, 0.42, z + 0.44, 0.06, 0.8, 0.05, CC.copy(lin(dc, 1.5))); portals.put(sd * 8.38, 0.42, z - 0.44, 0.06, 0.8, 0.05, CC.copy(lin(dc, 1.5)));
           portals.put(sd * 8.36, 0.4, z, 0.02, 0.76, 0.86, dark); }

@@ -1268,7 +1268,7 @@ function draw() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0); drawPops(g, false);
   if (flash > 0) { g.fillStyle = `rgba(255,255,255,${flash * 0.35 * k})`; g.fillRect(0, 0, W, H); }
 }
-function drawPops(g) { g.textAlign = "center"; g.textBaseline = "middle"; for (const p of pops) { const k2 = p.life / p.max, x = SX(p.x, p.y), y = SY(p.x, p.y) - (1 - k2) * 26; g.globalAlpha = Math.min(1, k2 * 2); g.font = `800 ${Math.max(12, 15 * s / 0.8 * 0.8).toFixed(0)}px Jost, system-ui, sans-serif`; g.lineWidth = 3; g.strokeStyle = "rgba(2,6,20,.8)"; g.strokeText(p.txt, x, y); g.fillStyle = css(hot(p.c, 0.2)); g.fillText(p.txt, x, y); } g.globalAlpha = 1; }
+function drawPops(g) { g.textAlign = "center"; g.textBaseline = "middle"; for (const p of pops) { const k2 = p.life / p.max, sp = toScreen(p.x, p.y), x = sp.x, y = sp.y - (1 - k2) * 26; g.globalAlpha = Math.min(1, k2 * 2); g.font = `800 ${Math.max(12, 15 * s / 0.8 * 0.8).toFixed(0)}px Jost, system-ui, sans-serif`; g.lineWidth = 3; g.strokeStyle = "rgba(2,6,20,.8)"; g.strokeText(p.txt, x, y); g.fillStyle = css(hot(p.c, 0.2)); g.fillText(p.txt, x, y); } g.globalAlpha = 1; }
 
 // ---------- sound ----------
 let AC = null, bus = null; const lastS = {};

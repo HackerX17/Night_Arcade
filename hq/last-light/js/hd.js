@@ -42,7 +42,7 @@ export function attach(S) {
     vertexShader: "varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
     fragmentShader: `uniform vec3 uCol, uYou; uniform vec2 uP; uniform float uT; varying vec3 vW;
       float hexD(vec2 p){ p /= 34.0; vec2 r = vec2(1.0, 1.7320508); vec2 h = r * 0.5; vec2 a = mod(p, r) - h, b = mod(p - h, r) - h; vec2 g = dot(a, a) < dot(b, b) ? a : b; vec2 q = abs(g); return 0.5 - max(dot(q, normalize(vec2(1.0, 1.7320508))), q.x); }
-      void main(){ float d = hexD(vW.xz); float line = smoothstep(0.035, 0.0, d); float dist = length(vW.xz - uP);
+      void main(){ float d = hexD(vW.xz); float lw = max(0.035, fwidth(d) * 1.2); float line = smoothstep(lw, 0.0, d) * clamp(0.035 / lw, 0.25, 1.0); float dist = length(vW.xz - uP);
         vec3 c = vec3(0.006, 0.002, 0.026) + uCol * line * 0.16 * (0.6 + 0.4 * smoothstep(900.0, 0.0, dist));
         c += uYou * smoothstep(220.0, 0.0, dist) * 0.06 + uYou * line * smoothstep(160.0, 0.0, dist) * 0.25;
         float fade = smoothstep(1300.0, 500.0, dist); gl_FragColor = vec4(c * fade, 1.0); }` })));

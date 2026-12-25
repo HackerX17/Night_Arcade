@@ -46,10 +46,11 @@ export function attach(R, MAT, { neon, quality }) {
   let t = 0;
   R.tickers.push((dt) => {
     t += dt; mirror.beginFrame();
-    if (mirror.on && (R.dynScale || 1) < 0.72) mirror.on = false;   // the game is struggling: drop the reflection first
+    if (mirror.on && (R.dynScale || 1) < 0.72) { mirror.on = false; mirror.shed = true; }   // the game is struggling: drop the reflection first
+    else if (mirror.shed && (R.dynScale || 1) > 0.85) { mirror.shed = false; mirror.on = true; }   // and bring it back once there is room again
     for (const m of groundMats) if (m.userData.timeU) m.userData.timeU.value = t;
     if (rain) rain.userData.update(R.camera, t);
-    steam.children.forEach((g) => g.children.forEach((s, j) => { s.material.rotation += dt * 0.15 * (j % 2 ? 1 : -1); s.position.y = (s.position.y + dt * 0.4) % 3.6; }));
+    steam.children.forEach((g) => g.children.forEach((s, j) => { s.material.rotation += dt * 0.15 * (j % 2 ? 1 : -1); s.position.y = (s.position.y + dt * 0.4) % 3.6; const o0 = s.userData.o0 ?? (s.userData.o0 = s.material.opacity), y = s.position.y; s.material.opacity = o0 * Math.min(1, y / 0.6, (3.6 - y) / 0.8); }));   // fade at both ends: no blink at the top
   });
-  return { mirror, rain, steam, setQuality(q) { const s2 = q === 'low' ? 0 : q === 'medium' ? 0.32 : 0.45; mirror.on = s2 > 0; if (s2 > 0) mirror.resize(s2); if (rain) rain.geometry.setDrawRange(0, (q === 'low' ? 1200 : q === 'medium' ? 2200 : 3400) * 2); } };
+  return { mirror, rain, steam, setQuality(q) { const s2 = q === 'low' ? 0 : q === 'medium' ? 0.32 : 0.45; mirror.shed = false; mirror.on = s2 > 0; if (s2 > 0) mirror.resize(s2); if (rain) rain.geometry.setDrawRange(0, (q === 'low' ? 1200 : q === 'medium' ? 2200 : 3400) * 2); } };
 }

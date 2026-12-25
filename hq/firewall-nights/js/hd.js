@@ -30,7 +30,10 @@ export function attach(S) {
   // ---------- the board (rebuilt when the board changes) ----------
   let boardGrp = null, boardName = "", flowMesh = null, flowPaths = [], coreTop = null, coreBar = null, coreGlow = null, padMesh = null;
   function buildBoard(B) {
-    if (boardGrp) { scene.remove(boardGrp); boardGrp.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    // free the old board fully: its 1920x1080 painted texture and its materials too (only geometry was freed, so browsing boards
+    // on the menu piled up textures until phones lost the GPU)
+    if (boardGrp) { scene.remove(boardGrp); boardGrp.traverse((o) => { if (o.geometry) o.geometry.dispose();
+      for (const m of [].concat(o.material || [])) { if (m.map && m.map.isCanvasTexture) m.map.dispose(); m.dispose(); } }); }
     boardGrp = add(new THREE.Group()); boardName = B.name; const col = B.C;
     // the resin with its grid and fine traces, painted once
     const S2 = 1.2, cnv = document.createElement("canvas"); cnv.width = Math.round(BW * S2); cnv.height = Math.round(BH * S2); const g = cnv.getContext("2d"); g.scale(S2, S2);

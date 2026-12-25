@@ -33,7 +33,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 /* HUD */
 #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 #xpBar { position: absolute; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top, 0px) + 6px); background: rgba(6,2,26,.7); }
-#xpFill { position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: linear-gradient(90deg, #00e5ff, #3dffb0); box-shadow: 0 0 10px rgba(0,229,255,.8); transition: width .12s; }
+#xpFill { position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: linear-gradient(90deg, #00e5ff, #3dffb0); box-shadow: 0 0 10px rgba(0,229,255,.8); }
 .pill { padding: 7px 14px 8px; border-radius: 14px; background: rgba(6,2,26,.62); border: 1px solid rgba(255,255,255,.14); }
 .pill b { display: block; font: 400 26px/1.05 var(--display); color: #fff; font-variant-numeric: tabular-nums; }
 .pill span { display: block; margin-top: 3px; font: 700 10px var(--body); letter-spacing: .16em; text-transform: uppercase; color: rgba(243,240,255,.75); white-space: nowrap; }
@@ -44,7 +44,7 @@ body:has(.overlay:not([hidden])) .hbtns { display: none; }
 #lvl { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); transform: translateX(-50%); text-align: center; }
 #lvl b { display: block; font: 400 22px/1 var(--display); color: #fff; text-shadow: 0 0 10px #3dffb0; }
 #lightBar { width: min(220px, 36vw); height: 8px; margin-top: 6px; border-radius: 999px; background: rgba(6,2,26,.85); border: 1px solid rgba(255,255,255,.16); overflow: hidden; }
-#lightFill { height: 100%; width: 100%; background: linear-gradient(90deg, #ffd23f, #fff6c8); box-shadow: 0 0 8px rgba(255,210,63,.8); transition: width .15s; }
+#lightFill { height: 100%; width: 100%; background: linear-gradient(90deg, #ffd23f, #fff6c8); box-shadow: 0 0 8px rgba(255,210,63,.8); }
 #lightBar.low #lightFill { background: linear-gradient(90deg, #ff2e4d, #ff8a1a); }
 #slots { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: calc(100vw - 24px); }
 .slot { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 10px; background: rgba(6,2,26,.66); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); font: 800 11px var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--c); white-space: nowrap; }
@@ -1262,11 +1262,15 @@ function setPaused(on) {
 // ---------- HUD and menus ----------
 function showOnly(id) { for (const o of ["menu", "pauseMenu", "result", "levelUp"]) $(o).hidden = o !== id; if (id) { $("banner").hidden = true; $("toast").hidden = true; } }
 let hudKey = "";
+// the bars are written only when they move by a visible step, and with no CSS transition (restarting it every frame made
+// them trail and judder); text only when it changes
+const hudW = {}, putT = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+const putW = (id, f) => { const v = Math.round(f * 400) / 4; if (hudW[id] !== v) { hudW[id] = v; $(id).style.width = v + "%"; } };
 function updateHud(full = false) {
-  $("time").textContent = mmss(runT); $("kills").textContent = fmt(kills); $("lvlN").textContent = `LV ${level}`;
-  $("xpFill").style.width = `${Math.min(100, xp / xpNeed(level) * 100)}%`;
-  $("lightFill").style.width = `${clamp(light / lightMax, 0, 1) * 100}%`; $("lightBar").classList.toggle("low", light / lightMax < 0.3);
-  const bb = $("bossBar"); if (boss && !boss.dead) { bb.hidden = false; $("bossName").textContent = boss.E.name; $("bossFill").style.width = `${clamp(boss.hp / boss.max, 0, 1) * 100}%`; } else bb.hidden = true;
+  putT("time", mmss(runT)); putT("kills", String(fmt(kills))); putT("lvlN", `LV ${level}`);
+  putW("xpFill", Math.min(1, xp / xpNeed(level)));
+  putW("lightFill", clamp(light / lightMax, 0, 1)); $("lightBar").classList.toggle("low", light / lightMax < 0.3);
+  const bb = $("bossBar"); if (boss && !boss.dead) { bb.hidden = false; putT("bossName", boss.E.name); putW("bossFill", clamp(boss.hp / boss.max, 0, 1)); } else bb.hidden = true;
   const key = JSON.stringify([owned, passive, evolved]); if (full || key !== hudKey) { hudKey = key; renderBuild($("slots")); }
 }
 function renderBuild(el) {

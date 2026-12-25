@@ -77,7 +77,11 @@ export function attach(S) {
 
   // ---------- the level ----------
   let built = null, lvl = null;
+  // sun lights: a fixed pair that always stays in the scene (dark when a level has no sun), so changing levels never
+  // changes the number of lights and recompiles every planet's material
+  const sunHold = add(new THREE.Group()), SUNL = [0, 1].map(() => { const l = add(new THREE.PointLight(lin([255, 170, 90], 1), 0, 9, 1.6), sunHold); l.userData.keep = true; return l; });
   function build(L) {
+    for (const l of SUNL) { sunHold.add(l); l.position.set(0, 0, 0); l.intensity = 0; }
     if (lvl) { scene.remove(lvl.root); lvl.root.traverse((o) => { if (o.userData.keep || o.isSprite) return; if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.map !== nebTex && !o.isSprite) o.material.map.dispose(); }); }
     const root = add(new THREE.Group()), bodies = [], dust = [], gates = [], suns = [];
     L.bodies.forEach((b, i) => {
@@ -86,7 +90,7 @@ export function attach(S) {
         add(new THREE.Mesh(new THREE.SphereGeometry(b.r, 40, 24), new THREE.MeshBasicMaterial({ color: lin([255, 196, 92], 1.25) })), g);
         add(K.glowSprite(lin(SUNC, 1), b.r * 5.4, 1.1), g);
         const cor = add(ringLine(S.hitR(b), SUNC, 0.8, true), g); cor.position.y = 0.05;
-        const pl = add(new THREE.PointLight(lin([255, 170, 90], 1), 9, 9, 1.6), g); pl.position.y = 1.4; suns.push(pl);
+        const pl = SUNL[suns.length]; if (pl) { g.add(pl); pl.position.set(0, 1.4, 0); pl.intensity = 9; suns.push(pl); }
       } else if (b.kind === "hole") {
         add(new THREE.Mesh(new THREE.SphereGeometry(b.r, 32, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })), g);
         const disc = add(new THREE.Mesh(new THREE.RingGeometry(b.r * 1.15, b.r * 3.4, 64), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -121,7 +125,7 @@ export function attach(S) {
   // the comet: a bright head with its own light
   const comet = add(new THREE.Group());
   add(new THREE.Mesh(new THREE.SphereGeometry(S.CR, 20, 12), new THREE.MeshBasicMaterial({ color: lin([230, 250, 255], 1.6), toneMapped: false })), comet);
-  add(K.glowSprite(lin(CYAN, 1), 1.3, 1.2), comet);
+  add(K.liftGlow(K.glowSprite(lin(CYAN, 1), 1.3, 1.2)), comet);   // lifted, so a planet it skims can't cut a notch in it
   const cometLight = add(new THREE.PointLight(lin(CYAN, 1), 2.2, 3.2, 1.8), comet); cometLight.position.y = 0.6;
 
   const post = K.post(renderer, scene, camera, { bloom: [0.45, 0.4, 0.86], vignette: 0.75, grain: 0.02 });

@@ -1823,7 +1823,7 @@ function updateCamera(dt, instant = false) {
   const farD = intro ? HORDE_D0 + 10 : pouring ? ARENA_D1 + 1 : clamp(Math.max(HORDE_D0 + 10, hordeFront + 8), RAMP_D + 6, HORDE_D1 - 2);   // while they pour in, show the portals   // hold the whole field while they charge, so you see them come; follow them back if you push them
   const want = solveRig(-1.2, farD, 8.1, 0, pouring ? (camera.aspect > 1 ? 0.72 : 0.84) : 1), k = instant ? 1 : 1 - Math.exp(-1.6 * dt);   // while they pour in, the far end sits lower, clear of the HUD
   rig.dist = lerp(rig.dist, want.dist, k); rig.td = lerp(rig.td, want.td, k);
-  const sp = Math.sin(PITCH), cp = Math.cos(PITCH), s = shake * shake * 0.5 * (window.ARCADE_CALM ? 0.15 : 1);
+  const sp = Math.sin(PITCH), cp = Math.cos(PITCH), s = paused ? 0 : shake * shake * 0.5 * (window.ARCADE_CALM ? 0.15 : 1);   // no shaking behind the pause menu
   camera.position.set(rnd(-s, s), rig.dist * sp + rnd(-s, s), -rig.td + rig.dist * cp);
   camera.lookAt(0, 0, -rig.td); camera.updateMatrixWorld();
   pMat.uniforms.uScale.value = (H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))) * renderer.getPixelRatio();
@@ -1861,7 +1861,7 @@ function draw() {
     else if (nb < BLUE_MAX) put(mArr.b, nb++, q.x, -0.25 * (1 - k), -q.d, k, k * 0.7);
   }
   blueMesh.count = nb; redMesh.count = nr;
-  for (const m of [blueMesh, redMesh, blueGlow, redGlow]) m.instanceMatrix.needsUpdate = true;
+  for (const m of [blueMesh, redMesh, blueGlow, redGlow]) { const a = m.instanceMatrix; if (a.clearUpdateRanges) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, m.count) * 16); } a.needsUpdate = true; }   // upload only the units in use, not all 9,000 slots
   gates.forEach((g, i) => { const m = gateMeshes[i]; m.grp.position.x = (g.x0 + g.x1) / 2; m.curtain.material.uniforms.uTime.value = t; m.curtain.material.uniforms.uPulse.value = g.pulse; const s = 1 + g.pulse * 0.08; m.sign.scale.set(s, s, s); });
   cannonGrp.position.set(cannon.x, 0, 0); barrel.position.z = 0.1 + cannon.recoil * 0.18;
   let k = 0;

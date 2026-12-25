@@ -548,7 +548,7 @@ export class Soldiers {
   // ---------------------------------------------------------------- rendering
   _render() {
     const M = this.M;
-    for (const s of this.list) {
+    for (const s of this.list.slice()) {   // a copy: retiring a corpse removes it from the list, which skipped the next soldier
       const i = s.i, J = s.rag ? s.rag.P : s.J, sc = s.sc, b = s.bulk;
       let R = s.R; if (s.rag) { R = this._r.subVectors(J[6], J[3]).normalize(); }
       // sink old corpses into the ground before they're recycled

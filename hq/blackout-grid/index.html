@@ -1221,8 +1221,12 @@ const bannerQ = []; let bannerT = 0;
 function banner(txt, color = "#ffd66b", subtxt = "") { bannerQ.push({ txt, color, subtxt }); if (bannerQ.length > 2) bannerQ.splice(0, 1); bannerT = Math.min(bannerT, 0.2); }
 function bannerTick(dt) { bannerT -= dt; if (bannerT <= 0 && bannerQ.length) { const b = bannerQ.shift(); showBanner(b.txt, b.color, b.subtxt); bannerT = 0.9; } }
 function showBanner(txt, color, subtxt) { const el = $("banner"); el.querySelector("b").textContent = txt; el.querySelector("span").textContent = subtxt || ""; el.style.setProperty("--bc", color); el.hidden = false; el.className = ""; void el.offsetWidth; el.className = "go"; clearTimeout(showBanner.h); showBanner.h = setTimeout(() => (el.hidden = true), 1600); }
+let hudKey = "", ctlKey = "";
 function hud() {
   if (!L) return;
+  // write the HUD only when something on it changes (it was rewritten every frame, which forced layout and backdrop repaints)
+  const k = [daily, L.d, L.li, moves, L.par, litN, L.houses, timed, timed ? Math.ceil(Math.max(0, timeLeft)) : 0, timed && timeLeft <= 10].join("|");
+  if (k === hudKey) return; hudKey = k;
   $("bTop").textContent = daily ? "Daily" : BG.DISTRICTS[L.d].name; $("bVal").textContent = daily ? today().slice(5).replace("-", "/") : `Level ${L.li + 1}`;
   $("score").textContent = moves; $("score").setAttribute("aria-label", `${moves} turns`);
   $("sSub").innerHTML = `Par <b>${L.par}</b> · ${litN} of ${L.houses} lit`;
@@ -1232,6 +1236,7 @@ const fmtT = (s) => { const c = Math.ceil(Math.max(0, s)); return `${Math.floor(
 function controls() {
   const p = playing();
   const first = p && !daily && L && L.d === 0 && L.li === 0 && moves < 3;
+  const ck = first + "|" + TOUCH; if (ck === ctlKey) return; ctlKey = ck;
   $("hint").hidden = !first;
   if (first) $("hint").textContent = TOUCH ? "Tap a tile to turn it" : "Click a tile to turn it, or use the arrows and Space";
 }

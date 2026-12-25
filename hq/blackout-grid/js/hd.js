@@ -125,14 +125,14 @@ export function attach(S) {
 
   // the camera frames the same rectangle the flat board uses, tilted back 24 degrees
   const TILT = 24 * Math.PI / 180, tgt = new THREE.Vector3(), camPos = new THREE.Vector3();
-  function frameBoard(L, snap) {
+  function frameBoard(L, snap, dt = 1 / 60) {
     const G = S.geom(), bw = G.cs * L.w, bh = G.cs * L.h, cy = G.by + bh / 2;
     const fv = camera.fov * Math.PI / 180, tanV = Math.tan(fv / 2);
     // fit: board width over its share of the screen width, its depth (foreshortened) over its share of the height
     const wantW = (L.w + 0.3) / (bw / w), wantH = (L.h + 0.3) * Math.cos(TILT) / (bh / h);
     const dist = Math.max(wantW / (2 * tanV * camera.aspect), wantH / (2 * tanV)) + 0.2;
     tgt.set(0, 0.1, 0); camPos.set(0, Math.cos(TILT) * dist, Math.sin(TILT) * dist);
-    camera.position.lerp(camPos, snap ? 1 : 0.12); camera.lookAt(tgt);
+    camera.position.lerp(camPos, snap ? 1 : 1 - Math.exp(-dt * 7.5));   // the same glide at 30, 60 or 144 fps camera.lookAt(tgt);
     camera.setViewOffset(w, h, 0, -Math.round(cy - h / 2), w, h);   // slide the picture so the board sits where the flat one does
   }
 
@@ -149,7 +149,7 @@ export function attach(S) {
   function render(dt) {
     size(); const L = S.L; if (!L) return;
     if (built !== L) build(L);
-    frameBoard(L, false);
+    frameBoard(L, false, dt);
     const t = S.t, cl = S.cityLight;
     cityMat.emissiveIntensity = 0.05 + cl * 0.75; edgeMat.color.copy(lin(POWER, 0.25 + cl * 0.9));
     hemi.intensity = 0.65 + cl * 0.25;

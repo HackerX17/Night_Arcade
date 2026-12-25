@@ -232,7 +232,7 @@ export class Props {
   update(dt) {
     for (const b of this.barrels) {
       if (!b.alive || b.burn < 0) continue;
-      b.burn -= dt; G.fx.fire(new V3(b.pos.x, b.pos.y + 0.95, b.pos.z), 0.8);
+      b.burn -= dt; G.fx.fire(new V3(b.pos.x, b.pos.y + 0.95, b.pos.z), 0.8, Math.min(2, dt * 60));
       if (b.burn <= 0) { b.alive = false; b.solid.alive = false; b.group.visible = false; G.combat.explode(new V3(b.pos.x, b.pos.y + 0.5, b.pos.z), 6.5, 260, 'player', 'barrel'); }
     }
   }
@@ -381,7 +381,7 @@ export class Support {
       const a = this.active[i]; a.t += dt;
       if (a.kind === 'drone') { const ang = a.t * 0.35; a.mesh.position.set(pl.pos.x + Math.cos(ang) * 14, 26, pl.pos.z + Math.sin(ang) * 14); a.mesh.rotation.y = -ang; }
       else if (a.kind === 'airstrike') {
-        if (a.marker > 0) { a.marker -= dt; if (Math.random() < 0.6) G.fx.alpha.spawn(a.target.x + rand(-0.2, 0.2), a.target.y + 0.2, a.target.z + rand(-0.2, 0.2), rand(-0.3, 0.3) + 0.3, rand(1.2, 2), rand(-0.3, 0.3), rand(2.5, 4), rand(0.5, 0.9), 0.55, 0.1, 0.07, 0.45, 0, { grow: 1.2, drag: 0.4 }); }
+        if (a.marker > 0) { a.marker -= dt; if (Math.random() < 0.6 * Math.min(2, dt * 60)) G.fx.alpha.spawn(a.target.x + rand(-0.2, 0.2), a.target.y + 0.2, a.target.z + rand(-0.2, 0.2), rand(-0.3, 0.3) + 0.3, rand(1.2, 2), rand(-0.3, 0.3), rand(2.5, 4), rand(0.5, 0.9), 0.55, 0.1, 0.07, 0.45, 0, { grow: 1.2, drag: 0.4 }); }
         const k = Math.max(0, a.t - 2.6);
         a.jets.forEach((j, n) => { j.position.copy(a.start).addScaledVector(a.dir, k * 160).addScaledVector(a.side, a.offs[n]); j.position.y = 58; });
         if (a.snd) a.snd.set(k > 0 ? 0.9 : 0, a.jets[0].position);

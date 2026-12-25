@@ -108,6 +108,7 @@ const glowLight = new THREE.PointLight(0x00e5ff, 6, 6, 2); scene.add(glowLight);
 
 // ---------- the hero ----------
 const hero = new THREE.Group(); scene.add(hero);
+let groundLift = 0.02;   // the 3D look lays rails and sleepers on the road: it lifts the ring and shadow above them
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0, 2.2, 3), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
@@ -174,7 +175,7 @@ function fitTrain(g, o) {
   by("cab").position.set(0, 0.95, 0.7);
   by("skirt").scale.set(1.18, 0.22, L - 0.4); by("skirt").position.set(0, 0.11, L / 2);
   for (const s of [-1, 1]) {
-    const w = by("win" + s); w.scale.set(0.02, 0.42, L - 2.2); w.position.set(s * 0.66, 1.15, L / 2 + 0.9); w.material.map.repeat.set((L - 2.2) / 1.4, 1); w.material.map.needsUpdate = true;
+    const w = by("win" + s); w.scale.set(0.02, 0.42, L - 2.2); w.position.set(s * 0.66, 1.15, L / 2 + 0.9); w.material.map.repeat.set((L - 2.2) / 1.4, 1);   // repeat needs no re-upload
     const st = by("stripe" + s); st.scale.set(0.025, 0.07, L - 1.4); st.position.set(s * 0.665, 0.62, L / 2 + 0.7); st.material.color.copy(glow);
     const e = by("edge" + s); e.scale.set(0.05, 0.05, L - 1.6); e.position.set(s * 0.56, 1.9, L / 2 + 0.8); e.material.color.copy(glow);
   }
@@ -222,7 +223,7 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM0 * fxK(), 0
 const flashEl = document.createElement("div"); flashEl.style.cssText = "position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:1"; canvas.after(flashEl);
 function resize() { const dpr = Math.min(devicePixelRatio || 1, dprCap()), w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); canvas.style.width = w + "px"; canvas.style.height = h + "px"; composer.setPixelRatio(dpr); composer.setSize(w, h);
-  bloom.resolution.set(w * dpr * 0.5, h * dpr * 0.5); camera.aspect = w / h; camera.fov = w < h ? 72 : 60; camera.updateProjectionMatrix(); }
+  bloom.resolution.set(w * dpr * 0.5, h * dpr * 0.5); camera.aspect = w / h; camera.updateProjectionMatrix(); }   // the field of view is eased by render(), so a resize no longer jumps it
 addEventListener("resize", resize); resize();
 if (window.NAHQ && window.NAHQ.on) window.NAHQ.on(() => { bloom.strength = BLOOM0 * fxK(); resize(); });
 
@@ -235,7 +236,7 @@ function render(t) {
   // pylons and city slide past, wrapping round
   for (let k = 0; k < POLES; k++) { const z = k * 12 - (dist % 12) - 4; for (const s of [0, 1]) { M4.compose(V.set(s ? 3.6 : -3.6, 2.1, z), Q.identity(), SC.set(1, 1, 1)); poles.setMatrixAt(k * 2 + s, M4); M4.compose(V.set(s ? 3.25 : -3.25, 4.2, z), Q.identity(), SC.set(1, 1, 1)); caps[s].setMatrixAt(k, M4); } }
   poles.instanceMatrix.needsUpdate = true; caps[0].instanceMatrix.needsUpdate = true; caps[1].instanceMatrix.needsUpdate = true;
-  B.forEach((b, i) => { const z = ((b.z - dist * 0.6) % 520 + 520) % 520 + 30, x = b.x + Math.sign(b.x) * z * 0.12; M4.compose(V.set(x, b.h / 2, z), Q.identity(), SC.set(b.w, b.h, b.d)); city.setMatrixAt(i, M4); M4.compose(V.set(x, b.h + 0.06, z), Q.identity(), SC.set(b.w * 1.02, 1, b.d * 1.02)); roofs[i % 2].setMatrixAt(i >> 1, M4); });
+  B.forEach((b, i) => { const z = ((b.z - dist * 0.6) % 520 + 520) % 520 - 20, x = Math.sign(b.x) * Math.max(Math.abs(b.x) + z * 0.12, 5 + b.w / 2); M4.compose(V.set(x, b.h / 2, z), Q.identity(), SC.set(b.w, b.h, b.d)); city.setMatrixAt(i, M4); M4.compose(V.set(x, b.h + 0.06, z), Q.identity(), SC.set(b.w * 1.02, 1, b.d * 1.02)); roofs[i % 2].setMatrixAt(i >> 1, M4); });
   city.instanceMatrix.needsUpdate = true; roofs[0].instanceMatrix.needsUpdate = true; roofs[1].instanceMatrix.needsUpdate = true;
   // things on the highway: reuse a mesh per thing while it is on screen
   const seen = new Set();
@@ -262,8 +263,8 @@ function render(t) {
     if (curAct === acts.Running) curAct.timeScale = st === "menu" ? 1.0 : Math.min(2.1, 0.7 + spd / 22); else if (curAct === acts.Jump) curAct.timeScale = 1.25;
     wasAir = air; mixer.update(dt);
   }
-  ring.position.set(rx, Math.max(0.02, ry + 0.02), 0); ring.material.opacity = st === "over" ? 0 : 0.85; ring.scale.setScalar(1 + Math.sin(t * 6) * 0.04);
-  shadow.position.set(rx, 0.012, 0); shadow.scale.setScalar(Math.max(0.3, 1 - ry * 0.25));
+  ring.position.set(rx, Math.max(groundLift, ry + groundLift), 0); ring.material.opacity = st === "over" ? 0 : 0.85; ring.scale.setScalar(1 + Math.sin(t * 6) * 0.04);
+  shadow.position.set(rx, groundLift - 0.008, 0); shadow.scale.setScalar(Math.max(0.3, 1 - ry * 0.25));
   shield.visible = !!(R && R.shield && !R.dead); shield.position.set(rx, ry + 0.68, 0);
   magnetRing.visible = !!(pw.magnet > 0 && R && !R.dead); magnetRing.position.set(rx, ry + 0.7, 0); magnetRing.rotation.z = t * 4;
   flames.visible = !!(pw.jet > 0 && R && !R.dead); flames.position.set(rx, ry + 0.4, 0); flames.children.forEach((f, i) => { f.scale.y = 0.7 + Math.random() * 0.6; });
@@ -284,7 +285,7 @@ function render(t) {
   if (window.PR3D.hd) window.PR3D.hd.tick(dt, t, dist);
   composer.render(dt);
 }
-window.PR3D = { ok: true, render, resize, renderer, scene, get hasModel() { return !!robot; },
+window.PR3D = { ok: true, render, resize, renderer, scene, setGroundLift(v) { groundLift = v; }, get hasModel() { return !!robot; },
   // for the 3D mode (js/hd.js)
   camera, composer, road, roadMat, plain, plainMat, LANE, X, get robot() { return robot; }, liveMeshes: () => [...live].map(([o, m]) => ({ o, m })) };
 if (window.NAGFX && window.NAGFX.is3D) import("./hd.js").then((m) => { window.PR3D.hd = m.attach(window.PR3D); }).catch((e) => { console.warn("3D mode unavailable:", e); window.NAGFX.fallback(String((e && e.message) || e)); });

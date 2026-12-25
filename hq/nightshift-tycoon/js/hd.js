@@ -64,7 +64,7 @@ export function attach(S) {
     const dark = new THREE.MeshBasicMaterial({ map: signTex("TO LET", "#fff", false), color: lin([200, 200, 220], 0.35), transparent: true, depthWrite: false });
     const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.62), dark), g); sign.position.set(0, 2.25, -0.15);
     const halo = K.glowSprite(lin(v.col).getHex(), 3.2, 1.3); halo.position.set(0, 2.25, 0); g.add(halo);
-    const bar = add(new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: lin(v.col, 1.2) })), g); bar.scale.set(2.3, 0.05, 0.05); bar.position.set(0, 0.04, 0.7);
+    const bar = add(new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: lin(v.col, 1.2) })), g); bar.scale.set(2.3, 0.05, 0.05); bar.position.set(0, 0.15, 0.7);   // above the curb top (0.12): inside it, it never showed
     const star = K.glowSprite(0xffd23f, 0.9, 1.6); star.position.set(0, H + 0.7, -1.3); g.add(star);
     return { g, H, towerMat, tower, cap, sign, lit, dark, halo, bar, star, front: null, mats: [] };
   });

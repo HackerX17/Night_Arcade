@@ -38,6 +38,7 @@ export function attach(S) {
   const sign = add(K.glowSprite(lin([201, 155, 255]).getHex(), 1, 0.5), city);
   // rain in the space between the city and the board
   const rain = add(K.rain(q === "low" ? 900 : 2200, { area: [2600, 1800, 1400], color: 0x9fd8ff, opacity: CALM() ? 0.12 : 0.24, speed: CALM() ? 260 : 900, len: 40, wind: [60, 0] }));
+  const rainEye = { position: new THREE.Vector3() };
   // a dark wet backing behind the tiles
   const backMat = new THREE.MeshStandardMaterial({ color: 0x06050f, roughness: 0.3, metalness: 0.5, transparent: true, opacity: 0.85 });
   const back = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), backMat));
@@ -90,7 +91,9 @@ export function attach(S) {
     const e = 3, hw = L.w / 2 + 6, hh = L.h / 2 + 6; edges[0].position.set(bx, by + hh, -L.s * 0.3); edges[0].scale.set(hw * 2, e, e); edges[1].position.set(bx, by - hh, -L.s * 0.3); edges[1].scale.set(hw * 2, e, e);
     edges[2].position.set(bx - hw, by, -L.s * 0.3); edges[2].scale.set(e, hh * 2, e); edges[3].position.set(bx + hw, by, -L.s * 0.3); edges[3].scale.set(e, hh * 2, e);
     farMat.emissiveIntensity = 0.1 + (S.storm || 0) * (calm ? 0.05 : 0.3);
-    rain.userData.update(camera, calm ? t * 0.3 : t);
+    // the rain box sits between the board and the lens, not around the lens: streaks right in front of the camera swept
+    // across the letters as long bright lines
+    rainEye.position.copy(camera.position); rainEye.position.z *= 0.35; rain.userData.update(rainEye, calm ? t * 0.3 : t);
     // tiles
     for (const u of pool) u.used = false;
     if (G && proto) {

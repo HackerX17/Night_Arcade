@@ -1315,7 +1315,8 @@ function drawWalls(t) {
     const x0 = side ? sx(WR) : 0, x1 = side ? W : sx(WL);
     ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, H); ctx.clip();
     const startX = side ? x0 : x1 - Math.ceil((x1 - x0) / tw + 1) * tw;
-    for (let x = startX; x < x1; x += tw) for (let y = -th + off; y < H + th; y += th) ctx.drawImage(tile, x, y, tw, th);
+    const px = (v) => Math.round(v * DPR) / DPR;   // tiles meet on whole device pixels, so no bright seams show between them
+    for (let x = startX; x < x1; x += tw) for (let y = -th + off; y < H + th; y += th) { const ax = px(x), ay = px(y); ctx.drawImage(tile, ax, ay, px(x + tw) - ax, px(y + th) - ay); }
     ctx.restore();
     // glowing trim along the inner face, and ledges for a sense of speed
     const ex = side ? x0 : x1;
@@ -1593,9 +1594,10 @@ function drawBestLine(t) {
 function render(t) {
   SC = scale(); OX = (W - LW * SC) / 2;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (shake > 0) { const k = shake * 14 * (window.ARCADE_CALM ? 0.15 : 1); ctx.translate((Math.random() - 0.5) * k, (Math.random() - 0.5) * k); }
   const D3 = !!(window.SL3D && window.SL3D.ok);   // 3D mode: js/hd.js draws the towers and what's on the walls; the ninja, trail and effects stay on this layer
   if (D3) { ctx.clearRect(0, 0, W, H); window.SL3D.render(t); } else { drawSky(t); drawSnow(t, false); }
+  // shake moves what's drawn after the background, so the clear and the sky always cover the whole screen (edges used to keep old frames)
+  if (shake > 0) { const k = shake * 14 * (window.ARCADE_CALM ? 0.15 : 1); ctx.translate((Math.random() - 0.5) * k, (Math.random() - 0.5) * k); }
   const top = camY + (H * 0.7) / SC + 60, bot = camY - (H * 0.3) / SC - 60, vis = y => y < top && y > bot;
   if (!D3) { for (const k of coins) if (vis(k.y)) drawCoin(k, t); for (const q of pickups) if (vis(q.y)) drawPickup(q, t); drawWalls(t); }
   if (bestH > 0 && vis(bestH * 10)) drawBestLine(t);

@@ -52,6 +52,9 @@ export function attach(S) {
   flame.rotation.x = Math.PI / 2; ship.add(flame); flame.position.set(0, 0, 0.5);
   const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.4, 2.6) })); cockpit.position.y = 0.14; ship.add(cockpit);
   const shipLight = new THREE.PointLight(0x00e5ff, 3, 4, 2); scene.add(shipLight);
+  // the boss's light is made once and never hidden (it goes dark with intensity 0), so the light count never changes and
+  // nothing recompiles as a boss enters
+  const bossLight = new THREE.PointLight(0xff2bd6, 0, 8, 2); scene.add(bossLight);
   const shield = new THREE.Mesh(new THREE.SphereGeometry(22 * U, 32, 20), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: "varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
     fragmentShader: "varying vec3 vN, vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.5); gl_FragColor = vec4(vec3(0.49, 1.0, 0.23) * (0.1 + f * 1.6), 1.0); }" })); scene.add(shield);
@@ -80,7 +83,7 @@ export function attach(S) {
     else { const eye = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), new THREE.MeshPhysicalMaterial({ color: 0x14142a, metalness: 0.6, roughness: 0.25, clearcoat: 1 })); eye.scale.set(r * U * 1.25, r * U * 0.6, r * U * 0.85); bossGrp.add(eye);
       const iris = new THREE.Mesh(new THREE.SphereGeometry(r * U * 0.42, 24, 16), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.8) })); iris.name = "iris"; bossGrp.add(iris);
       const pupil = new THREE.Mesh(new THREE.SphereGeometry(r * U * 0.2, 16, 12), new THREE.MeshBasicMaterial({ color: 0x05000f })); pupil.name = "pupil"; bossGrp.add(pupil); }
-    const bl = new THREE.PointLight(col, 8, 8, 2); bl.position.y = 1; bossGrp.add(bl); };
+    bossLight.color.copy(col); };
   const laserMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.6).multiplyScalar(2.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const bossLaser = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), laserMat); bossLaser.rotation.x = -Math.PI / 2; scene.add(bossLaser);
   const pLaser = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.95, 1).multiplyScalar(2.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); pLaser.rotation.x = -Math.PI / 2; scene.add(pLaser);
@@ -130,9 +133,9 @@ export function attach(S) {
         m.rotation.set(0, -rot, 0); m.userData.edge.material.color.set(e.hit > 0 ? "#ffffff" : (S.KIND[e.kind] || {}).col || "#ff2bd6").multiplyScalar(2.6); m.userData.body.material.emissiveIntensity = e.hit > 0 ? 1.6 : 0.55; }
       for (const k in pools) for (let i = usedN[k] || 0; i < pools[k].length; i++) pools[k][i].visible = false;
       // the boss
-      const B = S.boss; bossGrp.visible = !!B; bossLaser.visible = false;
+      const B = S.boss; bossGrp.visible = !!B; bossLaser.visible = false; bossLight.intensity = B ? 8 : 0;
       if (B) { const keyB = B.k + "|" + B.r + "|" + B.col; if (keyB !== bossKey) { bossKey = keyB; buildBoss(B); }
-        bossGrp.position.copy(P(B.x, B.y, 0.4));
+        bossGrp.position.copy(P(B.x, B.y, 0.4)); bossLight.position.copy(bossGrp.position); bossLight.position.y += 1;
         const ring = bossGrp.getObjectByName("ring"); if (ring) ring.rotation.z = B.t * 0.8;
         const core = bossGrp.getObjectByName("core"); if (core) core.scale.setScalar(1 + 0.15 * Math.sin(B.t * 6));
         if (B.turrets) B.turrets.forEach((t, i) => { const tm = bossGrp.getObjectByName("turret" + i); if (!tm) return; tm.visible = !t.dead; tm.position.set(Math.cos(t.a + B.t * 0.5) * 58 * U, 0.2, Math.sin(t.a + B.t * 0.5) * 34 * U); });

@@ -96,6 +96,7 @@ export function attach(S) {
   const built = new Map();   // wall object -> its group
   function buildWall(o) {
     const g = new THREE.Group(), kind = o.kind === "spin" ? "spin" : "wall", mat = wallMat[kind].clone(), em = edgeMat[kind].clone();   // its own materials, so it can fade on its own
+    mat.polygonOffset = true; mat.polygonOffsetFactor = 1; mat.polygonOffsetUnits = 1;   // faces pushed back a hair, so the lit edges drawn on them don't break into dashes
     g.userData.mats = [mat, em];
     // the closed arcs, measured with the spin taken out (the group turns instead)
     const segs = S.blocked({ ...o, spin: 0 }, o.s);
@@ -105,7 +106,7 @@ export function attach(S) {
       g.add(new THREE.Mesh(geo, mat)); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), em));
     }
     if (kind === "spin") {   // arrows on the face show which way it turns
-      const dir = Math.sign(o.spin), am = new THREE.MeshBasicMaterial({ color: lin([240, 230, 255], 1.4), toneMapped: false, side: THREE.DoubleSide });
+      const dir = Math.sign(o.spin), am = new THREE.MeshBasicMaterial({ color: lin([240, 230, 255], 1.4), toneMapped: false, side: THREE.DoubleSide }); g.userData.mats.push(am);   // freed with the wall
       for (const [b0, b1] of segs) { const n = Math.max(1, Math.floor((b1 - b0) / 0.7));
         for (let i = 0; i < n; i++) { const th = b0 + (i + 0.5) * (b1 - b0) / n, r = R * 0.71, sz = 0.16;
           const tri = new THREE.Mesh(new THREE.CircleGeometry(sz, 3), am); tri.position.set(r * Math.sin(th), -r * Math.cos(th), 0.01); tri.rotation.z = th + (dir > 0 ? 0 : Math.PI); g.add(tri); } }

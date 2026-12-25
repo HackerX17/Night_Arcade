@@ -101,13 +101,18 @@
   if (rAF0 && cAF0) {
     // Every callback in one frame gets that frame's own timestamp, moved onto the game clock, so motion is as even as
     // the screen's refresh. (Reading the clock at call time instead made each frame's step a little uneven: stutter.)
-    var seq = 0, live = {}, lastT = -1, frameOK = true, lastOK = -1e9, frameV = 0;
+    var seq = 0, live = {}, lastT = -1, frameOK = true, nextOK = -1, vsync = 16.7, frameV = 0;
     window.requestAnimationFrame = function (cb) {
       var my = ++seq;
       var run = function (t) {
         if (!(my in live)) return;
         if (t !== lastT) {
-          lastT = t; var cap = +prefs.fps || 0; frameOK = !cap || t - lastOK >= 1000 / cap - 3; if (frameOK) lastOK = t;
+          var gap = lastT < 0 ? 16.7 : t - lastT; lastT = t; if (gap > 2 && gap < 60) vsync = gap < vsync ? gap : vsync * 0.98 + gap * 0.02;   // the screen's own refresh interval
+          // Frame rate cap on a steady beat: the next frame is due one interval after the last one was due (not after it ran),
+          // and a frame goes when it is within half a refresh of being due, so 75, 90, 144 and 165 Hz screens also get ~60 or ~30
+          var cap = +prefs.fps || 0;
+          if (!cap) { frameOK = true; nextOK = -1; }
+          else { var iv = 1000 / cap; if (nextOK < 0 || t - nextOK > iv) nextOK = t; frameOK = t >= nextOK - vsync * 0.5; if (frameOK) nextOK += iv; }
           var v = canSpeed ? vBase + (t - rBase) * spd : t; if (v < frameV) v = frameV; frameV = v;   // never runs backwards
         }
         if (!frameOK) { live[my] = rAF0(run); return; }

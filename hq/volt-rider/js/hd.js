@@ -186,7 +186,7 @@ export function attach(S) {
     placeCamera();
     const t = S.t, b = st.b, crashed = st.crash > 0;
     pose(parts, bike, b.x, b.y, b.a, b.sr, b.sf);
-    bike.visible = !crashed || Math.sin(t * 30) > -0.3;
+    bike.visible = !crashed || CALM() || Math.sin(t * 30) > -0.3;   // no blinking when motion is calmed
     bikeLight.position.set(b.x, b.y + 0.4, 0.8); bikeLight.color.copy(lin(crashed ? RED : ACC[di], 1));
     const gp = S.mode === "ride" && S.ghost && st.started ? S.ghostAt(st.t) : null;
     ghostG.visible = !!(gp && gparts); if (gp && gparts) pose(gparts, ghostG, gp[0], gp[1], gp[2], gp[0] / 0.36, gp[0] / 0.36);

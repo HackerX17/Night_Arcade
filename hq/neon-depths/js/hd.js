@@ -45,15 +45,15 @@ export function attach(S) {
   // ---------- red tiles where a blow will land, and the flash of one that just did ----------
   const plane = new THREE.PlaneGeometry(0.9, 0.9); plane.rotateX(-Math.PI / 2);
   const dangerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-  const dangerM = add(new THREE.InstancedMesh(plane, dangerMat, W * H)); dangerM.frustumCulled = false;
+  const dangerM = add(new THREE.InstancedMesh(plane, dangerMat, W * H)); dangerM.frustumCulled = false; dangerM.setColorAt(0, new THREE.Color(1, 1, 1));   // no recompile at the first red tile
   const strikeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
-  const strikeM = add(new THREE.InstancedMesh(plane, strikeMat, 64)); strikeM.frustumCulled = false;
+  const strikeM = add(new THREE.InstancedMesh(plane, strikeMat, 64)); strikeM.frustumCulled = false; strikeM.setColorAt(0, new THREE.Color(1, 1, 1));
   const frame = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.84, 0.001, 0.84)), dangerEdges = [];
   for (let k = 0; k < W * H; k++) { const e = add(new THREE.LineSegments(frame, new THREE.LineBasicMaterial({ color: glowC("#ff4f6a", 1.3) }))); e.visible = false; dangerEdges.push(e); }
 
   // ---------- the stairs ----------
   const stairs = add(new THREE.Group());
-  const well = []; for (let k = 0; k < 3; k++) { const s = 0.7 - k * 0.2, e = add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s, 0.001, s)), new THREE.LineBasicMaterial({ color: glowC("#dffbff", 1.4) })), stairs); e.position.y = 0.08 - k * 0.12; well.push(e); }
+  const well = []; for (let k = 0; k < 3; k++) { const s = 0.7 - k * 0.2, e = add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s, 0.001, s)), new THREE.LineBasicMaterial({ color: glowC("#dffbff", 1.4) })), stairs); e.position.y = 0.05 + k * 0.004; e.material.transparent = true; e.material.opacity = 1 - k * 0.3; well.push(e); }   // all three above the tile top (0.04); depth shown by size and fade
   const wellGlow = add(K.glowSprite(0x6ee7ff, 1.6, 1.4), stairs); wellGlow.position.y = 0.15;
   const seal = add(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 40, Math.PI * 2), new THREE.MeshBasicMaterial({ color: glowC("#ffd23f", 1.2) })), stairs); seal.rotation.x = -Math.PI / 2; seal.position.y = 0.12;
   const stairLight = add(new THREE.PointLight(0x6ee7ff, 3, 4, 2), stairs); stairLight.position.y = 0.6;

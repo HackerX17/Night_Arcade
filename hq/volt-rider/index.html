@@ -1320,7 +1320,7 @@ function draw() {
   if (ghost && mode === "ride" && S.started) { const gp = ghostAt(S.t); if (gp) { g.globalAlpha = 0.32; bike(gp[0], gp[1], gp[2], 0, 0, 0, true); g.globalAlpha = 1; } }
   // the bike
   const b = S.b, crashed = S.crash > 0;
-  if (crashed) g.globalAlpha = 0.35 + 0.3 * Math.sin(t * 30);
+  if (crashed) g.globalAlpha = CALM() ? 0.5 : 0.35 + 0.3 * Math.sin(t * 30);   // steady when motion is calmed
   bike(b.x, b.y, b.a, b.sr, b.sf, mode === "demo" ? 0 : inp.lean, false, crashed);
   g.globalAlpha = 1;
   g.globalCompositeOperation = "lighter";

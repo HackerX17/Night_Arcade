@@ -190,6 +190,8 @@ export function attach(S) {
   const shield = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), shieldMat); shield.scale.set(36 * U, 22 * U, 22 * U); scene.add(shield);
   // power-ups: a glowing hexagon with its icon; portals: a swirling gate
   const pickPool = {}, pickUsed = {}, iconTex = {};
+  // glows from pickups: a fixed set of lights made at the start and never hidden (dark when unused)
+  const pickL = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffffff, 0, 2.5, 2); scene.add(l); return l; });
   const icon = (type) => iconTex[type] || (iconTex[type] = (() => { const cvx = document.createElement("canvas"); cvx.width = cvx.height = 64; const g = cvx.getContext("2d"); g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); const x = 32, y = 32;
     if (type === "shield") { g.moveTo(x, y - 14); g.lineTo(x + 12, y - 9); g.lineTo(x + 10, y + 4); g.quadraticCurveTo(x + 6, y + 12, x, y + 16); g.quadraticCurveTo(x - 6, y + 12, x - 10, y + 4); g.lineTo(x - 12, y - 9); g.closePath(); }
     else if (type === "wide") { g.moveTo(x, y - 16); g.lineTo(x, y + 16); g.moveTo(x - 8, y - 8); g.lineTo(x, y - 16); g.lineTo(x + 8, y - 8); g.moveTo(x - 8, y + 8); g.lineTo(x, y + 16); g.lineTo(x + 8, y + 8); }
@@ -204,7 +206,7 @@ export function attach(S) {
       else { const hex = new THREE.Mesh(new THREE.TorusGeometry(15 * U, 0.035, 8, 6), new THREE.MeshBasicMaterial({ color: col3(c, 2.6) })); hex.name = "hex"; g.add(hex);
         const core = new THREE.Mesh(new THREE.SphereGeometry(9 * U, 20, 14), new THREE.MeshPhysicalMaterial({ color: col3(c, 0.4), emissive: col3(c), emissiveIntensity: 0.5, roughness: 0.1, clearcoat: 1 })); g.add(core);
         const ic = new THREE.Sprite(new THREE.SpriteMaterial({ map: icon(type), transparent: true, depthWrite: false, color: new THREE.Color(1.6, 1.6, 1.6) })); ic.scale.setScalar(0.42); ic.position.z = 0.25; g.add(ic); }
-      const l = new THREE.PointLight(col3(c), 3, 2.5, 2); l.position.z = 0.5; g.add(l); scene.add(g); pool[u] = g; }
+      g.userData.col = c; scene.add(g); pool[u] = g; }
     pickUsed[type] = u + 1; g.visible = true; return g; };
   // trail, sparks and embers: soft glowing points
   const MAXG = 900, gPos = new Float32Array(MAXG * 3), gCol = new Float32Array(MAXG * 3), gSize = new Float32Array(MAXG), gGeo = new THREE.BufferGeometry();
@@ -363,7 +365,7 @@ export function attach(S) {
     gMat.uniforms.uScale.value = Hh * 0.5 / th; };
   // frame guard: if frames keep running long, give up the costliest things one at a time (resolution, then the extras, then bloom)
   let lastNow = 0, warm = 0, slowT = 0, level = q === "low" ? 2 : 0;
-  const guard = (L) => { const now = performance.now(), fdt = lastNow ? (now - lastNow) / 1000 : 0; lastNow = now; if (warm < 90) { warm++; return; }
+  const guard = (L) => { const now = K.realNow(), fdt = lastNow ? (now - lastNow) / 1000 : 0; lastNow = now; if (warm < 90) { warm++; return; }
     if (fdt <= 0 || fdt > 0.25) return; slowT = fdt > 0.022 ? slowT + fdt : Math.max(0, slowT - fdt * 0.5);
     if (slowT < 1.5 || level >= 3) return; slowT = 0; level++;
     if (level === 1) { if (Math.min(devicePixelRatio || 1, dprCap) > 1) { dprCap = 1; resize(L.W, L.H, true); } else level++; }
@@ -377,7 +379,11 @@ export function attach(S) {
   // shared by the cave and Hyperspace: the helicopter (and its shield), and the trail and sparks behind it
   const placeHeli = (t, h, state, A) => {
     const showH = state !== "dead" || S.deadT < 0.05, blink = S.grace > 0 && !S.powers.shield && Math.sin(t * 30) < -0.6;
-    heli.visible = HO.visible = !!h && showH && !blink;
+    // the helicopter's lights stay in the scene the whole time (dark when it is hidden), so blinking and crashing never
+    // change the number of lights, which made every lit material recompile mid-run
+    const hv = !!h && showH && !blink; heli.visible = true; HO.visible = hv;
+    for (const c of heli.children) if (!c.isLight && c !== search.target) c.visible = hv;
+    search.intensity = hv ? 16 : 0; heliGlow.intensity = hv ? 1.2 : 0;
     if (h) { heli.position.set(X(S.HELI_X), Y(h.y), 0.05); heli.rotation.set(0, 0, -h.tilt); HO.position.copy(heli.position); HO.rotation.copy(heli.rotation);
       blades.rotation.y = t * 38; sweep.scale.set(46 + 10 * Math.sin(t * 6), 6, 1); trot.rotation.z = t * 26; navL.visible = Math.sin(t * 9) > 0; heliGlow.color.copy(A); }
     const shOn = !!h && state === "play" && S.mode !== "hyper" && (S.powers.shield || S.grace > 0) && !(S.grace > 0 && !S.powers.shield && Math.sin(t * 30) < 0);
@@ -524,6 +530,8 @@ export function attach(S) {
       for (const k in pickUsed) pickUsed[k] = 0;
       for (const qp of S.pickups || []) { const g = takePick(qp.type), bob = Math.sin(qp.ph * 3) * 3; g.position.set(X(qp.x), Y(qp.y + bob), 0.1); const hx = g.getObjectByName("hex"); if (hx) hx.rotation.z = qp.ph * 0.6; }
       for (const k in pickPool) for (let i = pickUsed[k] || 0; i < pickPool[k].length; i++) pickPool[k][i].visible = false;
+      { let nl = 0; for (const k in pickPool) for (let i = 0; i < (pickUsed[k] || 0) && nl < pickL.length; i++) { const g = pickPool[k][i], l = pickL[nl++]; l.color.copy(col3(g.userData.col)); l.intensity = 3; l.position.set(g.position.x, g.position.y, g.position.z + 0.5); }
+        for (; nl < pickL.length; nl++) pickL[nl].intensity = 0; }
       swirlMat.uniforms.uT.value = t;
       // trail and sparks
       trailAndSparks(A, S2);

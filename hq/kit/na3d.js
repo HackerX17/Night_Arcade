@@ -371,7 +371,7 @@ export function wetStandard(material, mir, { wet = 0.6, puddles = 0.5, ripple = 
         vec2 rip = (vec2(naNoise(vWPw.xz * 2.7 + uTimeW * 0.7), naNoise(vWPw.xz * 2.9 - uTimeW * 0.6)) - 0.5) * 0.03 * uRipple;
         vec3 refl = naReflect(vWPw, normal.xy * (puddle > 0.5 ? 0.01 : 0.04) + rip, mix(4.0, 0.3, max(puddle, uWet * 0.25)));
         float kR = clamp((puddle * 0.95 + uWet * 0.45 * wetMask) * (0.35 + 0.65 * fres), 0.0, 1.0);
-        outgoingLight = outgoingLight * (1.0 - 0.6 * kR) + refl * kR;
+        outgoingLight = outgoingLight * (1.0 - 0.6 * kR * uMirrorOn) + refl * kR;   // with the reflection off, puddles keep their colour instead of going dark
         #include <opaque_fragment>`);
   };
   material.needsUpdate = true; return material;

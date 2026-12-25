@@ -87,7 +87,10 @@ export function attach(S) {
   // ---------- the city, built once per map ----------
   let city = null, built = null;
   function buildCity(M) {
-    if (city) { scene.remove(city.root); city.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    // free the old city fully (its ground texture and materials too), since the menu's demo rebuilds it every loop
+    if (city) { const keep = new Set(); if (droneProto) droneProto.traverse((o) => { for (const m of [].concat(o.material || [])) keep.add(m); });   // drone copies share the model's materials
+      scene.remove(city.root); city.root.traverse((o) => { if (o.geometry) o.geometry.dispose();
+      for (const m of [].concat(o.material || [])) { if (keep.has(m)) continue; if (m.map && m.map.isCanvasTexture) m.map.dispose(); m.dispose(); } }); }
     const root = add(new THREE.Group()), w = M.w, h = M.h;
     // the ground: one texel per tile, streets, alleys, parks
     const gc = document.createElement("canvas"); gc.width = w * 8; gc.height = h * 8; const gg = gc.getContext("2d");

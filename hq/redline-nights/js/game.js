@@ -689,7 +689,7 @@ function frame(now) {
   // auto quality: if it's slow for a few seconds, step down
   if (G.settings.quality === "auto" && G.mode !== "title") {
     fpsAcc += dt; fpsN++; fpsT += dt;
-    if (fpsT > 4) { const avg = fpsAcc / fpsN; fpsAcc = fpsN = fpsT = 0; if (avg > 0.026 && G.q !== "low") { G.autoQ = G.q === "high" ? "medium" : "low"; applyQuality(); ui.toast(`Graphics: ${G.autoQ} for smoother play`, "info"); } }
+    if (fpsT > 4) { const avg = fpsAcc / fpsN; fpsAcc = fpsN = fpsT = 0; if (avg > ((+((window.NAHQ && NAHQ.prefs && NAHQ.prefs.fps) || 0) === 30) ? 0.038 : 0.026) && G.q !== "low") { G.autoQ = G.q === "high" ? "medium" : "low"; applyQuality(); ui.toast(`Graphics: ${G.autoQ} for smoother play`, "info"); } }
   }
 }
 function step(dt) {
