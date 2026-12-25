@@ -40,6 +40,8 @@ export function attach(P) {
   scene.add(rain);
   const grade = K.makeGrade({ vignette: 0.7, grain: 0.02 }); composer.addPass(grade);
   const setRes = () => grade.uniforms.res.value.set(innerWidth, innerHeight); setRes(); addEventListener("resize", setRes);
+  // the wet-road reflection follows the screen size (after the renderer has been resized), on rotation and window changes
+  const mirFit = () => requestAnimationFrame(() => mir.resize()); mirFit(); addEventListener("resize", mirFit);
 
   return { tick(dt, t) { timeU.value = t; rain.userData.update(camera, t); grade.uniforms.time.value = t % 100; } };
 }

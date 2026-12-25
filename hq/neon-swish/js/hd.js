@@ -130,7 +130,7 @@ export function attach(S) {
   }
   const ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.62, metalness: 0, emissive: new THREE.Color(0, 0, 0), emissiveMap: ballTex, envMapIntensity: 0.7 });
   const ballM = add(new THREE.Mesh(new THREE.SphereGeometry(S.BR, 36, 24), ballMat));
-  const ballGlow = add(K.glowSprite(0xff7a1a, 0.9, 1.2)); ballGlow.renderOrder = 3;
+  const ballGlow = add(K.liftGlow(K.glowSprite(0xff7a1a, 0.9, 1.2)));   // lifted, so the deck can't cut it off while the ball rolls ballGlow.renderOrder = 3;
   const ballShadow = add(K.blob(0.4, 0.4, 0.75));
   // a thin line from the ball down to its shadow while it flies, so you can read how deep it is
   const dropGeo = new THREE.BufferGeometry(); dropGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));

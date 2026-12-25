@@ -53,6 +53,7 @@ export class Combat {
       }
       end = p; break;
     }
+    if (!end) end = o.clone().addScaledVector(dir, Math.max(1, 400 - travel));   // five glass, wood or kill steps used up: the round flies on (this used to throw and drop the frame)
     G.enemies.nearMiss(origin, dir, end.distanceTo(origin));
     return end;
   }

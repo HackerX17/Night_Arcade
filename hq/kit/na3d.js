@@ -191,6 +191,10 @@ export function post(renderer, scene, camera, { bloom = [0.6, 0.45, 0.86], grade
       if (!p || !p.diagnostics || p.diagnostics.runnable) continue;
       if (p.name === 'HQGrade' && gradePass.enabled) { gradePass.enabled = false; console.info('HQ: colour pass unavailable on this device'); }
       if (p.name === 'HQEdgeAA' && aaPass.enabled) { aaPass.enabled = false; console.info('HQ: edge smoothing unavailable on this device'); }
+      // a game's own screen pass (named HQ...) that a driver refuses drops out too, so the picture never goes black
+      if (p.name && p.name.indexOf('HQ') === 0) for (const ps of composer.passes) {
+        if (ps && ps.enabled && ps !== gradePass && ps !== aaPass && ps.material && ps.material.name === p.name) { ps.enabled = false; console.info('HQ: ' + p.name + ' pass unavailable on this device'); }
+      }
     }
   };
   const api = {

@@ -1016,7 +1016,8 @@ function update(dt) {
   }
   // falling things
   for (const o of objs) if (o.fall) { o.fall.t += dt / o.fall.dur; if (o.fall.t >= 1) finishFall(o); }
-  objs = objs.filter((o) => !o.gone);
+  // drop swallowed things in place: the list stays the same array, so the 3D city is built once per round, not every frame
+  { let k = 0; for (const o of objs) if (!o.gone) objs[k++] = o; objs.length = k; }
   // power-ups
   pickT -= dt; if (pickT <= 0 && pickups.length < 6) { pickT = 5 + Math.random() * 4; const k = Math.floor(rand() * 3), sx = Math.floor(rand() * (NB + 1)) * BLK, sy = ST / 2 + rand() * (SIZE - ST); pickups.push(Math.random() < 0.5 ? { x: sx, y: sy, k, t: 0 } : { x: sy, y: sx, k, t: 0 }); }
   for (const p of pickups) { p.t += dt; for (const v of voids) if (v.out <= 0 && Math.hypot(p.x - v.x, p.y - v.y) < effR(v) + 10) { p.taken = v; if (p.k === 0) v.magnet = 8; if (p.k === 1) v.boost = 6; if (p.k === 2) v.mega = 7; if (v === me) { pop(p.x, p.y, ["MAGNET", "BOOST", "MEGA"][p.k], PCOL[p.k]); powerSound(); } break; } }

@@ -257,7 +257,8 @@ function render(t) {
   hero.position.set(rx, ry + (pw.jet > 0 ? 0.0 : 0) - slideK * 0.18, 0); hero.rotation.set(-slideK * 0.95, 0, R ? lean : 0);
   hero.visible = !(R && R.stumble > 0 && Math.sin(t * 40) > 0) && !(st === "over");
   if (mixer) {
-    if (R && R.dead) play("Death", 0.1); else if (air && !wasAir) play("Jump", 0.08, 0.35); else if (!air && (curAct === acts.Jump && !sliding)) play("Running", 0.18); else if (!air && !curAct) play("Running", 0);
+    if (R && R.dead && st !== "menu") play("Death", 0.1); else if (air && !wasAir) play("Jump", 0.08, 0.35); else if (!air && (curAct === acts.Jump && !sliding)) play("Running", 0.18); else if (!air && !curAct) play("Running", 0);
+    else if (!air && curAct === acts.Death && !(R && R.dead && st !== "menu")) play("Running", 0.12);   // a new run (or the menu) starts on its feet, not in the death pose
     if (curAct === acts.Running) curAct.timeScale = st === "menu" ? 1.0 : Math.min(2.1, 0.7 + spd / 22); else if (curAct === acts.Jump) curAct.timeScale = 1.25;
     wasAir = air; mixer.update(dt);
   }

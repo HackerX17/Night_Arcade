@@ -31,7 +31,8 @@ export function attach({ renderer, scene, camera, groundMat, arenaMat, units = [
   let last = performance.now();
   return {
     post, mirror: mir,
-    setSize(w, h) { post.composer.setPixelRatio(renderer.getPixelRatio()); post.setSize(w, h); if (mir.on) mir.resize(q === "high" ? 0.45 : q === "medium" ? 0.3 : 0.22); },
+    setSize(w, h) { post.composer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));   // the real target: the drawn ratio already has HQ's scale in it, so passing that back shrank the picture on every resize
+       post.setSize(w, h); if (mir.on) mir.resize(q === "high" ? 0.45 : q === "medium" ? 0.3 : 0.22); },
     render(flash = 0) { const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; post.grade.uniforms.flash.value = flash; post.render(dt); },
   };
 }

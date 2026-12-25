@@ -66,7 +66,7 @@ export function attach(S) {
   const post = K.post(renderer, scene, camera, { bloom: [0.65, 0.18, 0.9], vignette: 0.7, grain: 0.012 });   // a tight bloom: crisp glows, no fog
   let W = 0, H = 0, dprCap = q === "high" ? 1.75 : 1.5;
   const resize = (w, h, force) => { if (w === W && h === H && !force) return; W = w; H = h; const dpr = Math.min(devicePixelRatio || 1, dprCap);
-    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); post.composer.setPixelRatio(dpr); post.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); };
+    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); post.composer.setPixelRatio(dpr); post.setSize(W, H); mir.resize(); camera.aspect = W / H; camera.updateProjectionMatrix(); };   // the reflection follows the screen size
   const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), C = new THREE.Color(), V2 = new THREE.Vector3();
   const TILT = THREE.MathUtils.degToRad(18);
   // frame guard: if frames keep running long, give up the costliest effects one at a time (reflections, then resolution,

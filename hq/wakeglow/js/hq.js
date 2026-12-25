@@ -516,6 +516,7 @@ export function attach(S) {
           const cc = lin(b.col, (b.boosting && age < 0.8 ? 0.8 : 0.42) * ff * f * (pref.fx === "soft" ? 0.7 : 1)); Co.clr.set([cc.r, cc.g, cc.b, 1, cc.r, cc.g, cc.b, 1], j * 8); j++; };
         if (b.spd > 3) tail(x - Math.cos(a) * 2.3, z - Math.sin(a) * 2.3, a, 0, 0.8 + sN * (b.boosting ? 1.5 : 1), air);
         for (let i = W.length - 1; i >= W.length - n; i--) { const p = W[i], q = W[Math.max(0, i - 1)], pa = Math.atan2(p.y - q.y, p.x - q.x) || a; tail(p.x, p.y, i === 0 ? a : pa, G.t - p.t, p.w, p.air); }
+        const nq = Math.max(0, j - 1) * 6; F.m.geometry.setDrawRange(0, nq); Co.m.geometry.setDrawRange(0, nq);   // draw only the quads in use: the one joining the last point to the zeroed slots made a wedge out to the start line
         for (; j < MAXW; j++) { F.pos.fill(0, j * 6, j * 6 + 6); F.clr.fill(0, j * 8, j * 8 + 8); Co.pos.fill(0, j * 6, j * 6 + 6); Co.clr.fill(0, j * 8, j * 8 + 8); }
         for (const R of [F, Co]) { const at = R.m.geometry.attributes; at.position.needsUpdate = at.color.needsUpdate = true; if (R === F) at.uv.needsUpdate = true; }
         // ripple points for the water: four ages along this boat's wake

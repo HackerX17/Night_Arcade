@@ -132,9 +132,10 @@ export function attach(S) {
 
   // ---------- post: bloom, then a tone curve that keeps neon colours saturated (bright cores still burn toward white) ----------
   const post = K.post(renderer, scene, camera, { bloom: [0.44, 0.4, 0.8], vignette: 0.7, grain: 0.02 });
-  const neon = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: QUAD_VS,
+  const neon = new ShaderPass({ name: 'HQNeon', uniforms: { tDiffuse: { value: null } }, vertexShader: QUAD_VS,
     fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0) * 0.82;   // a touch less exposure, so bright pieces never wash out the play area float m = max(max(c.r, c.g), c.b);
+      void main(){ vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0) * 0.82;   // a touch less exposure, so bright pieces never wash out the play area
+        float m = max(max(c.r, c.g), c.b);
         float mm = m <= 0.7 ? m : 0.7 + 0.3 * (1.0 - exp(-(m - 0.7) / 0.3));
         vec3 o = c * (mm / max(m, 1e-4)); o = mix(o, vec3(mm), clamp((m - 1.2) * 0.22, 0.0, 0.5));
         gl_FragColor = vec4(o, 1.0); }` });

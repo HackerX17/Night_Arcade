@@ -86,7 +86,13 @@ export async function attach(S) {
   const dronePool = [], mkDrone = () => { const g = new THREE.Group(), dm = new THREE.MeshStandardMaterial({ color: 0x15161c, metalness: 0.85, roughness: 0.3 });
     g.add(new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 14), dm)); const r = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 8, 32), dm); r.rotation.x = Math.PI / 2; g.add(r);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.08, 0.2).multiplyScalar(4) })); eye.position.z = 0.3; g.add(eye); g.userData.eye = eye;
-    const l = new THREE.PointLight(0xff1030, 3, 2.5, 2); l.position.z = 0.5; g.add(l); scene.add(g); return g; };
+    scene.add(g); return g; };
+  // glows on the walls from drones and power-ups: a fixed set of lights made now and never hidden, so the number of lights
+  // never changes during play (each change made every lit material recompile, which froze the climb for a moment)
+  const FXL = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffffff, 0, 2.5, 2); scene.add(l); return l; });
+  const mkPick = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(20 * U, 24, 16), new THREE.MeshPhysicalMaterial({ roughness: 0.1, clearcoat: 1, emissive: 0xffffff, emissiveIntensity: 0.6 })));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); s.scale.setScalar(0.62); s.position.z = 0.55; g.add(s); scene.add(g); return g; };
+  let warmed = false;
   const debM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x6a6280, roughness: 0.7, metalness: 0.3 }), 80); debM.frustumCulled = false; scene.add(debM);
 
   const post = K.post(renderer, scene, camera, { bloom: [0.5, 0.45, 0.9], vignette: 0.7, grain: 0.018 });
@@ -99,6 +105,7 @@ export async function attach(S) {
   return {
     ok: true,
     render(t) {
+      if (!warmed) { warmed = true; try { for (const k in hazPool) if (!hazPool[k].length) hazPool[k].push(mkHaz(k)); if (!dronePool.length) dronePool.push(mkDrone()); if (!pickPool.length) pickPool.push(mkPick()); const pk = Object.keys(S.PCOL || {})[0]; if (pk) pickPool[0].children[1].material.map = glyph(pk); renderer.compile(scene, camera); } catch (e) { /* warm-up is only a speed-up */ } }
       const L = S.layout; resize(L.W, L.H); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
       const camY = S.camY, SCk = L.SC, D = S.district(camY), xmas = S.XMAS;
       // camera fitted to the 2D mapping: x 0..LW -> OX..OX+LW*SC, y = camY at 70% of the height
@@ -123,11 +130,10 @@ export async function attach(S) {
         else { if (nc >= MAXC) continue; E.set(Math.PI / 2, 0, 0); Q.setFromEuler(E); const sp = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t * 2.4 + k.ph); M.compose(V.set(X(k.x), Y(k.y), 0.2), sp.multiply(Q), SC3.setScalar(1)); coinsM.setMatrixAt(nc++, M); } }
       coinsM.count = nc; bauM.count = nbau; coinsM.instanceMatrix.needsUpdate = bauM.instanceMatrix.needsUpdate = true; if (bauM.instanceColor) bauM.instanceColor.needsUpdate = true;
       // power-ups
-      let pi = 0; for (const qq of S.pickups) { if (!vis(qq.y)) continue; let g = pickPool[pi];
-        if (!g) { g = pickPool[pi] = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(20 * U, 24, 16), new THREE.MeshPhysicalMaterial({ roughness: 0.1, clearcoat: 1, emissive: 0xffffff, emissiveIntensity: 0.6 })));
-          const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); s.scale.setScalar(0.62); s.position.z = 0.55; g.add(s); const l = new THREE.PointLight(0xffffff, 3, 2.5, 2); l.position.z = 0.6; g.add(l); scene.add(g); }
+      let nl2 = 0, pi = 0; for (const qq of S.pickups) { if (!vis(qq.y)) continue; let g = pickPool[pi];
+        if (!g) g = pickPool[pi] = mkPick();
         pi++; const col = S.PCOL[qq.type] || "#ffffff"; g.visible = true; g.position.set(X(qq.x), Y(qq.y + Math.sin(t * 3 + qq.ph) * 8), 0.2);
-        g.children[0].material.color.set(col); g.children[0].material.emissive.set(col); g.children[1].material.map = glyph(qq.type); g.children[2].color.set(col); }
+        g.children[0].material.color.set(col); g.children[0].material.emissive.set(col); g.children[1].material.map = glyph(qq.type); if (nl2 < FXL.length) { const l = FXL[nl2++]; l.color.set(col); l.intensity = 3; l.position.set(g.position.x, g.position.y, 0.8); } }
       for (let i = pi; i < pickPool.length; i++) pickPool[i].visible = false;
       // hazards on the walls
       for (const k in hazUsed) hazUsed[k] = 0;
@@ -137,7 +143,9 @@ export async function attach(S) {
         if (m.userData.board) { const c = D.win[(Math.abs(Math.round(h.y)) >> 4) % 3]; m.userData.board.material.emissive.set(c); m.userData.board.material.emissiveIntensity = 0.7; m.userData.edge.material.color.set(c).multiplyScalar(2.2); } }
       for (const k in hazPool) for (let i = hazUsed[k] || 0; i < hazPool[k].length; i++) hazPool[k][i].visible = false;
       // drones
-      let di = 0; for (const dr of S.drones) { if (!vis(dr.y)) continue; const g = dronePool[di] || (dronePool[di] = mkDrone()); di++; g.visible = true; g.position.set(X(dr.x), Y(dr.y), 0.4); g.rotation.y = dr.vx > 0 ? 0.6 : -0.6; g.children[1].rotation.z = t * 6; }
+      let di = 0; for (const dr of S.drones) { if (!vis(dr.y)) continue; const g = dronePool[di] || (dronePool[di] = mkDrone()); di++; g.visible = true; g.position.set(X(dr.x), Y(dr.y), 0.4); g.rotation.y = dr.vx > 0 ? 0.6 : -0.6; g.children[1].rotation.z = t * 6;
+        if (nl2 < FXL.length) { const l = FXL[nl2++]; l.color.setHex(0xff1030); l.intensity = 3; l.position.set(g.position.x, g.position.y, 0.9); } }
+      for (let i = nl2; i < FXL.length; i++) FXL[i].intensity = 0;
       for (let i = di; i < dronePool.length; i++) dronePool[i].visible = false;
       // debris
       let nd = 0; for (const b of S.debris) { if (nd >= 80 || !vis(b.y)) continue; const s = (b.s || b.size || 10) * U; E.set(b.rot || 0, (b.rot || 0) * 0.7, b.rot || 0); M.compose(V.set(X(b.x), Y(b.y), 0.3), Q.setFromEuler(E), SC3.set(s, s, s)); debM.setMatrixAt(nd++, M); }

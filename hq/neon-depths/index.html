@@ -1314,7 +1314,7 @@ addEventListener("keydown", (e) => {
   if (e.repeat && t - lastAct < 0.18) return;
   act(d || null);
 });
-window.ArcadePad = { a: "Space", b: "Space", repeat: 0.2, menu: ".cta:not([hidden]), .mode, .relic, [data-gfx]" };   // controller: stick or d-pad steps, A waits, Start pauses
+window.ArcadePad = { a: "Space", b: "Space", menu: ".cta:not([hidden]), .mode, .relic, [data-gfx]" };   // controller: stick or d-pad steps, A waits, Start pauses
 canvas.addEventListener("pointerdown", (e) => {
   if (state !== "run") return; const p = toTile(e.clientX, e.clientY); if (!p) return;
   const F = R.F, dx = p[0] - F.hx, dy = p[1] - F.hy;

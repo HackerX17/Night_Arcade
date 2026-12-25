@@ -1495,10 +1495,15 @@ function drawCursor() {
   rr(cx - s * 0.49, cy - s * 0.49, s * 0.98, s * 0.98, s * 0.18); g.stroke(); g.restore();
 }
 function burst(x, y, c, n) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 0.6 + Math.random() * 2.2; bursts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.6, max: 1.1, c }); } }
-function drawBursts(dt) {
-  if (!bursts.length) return; const s = view.s; g.save(); g.globalCompositeOperation = "lighter";
+// sparks age and move here, in update(), so they fade out in the 3D look too (it draws them but never ran the 2D drawing code)
+function tickBursts(dt) {
   for (let i = bursts.length - 1; i >= 0; i--) { const p = bursts[i]; p.life -= dt; if (p.life <= 0) { bursts.splice(i, 1); continue; }
-    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; const a = Math.min(1, p.life * 1.6);
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; }
+  if (bursts.length > 600) bursts.splice(0, bursts.length - 600);   // keep the oldest from piling up
+}
+function drawBursts() {
+  if (!bursts.length) return; const s = view.s; g.save(); g.globalCompositeOperation = "lighter";
+  for (const p of bursts) { const a = Math.min(1, p.life * 1.6);
     g.fillStyle = css(p.c, a); g.beginPath(); g.arc(CX(p.x), CY(p.y), Math.max(1, s * 0.03), 0, TAU); g.fill(); }
   g.restore();
 }
@@ -1519,7 +1524,7 @@ function draw(dt) {
   g.save(); if (state === "menu") g.globalAlpha = 0.55;
   drawTable(); drawBeams();
   B.cells.forEach((c, i) => { if (c.k !== "e") drawPiece(c, i); });
-  drawHint(); drawCursor(); drawBursts(dt); g.restore(); drawFlash();
+  drawHint(); drawCursor(); drawBursts(); g.restore(); drawFlash();
 }
 
 // ---------- sound ----------
@@ -1568,7 +1573,7 @@ if (window.ArcadeSound) window.ArcadeSound.style("glass");   // this game's soun
 
 // ---------- the loop ----------
 let last = performance.now(), simOn = false;
-function update(dt) { t += dt; animate(dt); bannerTick(dt); if (hint) hint.t += dt; }
+function update(dt) { t += dt; animate(dt); tickBursts(dt); bannerTick(dt); if (hint) hint.t += dt; }
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(1 / 30, Math.max(0, (now - last) / 1000)); last = now; frameDt = dt;

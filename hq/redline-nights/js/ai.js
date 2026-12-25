@@ -147,7 +147,7 @@ export class Police {
     const barGeo = new THREE.BoxGeometry(0.62, 0.16, 0.34);
     this.bars = [-1, 1].map((side) => { const g = barGeo.clone(); g.translate(side * 0.34, 0, 0); const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff }), cap * 2); m.count = 0; m.frustumCulled = false; m.setColorAt(0, col3.set(0)); scene.add(m); return m; });
     // spike strips
-    this.spikeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.3, 0.4) }), 8); this.spikeMesh.count = 0; this.spikeMesh.frustumCulled = false; scene.add(this.spikeMesh);
+    this.spikeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.3, 0.4) }), 32); this.spikeMesh.count = 0; this.spikeMesh.frustumCulled = false; scene.add(this.spikeMesh);
     // the helicopter
     const heli = new THREE.Group();
     const hb = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), new THREE.MeshStandardMaterial({ color: 0x101425, metalness: 0.5, roughness: 0.4, envMap: env })); hb.scale.set(1, 0.8, 1.7); heli.add(hb);
@@ -268,8 +268,9 @@ export class Police {
     }
     this.sets.forEach((set, k) => { set.body.count = set.lights.count = counts[k]; set.body.instanceMatrix.needsUpdate = set.lights.instanceMatrix.needsUpdate = true; });
     for (const bar of this.bars) { bar.count = nb; bar.instanceMatrix.needsUpdate = true; if (bar.instanceColor) bar.instanceColor.needsUpdate = true; }
-    this.spikeMesh.count = this.spikes.length;
-    this.spikes.forEach((s, k) => { m4.compose(v3.set(s.x, 0.06, s.z), q4.setFromAxisAngle(up, s.h + Math.PI / 2), s3.set(s.len, 1, 1)); this.spikeMesh.setMatrixAt(k, m4); });
+    const sp0 = Math.max(0, this.spikes.length - 32), spk = this.spikes.slice(sp0);   // the newest 32 fit the mesh; more used to stop every strip drawing
+    this.spikeMesh.count = spk.length;
+    spk.forEach((s, k) => { m4.compose(v3.set(s.x, 0.06, s.z), q4.setFromAxisAngle(up, s.h + Math.PI / 2), s3.set(s.len, 1, 1)); this.spikeMesh.setMatrixAt(k, m4); });
     this.spikeMesh.instanceMatrix.needsUpdate = true;
   }
 }

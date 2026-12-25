@@ -1094,7 +1094,7 @@ function menuScene() { state = "menu"; reset(true); }
 function start() {
   reset(false); state = "play"; paused = false; showOnly(null); $("hud").hidden = false; $("pauseBtn").hidden = false; hudKey = "";
   $("hint").textContent = TOUCH ? "Tap to hop · swipe to dodge" : "↑ to hop · ← → to dodge"; $("hint").hidden = false;
-  audioInit(); if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.start && window.ArcadeSound.start(); }
+  audioInit(); if (window.ArcadeSound) { window.ArcadeSound.pause(false); window.ArcadeSound.play && window.ArcadeSound.play(); }
 }
 function endRun() {
   state = "over"; $("hud").hidden = true; $("pauseBtn").hidden = true; $("hint").hidden = true;

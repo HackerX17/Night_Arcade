@@ -115,7 +115,7 @@ export function attach(S) {
     const beat = window.ArcadeSound ? window.ArcadeSound.beat : -1, pulse = beat >= 0 ? 1 + 0.25 * Math.pow(1 - beat, 3) : 1 + 0.1 * Math.sin(t * 4);
     if (gardenKey !== G) { gardenKey = G; skyU.uTop.value.copy(lin(G.sky[0])); skyU.uMid.value.copy(lin(G.sky[1])); skyU.uBot.value.copy(lin(G.sky[2], 0.8)); hillU.uCol.value.copy(lin(G.sky[1], 0.25)); waterU.uDeep.value.copy(lin(G.pond)); waterU.uRim.value.copy(lin(G.rim)); rimLine.material.color.copy(lin(G.rim, 2.2)); }
     if (lastLevel !== S.level || FW !== water.scale.x) {
-      lastLevel = S.level; water.scale.set(FW, 1, FH); waterU.uSize.value.set(FW, FH); rimLine.scale.set(FW + 4, 1, FH + 4); rimLine.position.y = 2;
+      lastLevel = S.level; water.scale.set(FW, 1, FH); waterU.uSize.value.set(FW, FH); rimLine.scale.set(FW + 4, 1, FH + 4); rimLine.position.y = 9.05;   // on top of the rim, where it can be seen (at y 2 it sat inside the rim boxes)
       const T2 = 26; [[0, -hz - T2 / 2, FW + T2 * 2, T2], [0, hz + T2 / 2, FW + T2 * 2, T2], [-hx - T2 / 2, 0, T2, FH], [hx + T2 / 2, 0, T2, FH]].forEach(([x, z, w, dd], i) => { rimBoxes[i].position.set(x, 2, z); rimBoxes[i].scale.set(w, 14, dd); });
       for (let i = 0; i < NLAN; i++) { const k = i / NLAN, per = 2 * (FW + FH), p = k * per; let x, z; if (p < FW) { x = -hx + p; z = -hz - 46; } else if (p < FW + FH) { x = hx + 46; z = -hz + p - FW; } else if (p < 2 * FW + FH) { x = hx - (p - FW - FH); z = hz + 46; } else { x = -hx - 46; z = hz - (p - 2 * FW - FH); }
         posts[i].position.set(x, 0, z); posts[i].scale.set(1, 70, 1); posts[i].userData.p = [x, z]; }

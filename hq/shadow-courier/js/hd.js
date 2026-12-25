@@ -138,7 +138,7 @@ export function attach(S) {
     const doors = M.doors.map((dr) => { const g = add(new THREE.Group(), root); const along = dr.dx ? Math.PI / 2 : 0;
       const slab = add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.06).translate(0, 0.35, 0), new THREE.MeshBasicMaterial({ color: lin(GOLD, 1.2), toneMapped: false })), g);
       g.position.set(dr.bx + 0.5 + dr.dx * 0.53, 0, dr.by + 0.5 + dr.dy * 0.53); g.rotation.y = along;
-      const halo = add(K.glowSprite(lin(GOLD, 0.8), 1.4, 1.2), root); halo.position.set(dr.x, 0.45, dr.y);
+      const halo = add(K.liftGlow(K.glowSprite(lin(GOLD, 0.8), 1.4, 1.2), { k: 2 }), root);   // lifted, so the wall and street can't slice the door's glow halo.position.set(dr.x, 0.45, dr.y);
       const box = add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.26), new THREE.MeshStandardMaterial({ color: 0xb8782e, roughness: 0.6, emissive: 0x3a2008 })), root);
       const tape = add(new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.205, 0.05), new THREE.MeshStandardMaterial({ color: 0xffe0a0, roughness: 0.5 })), box);
       void tape; return { dr, slab, halo, box }; });

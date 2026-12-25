@@ -111,7 +111,7 @@ const SHAPES = {
 };
 const SHAPE_OF = (o) => (o.shape === "building" ? "building" : SHAPES[o.shape] ? o.shape : "box");
 const lampHeadGeo = new THREE.SphereGeometry(0.5, 10, 8), lampHeadMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.1, 0.7) });
-let built = null, inst = {}, lampHeads = null;
+let built = null, all = [], inst = {}, lampHeads = null;
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3(), C = new THREE.Color();
 function placeObj(o, m, extra) {   // where a thing stands (or is, while it falls)
   let x = o.x, y = o.y, sink = 0, spin = 0, k = 1, rot = o.rot || 0;
@@ -132,7 +132,7 @@ function build(objs) {
     C.set(o.col || "#8a7cff"); if (s === "car" || s === "box" || s === "person" || s === "tree" || s === "cone" || s === "round" || s === "spire") m.setColorAt(i, C); else if (s === "building") m.setColorAt(i, C);
     m.setMatrixAt(i, placeObj(o)); if (o._3.li >= 0) { M4.compose(V.set(o.x * U, (o.h || 34) * U, o.y * U), Q.identity(), SC.set(0.32, 0.32, 0.32)); lampHeads.setMatrixAt(o._3.li, M4); } }
   for (const s in inst) { inst[s].instanceMatrix.needsUpdate = true; if (inst[s].instanceColor) inst[s].instanceColor.needsUpdate = true; }
-  lampHeads.instanceMatrix.needsUpdate = true; built = objs;
+  lampHeads.instanceMatrix.needsUpdate = true; built = objs; all = objs.slice();   // keep every object of the round, so the ones swallowed later can be hidden
 }
 // ---------- pickups and sparks ----------
 const glowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,255,255,.45)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -163,7 +163,7 @@ function render(t) {
   if (built !== objs) build(objs);
   // things that move, fall or have gone
   const dirty = new Set();
-  for (const o of objs) { const r = o._3; if (!r || r.gone) continue;
+  for (const o of all) { const r = o._3; if (!r || r.gone) continue;
     if (o.gone) { inst[r.s].setMatrixAt(r.i, HIDE); r.gone = true; dirty.add(r.s); if (r.li >= 0) { lampHeads.setMatrixAt(r.li, HIDE); lampHeads.instanceMatrix.needsUpdate = true; } continue; }
     if (o.fall || o.vx || o.vy || o.wob > 0) { inst[r.s].setMatrixAt(r.i, placeObj(o)); dirty.add(r.s); if (r.li >= 0 && o.fall) { lampHeads.setMatrixAt(r.li, HIDE); lampHeads.instanceMatrix.needsUpdate = true; } } }
   for (const s of dirty) inst[s].instanceMatrix.needsUpdate = true;

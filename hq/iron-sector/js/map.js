@@ -177,7 +177,7 @@ export function buildMap(scene, world) {
     rect(ix0, 0, iz0, ix1, 0.06, iz1, 'tiles', { shadow: false });
     for (let f = 1; f <= floors; f++) {
       const y = f * fh, roofLevel = f === floors, hole = st && f <= levels ? [st.x0, st.z0 + 0.4, st.x1, st.z1 - 0.4] : null;
-      const mats = roofLevel ? 'roof' : 'concrete', X0 = roofLevel ? x0 : ix0, X1 = roofLevel ? x1 : ix1, Z0 = roofLevel ? z0 : iz0, Z1 = roofLevel ? z1 : iz1;
+      const mats = roofLevel ? 'roof' : 'concrete', X0 = ix0, X1 = ix1, Z0 = iz0, Z1 = iz1;   // the roof slab sits inside the walls too, so its edges never share a face with them (that strip flickered along every roof line)
       if (hole) { rect(X0, y - SL, Z0, X1, y, hole[1], mats); rect(X0, y - SL, hole[3], X1, y, Z1, mats); rect(X0, y - SL, hole[1], hole[0], y, hole[3], mats); rect(hole[2], y - SL, hole[1], X1, y, hole[3], mats); }
       else rect(X0, y - SL, Z0, X1, y, Z1, mats);
       if (!roofLevel) { if (hole) { rect(ix0, y, iz0, ix1, y + 0.02, hole[1], 'tiles', { noCollide: true, shadow: false }); rect(ix0, y, hole[3], ix1, y + 0.02, iz1, 'tiles', { noCollide: true, shadow: false }); } else rect(ix0, y, iz0, ix1, y + 0.02, iz1, 'tiles', { noCollide: true, shadow: false }); }

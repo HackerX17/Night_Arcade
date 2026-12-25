@@ -974,7 +974,7 @@ const speed = () => baseSpeed(s) * (1 + boost) * slow;
 const score = () => Math.floor(s) + ionsGot * 25 + gatesGot * 100;
 
 function reset(m, tr, sd) {
-  mode = m; track = tr || null; s = 0; a = 0; w = 0; cam = 0; input = 0; touchTarget = null; boost = 0; slow = 1; inv = 0; hull = ENDLESS.hull;
+  nextMark = 1000; mode = m; track = tr || null; s = 0; a = 0; w = 0; cam = 0; input = 0; touchTarget = null; boost = 0; slow = 1; inv = 0; hull = ENDLESS.hull;
   ionsGot = 0; gatesGot = 0; crashes = 0; elapsed = 0; count = 0; rec = []; recT = 0; flash = 0; shake = 0; sparks = []; over = null; lastPass = 0;
   obs = []; gates = []; ions = []; gen = newGen(tr ? tr.seed : sd || ((Date.now() % 2147483646) + 1), 60);
   extend(tr ? tr.len : DRAW + 300);   // a time trial's whole track is made up front

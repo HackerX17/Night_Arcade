@@ -1195,7 +1195,8 @@ function frame(now) {
       if (cause !== "win") for (; popN < popAt; popN++) { const s = snake[popN]; burst(s.x, s.y, bodyCol(skinById(skinId), popN / snake.length, t), 6); }
       if (deadT > 0.3 + snake.length / Math.max(14, snake.length * 1.6) + 0.5) endRun(); }
     shake = Math.max(0, shake - dt * 2.5); flash = Math.max(0, flash - dt * 2.2);
-    const drag = Math.pow(0.9, dt * 60); for (const p of parts) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= drag; p.vy *= drag; }   // the same slow-down at 60 or 120 frames a second parts = parts.filter((p) => p.life > 0);
+    const drag = Math.pow(0.9, dt * 60); for (const p of parts) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= drag; p.vy *= drag; }   // the same slow-down at 60 or 120 frames a second
+    parts = parts.filter((p) => p.life > 0);
     for (const fl of floats) fl.life -= dt; floats = floats.filter((fl) => fl.life > 0);
     draw(state === "play" ? clamp(acc * rate, 0, 1) : state === "menu" ? clamp(acc * 6, 0, 1) : 1);
   } catch (e) { if (!frame.warned) { frame.warned = true; console.error(e); } }

@@ -88,7 +88,7 @@
   // The page's frame clock is wrapped once, before the game loads: the Frame rate setting can hold drawing at 60 or 30
   // frames a second, and Game speed slows the clock the game sees (not the real one) so action games run at 85% or 70%.
   // Music-timed and two-player games keep normal speed.
-  var NOSPEED = { 'strobe-garden': 1, 'puck-nova': 1 };
+  var NOSPEED = { 'strobe-garden': 1, 'strobe': 1, 'puck-nova': 1 };
   var canSpeed = !NOSPEED[id];
   var pnow = performance.now.bind(performance), rBase = pnow(), vBase = rBase, spd = 1;
   var vnow = function () { return vBase + (pnow() - rBase) * spd; };

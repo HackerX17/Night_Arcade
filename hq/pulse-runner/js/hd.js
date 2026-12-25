@@ -45,6 +45,8 @@ export function attach(P) {
   // the film grade on top of the game's bloom
   const grade = K.makeGrade({ vignette: 0.75, grain: 0.02 }); composer.addPass(grade);
   const setRes = () => grade.uniforms.res.value.set(innerWidth, innerHeight); setRes(); addEventListener("resize", setRes);
+  // the wet-road reflection follows the screen size (after the renderer has been resized), on rotation and window changes
+  const mirFit = () => requestAnimationFrame(() => mir.resize()); mirFit(); addEventListener("resize", mirFit);
 
   // chrome runner once the model has loaded; headlights and light cones on every train
   let chromed = false;

@@ -85,7 +85,7 @@ export function attach(S) {
   const sprites = []; let sN = 0;
   function spr(x, y, z, c, size, k = 1) {
     let s = sprites[sN];
-    if (!s) { s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); sprites.push(s); }
+    if (!s) { s = add(K.liftGlow(new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))); sprites.push(s); }   // lifted, so the road can't slice the low glows
     s.visible = true; s.position.set(x, y, z); s.scale.setScalar(size); s.material.color.copy(lin(c, k)); sN++;
   }
 

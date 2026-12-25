@@ -1251,12 +1251,12 @@ function miss(n, why = "head") {
   if (n.end && why === "head") { n.tail = false; judged++; counts.m++; }
   combo = 0; bloom = clamp(bloom - (diff === "hard" ? 0.11 : diff === "normal" ? 0.08 : 0.04), diff === "easy" ? 0.05 : 0, 1);
   pops.push({ lane: n.lane, r: "m", t: 0 }); wilt(); comboUi();
-  if (bloom <= 0 && diff !== "easy" && !wilted) { wilted = true; setTimeout(() => finish(true), 700); }
+  if (bloom <= 0 && diff !== "easy" && !wilted) { wilted = true; wiltEnd(chart); }
 }
 function tailDone(n, ok) {
   n.tail = ok; n.hold = false; judged++;
   if (ok) { wpts += 1; counts.p++; combo++; maxCombo = Math.max(maxCombo, combo); bloom = clamp(bloom + 0.02, 0, 1); burst(n.lane, "p"); grow(n.lane, 1); }
-  else { counts.m++; combo = 0; bloom = clamp(bloom - 0.05, diff === "easy" ? 0.05 : 0, 1); pops.push({ lane: n.lane, r: "m", t: 0 }); wilt(); if (bloom <= 0 && diff !== "easy" && !wilted) { wilted = true; setTimeout(() => finish(true), 700); } }
+  else { counts.m++; combo = 0; bloom = clamp(bloom - 0.05, diff === "easy" ? 0.05 : 0, 1); pops.push({ lane: n.lane, r: "m", t: 0 }); wilt(); if (bloom <= 0 && diff !== "easy" && !wilted) { wilted = true; wiltEnd(chart); } }
   comboUi();
 }
 function releaseHoldSound(lane) { const g = holdSnd[lane]; holdSnd[lane] = null; if (g && AC) { try { g.gain.cancelScheduledValues(AC.currentTime); g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.08); } catch (e) { /* gone */ } } }
@@ -1482,6 +1482,9 @@ function draw(dt) {
 }
 
 // ---------- results ----------
+// a wilted garden ends the song 0.7 s later, but only if that same song is still playing (a quick Restart or Menu used to be caught by it)
+let wiltTimer = 0;
+function wiltEnd(ch) { clearTimeout(wiltTimer); wiltTimer = setTimeout(() => { if (chart === ch && state === "play") finish(true); }, 700); }
 function finish(fail) {
   if (finished) return; finished = true; state = "done"; stopSong();
   // anything left counts as missed
