@@ -155,12 +155,16 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   const deckMat = new THREE.MeshStandardMaterial({ map: conc, color: 0x77746e, roughness: 0.85 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a0908, roughness: 1 });
   const soilMat = new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 1, map: conc });
+  const rubbleMat = new THREE.MeshStandardMaterial({ color: 0xb3a792, roughness: 0.95, map: conc, flatShading: true });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.45, metalness: 0.8 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0xa9adb3, roughness: 0.35, metalness: 0.9 });
   const lampHead = new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.3, emissive: 0x302820 });   // daytime: unlit glass globes
   const lampWhite = lampHead;
   const glowMat = (c, k, tex = T.streak()) => new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(c).multiplyScalar(k), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -2 });
   const poolMat = glowMat(0xffa860, 0, T.dot()), streakMat = glowMat(0xffb070, 0), streakWhite = glowMat(0xcfe0ff, 0);   // night-only glows, off by day
+  // roadside rubble heaps, like the reel's broken kerbs
+  const rubbleGeo = (() => { const g = new THREE.IcosahedronGeometry(1, 2), P = g.attributes.position, R = rng(11); for (let i = 0; i < P.count; i++) { tmpV.fromBufferAttribute(P, i); const n = 0.75 + Math.sin(tmpV.x * 5.1 + tmpV.z * 3.7) * 0.12 + R() * 0.22; P.setXYZ(i, tmpV.x * n, Math.max(-0.15, tmpV.y) * n * 0.55, tmpV.z * n); } g.computeVertexNormals(); return g; })();
+  const slabGeo = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1);
   const crackMat = new THREE.MeshBasicMaterial({ map: T.cracks(3), color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
   const facades = [0, 1, 2].map((s) => { const f = T.facade(s); return new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.glow, emissive: new THREE.Color(1, 0.9, 0.8), emissiveIntensity: 0.04, roughness: s === 0 ? 0.3 : 0.85, metalness: s === 0 ? 0.35 : 0, vertexColors: true }); });
   const roofMat = new THREE.MeshStandardMaterial({ map: conc, color: 0x4a4a4e, roughness: 0.95 });
@@ -269,13 +273,20 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
 
   function buildChunk(ci) {
     const s0 = ci * CH, s1 = s0 + CH, R = rng(ci * 977 + 3), G = new THREE.Group();
-    const A = { road: new Acc(), walk: new Acc(), ground: new Acc(), curb: new Acc(), barrier: new Acc(), deck: new Acc(), dark: new Acc(), soil: new Acc(), metal: new Acc(), rail: new Acc(), lamp: new Acc(), lampW: new Acc(), pool: new Acc(), streak: new Acc(), streakW: new Acc(), crack: new Acc(), roof: new Acc(), bark: new Acc(), frond: new Acc(), cont: new Acc(true), crane: new Acc(), red: new Acc(), tile: new Acc(), tlamp: new Acc(), hill: new Acc(), shop: new Acc(), awn: new Acc(), fire: new Acc(), fac: [new Acc(true), new Acc(true), new Acc(true)] };
+    const A = { road: new Acc(), walk: new Acc(), ground: new Acc(), curb: new Acc(), barrier: new Acc(), deck: new Acc(), dark: new Acc(), soil: new Acc(), metal: new Acc(), rail: new Acc(), lamp: new Acc(), lampW: new Acc(), pool: new Acc(), streak: new Acc(), streakW: new Acc(), crack: new Acc(), rubble: new Acc(), roof: new Acc(), bark: new Acc(), frond: new Acc(), cont: new Acc(true), crane: new Acc(), red: new Acc(), tile: new Acc(), tlamp: new Acc(), hill: new Acc(), shop: new Acc(), awn: new Acc(), fire: new Acc(), fac: [new Acc(true), new Acc(true), new Acc(true)] };
     const dist = districtAt(s0 + CH / 2).id, inTunnel = s0 >= FINISH, D = detail();
     // the road surface, with holes where fissures cut it
     const cuts = []; for (const g of G_.H.gaps) if (g.s + g.w / 2 > s0 && g.s - g.w / 2 - 3 < s1) cuts.push([g.s - g.w / 2 - 3, g.s + g.w / 2, g]);
     const roadCols = [[-7.3, 0.0, 0], [-5.5, 0.04, 0.123], [-3.6, 0.07, 0.253], [-1.8, 0.09, 0.377], [0, 0.1, 0.5], [1.8, 0.09, 0.623], [3.6, 0.07, 0.747], [5.5, 0.04, 0.877], [7.3, 0.0, 1]];
     let a = s0; for (const [c0, c1, g] of cuts.sort((p, q) => p[0] - q[0])) { if (c0 > a) ribbon(A.road, a, Math.min(c0, s1), roadCols, { vScale: T.ROAD_TILE }); if (c0 >= s0 - 3 && c0 < s1) fissure(A, g); a = Math.max(a, c1); }
     if (a < s1) ribbon(A.road, a, s1, roadCols, { vScale: T.ROAD_TILE });
+    // rubble heaps and broken slabs along the kerbs in the old town and on the seawall road
+    if (dist === "old" || dist === "coast") for (let k = 0; k < (D ? 7 : 3); k++) {
+      const s = s0 + R() * CH, sd = R() < 0.5 ? -1 : 1, x = sd * (HALF - 0.6 + R() * 2.6), w = 0.8 + R() * 1.9, y = road.y(s) + 0.1;
+      if (cuts.some(([c0, c1]) => s > c0 - 6 && s < c1 + 6)) continue;
+      place(A.rubble, rubbleGeo, s, x, y, w, 0.5 + R() * 0.9, w * (0.8 + R() * 0.8), R() * 6.28);
+      for (let j = 0; j < 3; j++) place(A.rubble, slabGeo, s + (R() - 0.5) * 4, x + (R() - 0.5) * 2.4 - sd * 0.6, y + 0.08, 0.3 + R() * 0.9, 0.12 + R() * 0.2, 0.3 + R() * 0.7, R() * 6.28, null, null, (R() - 0.5) * 0.6, (R() - 0.5) * 0.6);
+    }
     // hairline cracks across the asphalt
     for (let k = 0; k < (D ? 12 : 5); k++) { const s = s0 + R() * CH, x = (R() - 0.5) * 12, sz = 4 + R() * 10; if (cuts.some(([c0, c1]) => s > c0 - 6 && s < c1 + 6)) continue; place(A.crack, PLANE, s, x, road.y(s) + 0.105, sz, sz, 1, R() * 6.28, null, null, -Math.PI / 2); }
 
@@ -381,7 +392,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const add = (acc, mat, { shadow = false, receive = true } = {}) => { if (acc.empty) return; const m = new THREE.Mesh(acc.geo(), mat); m.castShadow = shadow && HQ; m.receiveShadow = receive && HQ; G.add(m); };
     add(A.road, roadMat); add(A.walk, walkMat); add(A.ground, groundMat); add(A.curb, curbMat); add(A.barrier, barrierMat, { shadow: true }); add(A.deck, deckMat, { shadow: true });
     add(A.dark, darkMat); add(A.soil, soilMat); add(A.metal, metalMat, { shadow: true }); add(A.rail, railMat); add(A.lamp, lampHead, { receive: false }); add(A.lampW, lampWhite, { receive: false });
-    add(A.pool, poolMat, { receive: false }); add(A.streak, streakMat, { receive: false }); add(A.streakW, streakWhite, { receive: false }); add(A.crack, crackMat, { receive: false });
+    add(A.pool, poolMat, { receive: false }); add(A.streak, streakMat, { receive: false }); add(A.streakW, streakWhite, { receive: false }); add(A.crack, crackMat, { receive: false }); add(A.rubble, rubbleMat, { shadow: true });
     add(A.roof, roofMat); add(A.bark, barkMat, { shadow: true }); add(A.frond, frondMat, { shadow: true }); add(A.cont, containerMat, { shadow: true }); add(A.crane, craneMat, { shadow: true }); add(A.red, redBlink, { receive: false });
     add(A.tile, tileMat); add(A.tlamp, tunnelLamp, { receive: false }); add(A.hill, hillMat); add(A.shop, shopMat, { receive: false }); add(A.awn, awnMat); add(A.fire, fireMat, { receive: false });
     A.fac.forEach((acc, i) => add(acc, facades[i], { shadow: i !== 2 }));
@@ -604,6 +615,9 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       }
       if (c.boosting && rnd() < 0.6) glow.emit({ x: P.x - fwd.x * 2.6, y: P.y + 0.38, z: P.z - fwd.z * 2.6, vx: -fwd.x * 8, vy: 0.3, vz: -fwd.z * 8, drag: 0.3, s0: 0.5, s1: 0.1, r: 0.5, gc: 0.7, b: 1, a: 1.2, life: 0.25 });
     }
+    // --- tall dust plumes rising from collapsing buildings beside the road ahead
+    if (G.state === "run" && rnd() < 0.5 * fxK() * dt * 60) { const sd = rnd() < 0.5 ? -1 : 1; road.point(c.s + 40 + rnd() * 110, sd * (HALF + 3 + rnd() * 9), P3);
+      smoke.emit({ x: P3[0], y: P3[1] + rnd() * 2, z: P3[2], vx: (rnd() - 0.5) * 1.5, vy: 1.2 + rnd() * 2.2, vz: (rnd() - 0.5) * 1.5, drag: 0.5, s0: 3, s1: 11, r: 0.62, gc: 0.88, b: 0.76, a: 0.32, life: 3.5 + rnd() * 2, rot: rnd() * 6, spin: 0.15 }); }
     // --- the quake front behind you: a wall of dust where the road is falling away
     const fs = G.front.s;
     if (fs > -40 && c.s - fs < 420) { const n = Math.ceil(3 * fxK() * dt * 60); for (let i = 0; i < n; i++) { road.point(fs - rnd() * 8, (rnd() - 0.5) * 30, P3); smoke.emit({ x: P3[0], y: P3[1] - 1, z: P3[2], vx: (rnd() - 0.5) * 3, vy: 3 + rnd() * 6, vz: (rnd() - 0.5) * 3, drag: 0.6, s0: 5, s1: 16, r: 0.34, gc: 0.3, b: 0.27, a: 0.6, life: 3.5, rot: rnd() * 6, spin: 0.2 }); }
@@ -717,10 +731,10 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const yawT = P.yaw - c.slip * 0.3; if (!camInit) { camYaw = yawT; camY = P.y + 2.3; camInit = true; }
     let dy = yawT - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * (1 - Math.exp(-dt * 5));
     const fwd = tmpV.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-    const dist = 5.3 + sp * 0.7 + (c.boosting ? 0.4 : 0), hgt = 2.6 - sp * 0.2 + (c.air ? 0.4 : 0);
+    const dist = 5.4 + sp * 0.7 + (c.boosting ? 0.4 : 0), hgt = 3.0 - sp * 0.2 + (c.air ? 0.4 : 0);
     camY += (Math.max(P.y, road.y(c.s - dist)) + hgt - camY) * (1 - Math.exp(-dt * 7));
     camPos.set(P.x - fwd.x * dist, camY, P.z - fwd.z * dist);
-    camLook.set(P.x + fwd.x * 8, P.y + 0.55, P.z + fwd.z * 8);
+    camLook.set(P.x + fwd.x * 7, P.y + 0.3, P.z + fwd.z * 7);
     shake = Math.max(0, shake - dt * 1.6); flash = Math.max(0, flash - dt * 1.8);
     const amp = (0.03 + G.quake * 0.09 + shake * 0.22) * calm * prefShake;
     const n1 = Math.sin(tAcc * 37.1) * 0.6 + Math.sin(tAcc * 23.7) * 0.4, n2 = Math.sin(tAcc * 31.3 + 1) * 0.6 + Math.sin(tAcc * 19.1) * 0.4;
