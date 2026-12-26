@@ -29,7 +29,7 @@ $("ui").innerHTML = `
 <div class="hbtns"><button class="iconbtn" data-am-open aria-label="Music and sound">${ICON_MUSIC}</button>
   <button class="iconbtn" id="pauseBtn" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button></div>
 <div class="overlay" id="menu">
-  <h1 class="logo">FAULT<em>LINE</em> RUN${HQPAGE ? '<span class="hq" aria-label="H Q edition">HQ</span>' : ""}</h1>
+  <h1 class="logo">FAULT<em>LINE</em> RUN</h1>
   <p class="tag">Port Halvern is coming apart. Drive the Kestrel GT through the old town, along the seawall and over the harbor freeway, and reach the Harbor Tunnel before the quake swallows the road behind you.</p>
   <p class="optlbl">Difficulty</p>
   <div class="opts" role="group" aria-label="Difficulty" id="lvlRow">

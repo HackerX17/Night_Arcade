@@ -730,23 +730,5 @@ window.ARCADE_CALM = (() => { try { return matchMedia("(prefers-reduced-motion: 
 </script>
 <!-- arcade-music:end -->
 <script type="module" src="../../faultline-run/js/main.js"></script>
-<script>
-// Version switch for the Night Arcade site: Original and 3D open the regular Faultline Run in that look, HQ is this page.
-(() => {
-  let base = null;
-  try { const u = new URL(location.href), m = u.pathname.match(/^(.*\/)hq\/(faultline-run\/(?:index\.html)?)$/); if (m) base = u.origin + m[1] + m[2]; } catch (e) { base = null; }
-  if (!base) return;
-  const go = (m) => location.replace(base + "?gfx=" + m);
-  const mount = () => {
-    const host = document.querySelector("#menu"); if (!host || host.querySelector(".fr-ver")) return false;
-    const w = document.createElement("div"); w.className = "gfx-switch fr-ver";
-    w.innerHTML = '<span class="gfx-label">Graphics</span><span class="gfx-pill" role="group" aria-label="Graphics"><button type="button" data-gfx="orig" aria-pressed="false">Original</button><button type="button" data-gfx="3d" aria-pressed="false">3D</button><button type="button" data-gfx="hq" aria-pressed="true">HQ</button></span>';
-    for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "keydown"]) w.addEventListener(t, (e) => e.stopPropagation());
-    for (const b of w.querySelectorAll("button")) b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); if (b.dataset.gfx !== "hq") go(b.dataset.gfx); });
-    const row = host.querySelector(".gfx-row"); (row || host).appendChild(w); return true;
-  };
-  if (!mount()) { const t = setInterval(() => { if (mount()) clearInterval(t); }, 200); setTimeout(() => clearInterval(t), 8000); }
-})();
-</script>
 </body>
 </html>
