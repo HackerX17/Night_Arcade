@@ -5,7 +5,7 @@
 (function () {
   var me = document.currentScript, id = (me && me.getAttribute('data-game')) || 'game', KEY = 'na.gfx.' + id, mode = 'orig';
   // the HQ page that matches this page: the arcade's root is the folder above shared/
-  var HQ_DIRS = ['afterglow-links','beam-weaver','blackout-grid','cascade-bloom','chopper-cave','crosswire','firewall-nights','glowline','glyph-rain','grid-viper','ion-tunnel','iron-sector','last-light','lumen-spire','lumen-turf','midnight-carnival','neon-depths','neon-swish','night-reef','nightshift-tycoon','nova-jar','nova-strike','prism-breaker','puck-nova','pulse-runner','redline-nights','sandblade','sandblade-legion','sandblade-siege','shadow-courier','skyline-leap','slingstar','strobe-garden','tetherline','tilt-city','void-eater','volt-rider','wakeglow'];
+  var HQ_DIRS = ['afterglow-links','faultline-run','beam-weaver','blackout-grid','cascade-bloom','chopper-cave','crosswire','firewall-nights','glowline','glyph-rain','grid-viper','ion-tunnel','iron-sector','last-light','lumen-spire','lumen-turf','midnight-carnival','neon-depths','neon-swish','night-reef','nightshift-tycoon','nova-jar','nova-strike','prism-breaker','puck-nova','pulse-runner','redline-nights','sandblade','sandblade-legion','sandblade-siege','shadow-courier','skyline-leap','slingstar','strobe-garden','tetherline','tilt-city','void-eater','volt-rider','wakeglow'];
   var hqURL = null;
   try {
     var root = new URL('../', me.src), here = new URL(location.href);
