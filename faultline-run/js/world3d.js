@@ -5,6 +5,7 @@ import * as THREE from "three";
 import * as K from "../../hq/kit/hq.js";
 import * as T from "./tex.js";
 import { kestrel, carMaterials, trafficKit } from "./cars.js";
+import { loadCar } from "./carmodel.js";
 import { HALF, FINISH, VMAX, districtAt, rng } from "./sim.js";
 
 const CH = 120;                 // scenery is built in 120 m chunks along the road
@@ -527,6 +528,15 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   // ---------- the player's car and traffic ----------
   const CM = carMaterials(env);
   const kes = kestrel(env, CM, { physical: HQ }); scene.add(kes.group);
+  // HQ: swap the code-built body for the detailed model once it has loaded (the code car stays as the fallback)
+  let car3d = null;
+  if (HQ && !window.FAULTLINE_CODE_CAR) loadCar(env).then((m) => {
+    car3d = m; const keep = new Set(kes.flames);
+    for (const ch of kes.body.children) if (!keep.has(ch)) ch.visible = false;
+    kes.wheels.visible = false; kes.body.add(m.root);
+    kes.flames.forEach((f, i) => { f.rotation.x = Math.PI / 2 - 0.04; f.position.set((i ? 1 : -1) * 0.1, 0.5, 2.6); });
+    if (V.warm) V.warm(scene, camera);
+  }).catch((e) => console.warn("Faultline Run: car model failed to load, using the built-in car", e));
   const shadowBlob = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ map: T.dot(), color: 0x000000, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
   shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.scale.set(3.2, 6, 1); scene.add(shadowBlob);
   const beams = new THREE.Mesh(PLANE, glowMat(0xfff0d8, 0.16, T.streak())); beams.rotation.x = -Math.PI / 2; beams.scale.set(7, 30, 1); scene.add(beams);
@@ -576,13 +586,14 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     kes.body.rotation.set(-slope + (c.air ? -c.vy * 0.012 : 0) + kick.x * 0.004 + (G.input.brake ? 0.025 : 0) - (c.boosting ? 0.015 : 0), 0, -c.steer * 0.045 * (c.v / VMAX) + Math.sin(tAcc * 31) * 0.004 * q, "XYZ");
     kes.body.position.y = Math.sin(tAcc * 23) * 0.012 * q + kick.step(dt) * 0.01;
     kes.wheels.rotation.x = -slope;
+    if (car3d) car3d.update(dt, G.state === "run" ? c.v : 0, c.steer, !!G.input.brake);
     const brakeK = G.input.brake ? 3.2 : 1; CM.tail.color.setRGB(1, 0.05, 0.04).multiplyScalar(2.3 * brakeK);
     for (const f of kes.flames) { f.material.opacity = c.boosting ? 0.75 + Math.sin(tAcc * 60) * 0.2 : 0; f.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
     shadowBlob.position.set(P.x, road.y(c.s) + 0.12, P.z); shadowBlob.rotation.z = P.yaw; shadowBlob.material.opacity = 0.75 / (1 + c.hop * 0.6);
     const fx = Math.sin(-P.yaw) * -1, fz = -Math.cos(P.yaw);   // forward on the ground
     const fwd = tmpV.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
     beams.position.set(P.x + fwd.x * 17, road.y(c.s + 17) + 0.13, P.z + fwd.z * 17); beams.rotation.z = P.yaw; void fx; void fz;
-    head.position.set(P.x + fwd.x * 2.6, P.y + 0.6, P.z + fwd.z * 2.6); head.target.position.set(P.x + fwd.x * 30, road.y(c.s + 30) - 0.5, P.z + fwd.z * 30);
+    head.position.set(P.x + fwd.x * 3.2, P.y + 0.5, P.z + fwd.z * 3.2); head.target.position.set(P.x + fwd.x * 30, road.y(c.s + 30) - 0.5, P.z + fwd.z * 30);
     // --- spray off the rear tyres on the wet road; dust when the road is dry
     if (G.state === "run" && c.v > 12 && !c.air) {
       const rate = (c.v / VMAX) * (2.2 + c.wet * 3) * fxK() * dt * 60;
@@ -706,10 +717,10 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const yawT = P.yaw - c.slip * 0.3; if (!camInit) { camYaw = yawT; camY = P.y + 2.3; camInit = true; }
     let dy = yawT - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * (1 - Math.exp(-dt * 5));
     const fwd = tmpV.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-    const dist = 5.5 + sp * 0.7 + (c.boosting ? 0.4 : 0), hgt = 1.85 - sp * 0.15 + (c.air ? 0.4 : 0);
+    const dist = 5.3 + sp * 0.7 + (c.boosting ? 0.4 : 0), hgt = 2.6 - sp * 0.2 + (c.air ? 0.4 : 0);
     camY += (Math.max(P.y, road.y(c.s - dist)) + hgt - camY) * (1 - Math.exp(-dt * 7));
     camPos.set(P.x - fwd.x * dist, camY, P.z - fwd.z * dist);
-    camLook.set(P.x + fwd.x * 6, P.y + 1.05, P.z + fwd.z * 6);
+    camLook.set(P.x + fwd.x * 8, P.y + 0.55, P.z + fwd.z * 8);
     shake = Math.max(0, shake - dt * 1.6); flash = Math.max(0, flash - dt * 1.8);
     const amp = (0.03 + G.quake * 0.09 + shake * 0.22) * calm * prefShake;
     const n1 = Math.sin(tAcc * 37.1) * 0.6 + Math.sin(tAcc * 23.7) * 0.4, n2 = Math.sin(tAcc * 31.3 + 1) * 0.6 + Math.sin(tAcc * 19.1) * 0.4;

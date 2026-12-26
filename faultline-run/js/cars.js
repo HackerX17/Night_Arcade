@@ -103,8 +103,8 @@ export function kestrel(env, M, { physical = true } = {}) {
   const shell = new THREE.Mesh(bodyGeometry(S, { stations: physical ? 72 : 44, ring: physical ? 44 : 28 }), [paintM, M.glass, M.trim]); shell.castShadow = true; body.add(shell);
   const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; body.add(m); return m; };
   part(new THREE.BoxGeometry(1.6, 0.035, 0.22), M.trim, 0, 0.12, -2.2);               // front splitter
-  for (let k = -3; k <= 3; k++) part(new THREE.BoxGeometry(0.025, 0.14, 0.4), M.trim, k * 0.2, 0.26, 2.12, 0.42);   // diffuser fins
-  part(new THREE.BoxGeometry(1.5, 0.03, 0.42), M.trim, 0, 0.2, 2.1, 0.42);              // diffuser floor
+  for (let k = -3; k <= 3; k++) part(new THREE.BoxGeometry(0.025, 0.14, 0.4), M.trim, k * 0.2, 0.26, 2.12, 0.42).userData.keep = true;   // diffuser fins
+  part(new THREE.BoxGeometry(1.5, 0.03, 0.42), M.trim, 0, 0.2, 2.1, 0.42).userData.keep = true;              // diffuser floor
   part(new THREE.BoxGeometry(1.3, 0.2, 0.04), M.trim, 0, 0.33, 2.3);                 // the black rear panel inside the yellow tail
   for (const sd of [-1, 1]) {
     part(new THREE.BoxGeometry(0.42, 0.04, 0.16), M.head, sd * 0.6, 0.5, -2.2, -0.5, sd * 0.25);   // slim headlight blades
