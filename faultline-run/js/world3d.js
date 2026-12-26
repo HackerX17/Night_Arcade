@@ -116,11 +116,17 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   // ---------- materials ----------
   const puddle = T.puddles();
   const wetU = { wet: { value: 0.75 } };
-  function wetPatch(mat, { k = 1, dark = 0.55, rough = 0.035, scale = 38 } = {}) {   // puddles in world space: darker albedo, mirror-like roughness
+  // HQ: a planar mirror of the scene about the road's height near the car, sampled by the wet road so puddles hold
+  // the buildings, palms and sky like real wet asphalt does
+  const mirror = HQ ? { rt: new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType }), cam: new THREE.PerspectiveCamera(), mat: new THREE.Matrix4(), clip: [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)] } : null;
+  const mirU = { mirrorTex: { value: mirror ? mirror.rt.texture : null }, mirrorMat: { value: mirror ? mirror.mat : new THREE.Matrix4() } };
+  function wetPatch(mat, { k = 1, dark = 0.55, rough = 0.035, scale = 38, mir = false } = {}) {   // puddles in world space: darker albedo, mirror-like roughness
+    const useMir = mir && mirror;
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.puddleMap = { value: puddle }; sh.uniforms.wetK = wetU.wet;
+      if (useMir) { sh.uniforms.mirrorTex = mirU.mirrorTex; sh.uniforms.mirrorMat = mirU.mirrorMat; }
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;").replace("#include <project_vertex>", "#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D puddleMap; uniform float wetK; varying vec3 vWP;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D puddleMap; uniform float wetK; varying vec3 vWP;" + (useMir ? "\nuniform sampler2D mirrorTex; uniform mat4 mirrorMat;" : ""))
         .replace("#include <map_fragment>", `#include <map_fragment>
           float pdA = texture2D(puddleMap, vWP.xz / ${scale.toFixed(1)}).r, pdB = texture2D(puddleMap, vWP.xz / 7.3 + 0.37).r;
           float wetF = clamp(pdA * 1.15 + pdB * 0.3 - 0.1, 0.0, 1.0) * wetK * ${k.toFixed(2)};
@@ -128,11 +134,18 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
         .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
           roughnessFactor = mix(roughnessFactor, ${rough.toFixed(3)}, wetF);`)
         .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, wetF * 0.85));");
+      if (useMir) sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", `
+          vec4 mp = mirrorMat * vec4(vWP, 1.0); vec2 muv = mp.xy / mp.w + normal.xz * 0.04 * (1.0 - wetF);
+          vec3 mc = texture2D(mirrorTex, muv).rgb;
+          float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(normalize(vViewPosition), -normal), 0.0, 1.0), 5.0);
+          float mk = clamp((0.05 + wetF * wetF * 0.95) * mix(0.3, 1.0, fres) * wetK, 0.0, 0.88);
+          outgoingLight = mix(outgoingLight, mc, mk);
+          #include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => "wet" + k + dark + rough + scale;
+    mat.customProgramCacheKey = () => "wet" + k + dark + rough + scale + (useMir ? "m" : "");
     return mat;
   }
-  const roadMat = wetPatch(new THREE.MeshStandardMaterial({ color: 0x9a948c, map: T.asphalt(HQ ? 1024 : 512), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.72, metalness: 0 }));
+  const roadMat = wetPatch(new THREE.MeshStandardMaterial({ color: 0x9a948c, map: T.asphalt(HQ ? 1024 : 512), normalMap: T.grainNormal(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.72, metalness: 0 }), { mir: true });
   const conc = T.concrete(12), walkTex = T.concrete(31, [134, 132, 126]);
   const walkMat = wetPatch(new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.8, color: 0xc8c4bc }), { k: 0.6, scale: 21 });
   const groundMat = wetPatch(new THREE.MeshStandardMaterial({ map: conc, color: 0x5a5a5e, roughness: 0.9 }), { k: 0.5, scale: 44 });
@@ -703,7 +716,22 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 35) / 55, 0, 1) * (c.boosting ? 1 : 0.5) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.94; pr.bloomK.value = 0.32; pr.sat.value = 1.05;
   }
 
-  function render(G, dt) { if (G) update(G, dt); V.render(scene, camera, dt); V.adapt(dt * 1000); }
+  const mBias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), mT = new THREE.Vector3(), mD = new THREE.Vector3();
+  function mirrorPass(G) {
+    if (!mirror || !G) return;
+    const r = renderer, sz = r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(64, sz.x >> 1), h = Math.max(64, sz.y >> 1);
+    if (mirror.rt.width !== w || mirror.rt.height !== h) mirror.rt.setSize(w, h);
+    const hy = road.y(G.car.s) + 0.11, mc = mirror.cam;   // reflect the camera about the road's plane
+    camera.updateMatrixWorld(); mc.copy(camera); mc.position.set(camera.position.x, 2 * hy - camera.position.y, camera.position.z);
+    camera.getWorldDirection(mD); mT.copy(camera.position).add(mD); mT.y = 2 * hy - mT.y; mc.up.set(0, -1, 0); mc.lookAt(mT); mc.updateMatrixWorld(); mc.updateProjectionMatrix();
+    mirror.mat.copy(mBias).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
+    mirror.clip[0].constant = -(hy + 0.05);
+    const prevRT = r.getRenderTarget(), prevClip = r.clippingPlanes, au = r.shadowMap.autoUpdate, rv = roadVis(false);
+    r.shadowMap.autoUpdate = false; r.clippingPlanes = mirror.clip; r.setRenderTarget(mirror.rt); r.clear(); r.render(scene, mc);
+    r.setRenderTarget(prevRT); r.clippingPlanes = prevClip; r.shadowMap.autoUpdate = au; roadVis(rv);
+  }
+  function roadVis(v) { const was = roadMat.visible; roadMat.visible = v; return was; }   // the road never reflects itself
+  function render(G, dt) { if (G) update(G, dt); mirrorPass(G); V.render(scene, camera, dt); V.adapt(dt * 1000); }
   function resize(w, h) { V.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   if (onReady) onReady();
   return { V, scene, camera, setRun, prebuild, render, resize, get chunks() { return chunks.size; }, update, kes, hz };
