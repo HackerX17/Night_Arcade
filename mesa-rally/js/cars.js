@@ -145,8 +145,8 @@ export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome 
         gRust = smoothstep(th, th + 0.025, m0); gDeep = smoothstep(th + 0.06, th + 0.16, m0);
         float fine = rn3(vObj * 40.0 + uSeed), fade = 0.82 + rn3(vObj * 5.0 + uSeed) * 0.3;
         vec3 paint = mix(uPaint * fade * (0.85 + rn3(vec3(vObj.x * 3.0, vObj.y * 30.0, vObj.z * 3.0) + uSeed) * 0.22), vec3(0.6, 0.57, 0.52) * (0.85 + fine * 0.25), uChrome);
-        vec3 rustC = mix(vec3(0.19, 0.075, 0.03), vec3(0.07, 0.032, 0.015), gDeep) * (0.7 + fine * 0.6);
-        rustC = mix(rustC, vec3(0.36, 0.15, 0.05), smoothstep(0.6, 0.92, rn3(vObj * 22.0 + uSeed)) * 0.45);
+        vec3 rustC = mix(vec3(0.14, 0.055, 0.022), vec3(0.055, 0.025, 0.012), gDeep) * (0.7 + fine * 0.6);
+        rustC = mix(rustC, vec3(0.3, 0.12, 0.04), smoothstep(0.66, 0.94, rn3(vObj * 22.0 + uSeed)) * 0.4);
         vec3 col = mix(paint, rustC, gRust);
         gDust = smoothstep(0.7, 0.35, vObj.y) * (0.35 + rn3(vObj * 9.0) * 0.4) * (1.0 - uChrome * 0.5);
         col = mix(col, vec3(0.5, 0.3, 0.18), gDust);
@@ -200,9 +200,19 @@ function addFlag(G, M, { x, z, h = 2.8, col = [196, 26, 22], seed = 3, size = [1
 }
 
 // ---------- the player's Rustjack ----------
+// the detailed model of the Rustjack (models/rustjack.glb, built by tools/models/rustjack.mjs): loaded once by the 3D looks,
+// then put onto every Rustjack built so far in place of the built-in one, with the same rust, paint and chrome shaders
+let RJ = null; const rjWait = [];
+export function loadRustjackModel(url) {
+  if (RJ !== null) return rjReady; RJ = false;
+  return (rjReady = import("../../hq/kit/addons/loaders/GLTFLoader.js").then(({ GLTFLoader }) => { const ld = new GLTFLoader(); return globalThis.__MR_GLB ? ld.parseAsync(globalThis.__MR_GLB, "") : ld.loadAsync(String(url)); })
+    .then((gltf) => { RJ = gltf.scene; for (const f of rjWait.splice(0)) f(); })
+    .catch((e) => { console.info("Rustjack model not loaded, keeping the built-in car:", e && e.message); }));
+}
+let rjReady = null;
 export function rustjack(M) {
   const S = SHAPES.rustjack, G = new THREE.Group(), body = new THREE.Group(); G.add(body);
-  const paintM = rustyPaint(M, [30, 116, 110], { seed: 5, rust: 0.42, gloss: 0.58 });
+  const paintM = rustyPaint(M, [30, 116, 110], { seed: 8, rust: 0.42, gloss: 0.58 });
   const shell = new THREE.Mesh(bodyGeometry(S, { stations: M.physical ? 70 : 44, ring: M.physical ? 44 : 28 }), [paintM, M.glass]); shell.castShadow = true; shell.receiveShadow = true; body.add(shell);
   const add = (geos, mat, shadow = true) => { const m = new THREE.Mesh(merge(geos), mat); m.castShadow = shadow; m.receiveShadow = true; body.add(m); return m; };
   const L = S.len, zt = (t) => -L / 2 + t * L, yt = (t) => lerpK(S.top, t);
@@ -217,25 +227,34 @@ export function rustjack(M) {
   const tails = add([cyl(0.12, 0.04, -0.7, 0.9, L / 2 + 0.02, "z", 28), cyl(0.12, 0.04, 0.7, 0.9, L / 2 + 0.02, "z", 28)], M.tail, false);
   const ring = new THREE.TorusGeometry(0.13, 0.016, 8, 28);
   add([ring.clone().translate(-0.7, 0.9, L / 2 + 0.03), ring.clone().translate(0.7, 0.9, L / 2 + 0.03)], M.chrome);
-  const bumpM = rustyPaint(M, [190, 172, 142], { seed: 21, rust: 0.45, gloss: 0.6 });
+  const bumpM = rustyPaint(M, [178, 154, 122], { seed: 21, rust: 0.5, gloss: 0.62 });
   add([box(2.12, 0.16, 0.22, 0, 0.62, L / 2 + 0.14), box(2.04, 0.05, 0.26, 0, 0.53, L / 2 + 0.13), cyl(0.08, 0.22, -1.06, 0.62, L / 2 + 0.14, "z", 12), cyl(0.08, 0.22, 1.06, 0.62, L / 2 + 0.14, "z", 12),
     box(0.07, 0.36, 0.06, -0.48, 0.59, L / 2 + 0.26), box(0.07, 0.36, 0.06, 0.48, 0.59, L / 2 + 0.26),
     box(1.96, 0.16, 0.18, 0, 0.6, -L / 2 - 0.1), box(0.08, 0.28, 0.1, -0.45, 0.62, -L / 2 - 0.2), box(0.08, 0.28, 0.1, 0.45, 0.62, -L / 2 - 0.2)], bumpM);
-  const ex = [-0.33, -0.11, 0.11, 0.33];
+  const ex = [-0.34, -0.115, 0.115, 0.34];
   add(ex.map((x) => cyl(0.092, 0.3, x, 0.43, L / 2 + 0.2, "z", 18)), M.chrome);
   add(ex.map((x) => cyl(0.07, 0.02, x, 0.43, L / 2 + 0.35, "z", 14)), M.soot, false);
   // the blower: a chrome block through the hood with twin rounded scoops
   add([box(0.34, 0.2, 0.42, 0, yt(0.2) + 0.08, zt(0.2)), box(0.3, 0.06, 0.3, 0, yt(0.2) + 0.21, zt(0.2)), cyl(0.12, 0.42, 0, yt(0.2) + 0.33, zt(0.2) + 0.02, "x", 18), new THREE.SphereGeometry(0.12, 14, 10).translate(-0.21, yt(0.2) + 0.33, zt(0.2) + 0.02), new THREE.SphereGeometry(0.12, 14, 10).translate(0.21, yt(0.2) + 0.33, zt(0.2) + 0.02)], M.chrome);
   // roll cage: rails along the roof edges down to the deck, and a hoop over the rear window
   const rail = (sd) => [tube([sd * 0.66, yt(0.38) + 0.02, zt(0.38)], [sd * 0.6, yt(0.47) + 0.05, zt(0.47)], 0.028), tube([sd * 0.6, yt(0.47) + 0.05, zt(0.47)], [sd * 0.6, yt(0.6) + 0.05, zt(0.6)], 0.028), tube([sd * 0.6, yt(0.6) + 0.05, zt(0.6)], [sd * 0.64, yt(0.9) + 0.05, zt(0.9)], 0.03), tube([sd * 0.64, yt(0.9) + 0.05, zt(0.9)], [sd * 0.66, yt(0.955) + 0.01, zt(0.955)], 0.03), box(0.12, 0.02, 0.14, sd * 0.66, yt(0.955), zt(0.955))];
-  add([...rail(-1), ...rail(1)], rustyPaint(M, [170, 150, 118], { seed: 27, rust: 0.5, gloss: 0.5 })); add([tube([-0.62, yt(0.6) + 0.05, zt(0.6)], [0.62, yt(0.6) + 0.05, zt(0.6)], 0.035)], M.soot);
+  const cageM = rustyPaint(M, [170, 150, 118], { seed: 27, rust: 0.5, gloss: 0.5 }); add([...rail(-1), ...rail(1)], cageM); add([tube([-0.62, yt(0.6) + 0.05, zt(0.6)], [0.62, yt(0.6) + 0.05, zt(0.6)], 0.035)], M.soot);
   // underneath: skid plate, mud flaps behind the wheels
   add([box(1.5, 0.06, 3.6, 0, 0.5, 0), box(0.38, 0.3, 0.02, -1.0, 0.45, 1.85), box(0.38, 0.3, 0.02, 1.0, 0.45, 1.85)], M.soot);
   const flames = [];
   { const gH = new THREE.PlaneGeometry(0.34, 3.1); gH.rotateX(-Math.PI / 2); const gV = gH.clone().rotateZ(Math.PI / 2);   // two crossed cards per pipe
-    for (const x of ex) for (const g of [gH, gV]) { const f = new THREE.Mesh(g, M.flame); f.position.set(x, 0.43, L / 2 + 0.36 + 1.55); f.renderOrder = 4; body.add(f); flames.push(f); } }
+    for (const x of ex) for (const g of [gH, gV]) { const f = new THREE.Mesh(g, M.flame); f.position.set(x, 0.41, L / 2 + 0.22 + 1.55); f.renderOrder = 4; body.add(f); flames.push(f); } }
   const flagMesh = addFlag(body, M, { x: -0.8, z: 1.78, h: 3.05, col: [150, 16, 22], seed: 3, size: [1.4, 0.95], wood: true });
   const W = wheels(G, S, M, { w: 0.5, rimMat: M.chrome });
+  const keep = new Set([...flames, flagMesh]); body.children.forEach((o) => { if (o.material === M.cage || o.material === M.steel || (o.material && o.material.color && o.material.color.getHex() === 0x6a4630)) keep.add(o); });   // the flag and its pole stay
+  const upgrade = () => {
+    const slots = { paint: paintM, glass: M.glass, slat: slatM, cage: cageM, bumper: bumpM, chrome: M.chrome, steel: bumpM, soot: M.soot, tail: M.tail, lamp: M.head, tire: M.tire, rim: M.chrome };
+    for (const o of body.children.slice()) if (!keep.has(o)) body.remove(o);
+    const src = RJ.getObjectByName("body"), wsrc = RJ.getObjectByName("wheel");
+    for (const m of src.children) { const o = new THREE.Mesh(m.geometry, slots[m.material.name] || M.steel); o.castShadow = m.material.name !== "tail" && m.material.name !== "lamp"; o.receiveShadow = true; body.add(o); }
+    for (const w of W) { w.spin.clear(); for (const m of wsrc.children) { const o = new THREE.Mesh(m.geometry, slots[m.material.name] || M.steel); o.castShadow = true; w.spin.add(o); } }
+  };
+  if (RJ) upgrade(); else rjWait.push(upgrade);
   return { group: G, body, wheels: W, flames, tails, flag: flagMesh, S, paint: paintM };
 }
 

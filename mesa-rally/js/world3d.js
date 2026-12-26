@@ -62,6 +62,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   const HQ = edition === "hq";
   const V = K.view({ parent, before, tier: HQ ? K.startTier() : "low", lockTier: !HQ });
   const renderer = V.renderer, Tr = () => V.tier;
+  const modelReady = C.loadRustjackModel(new URL("../models/rustjack.glb", import.meta.url));   // the detailed car arrives a moment after the built-in one
   // the sun drifts with the stages: high over the canyon's shoulder, then low and dead ahead over the lake and the pan (into the glare)
   const SUN0 = SUN.clone(), avgFwd = (s0, s1) => { let x = 0, z = 0; for (let s = s0; s <= s1; s += 40) { const h = course.heading(s); x += Math.sin(h); z -= Math.cos(h); } const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
   const sunAhead = ([fx, fz], el, turn) => { const c = Math.cos(turn), sn = Math.sin(turn), x = fx * c - fz * sn, z = fx * sn + fz * c; return new THREE.Vector3(x * Math.cos(el), Math.sin(el), z * Math.cos(el)).normalize(); };
@@ -547,5 +548,5 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   function resize(w, h) { V.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (water && water.getRenderTarget) { const k = (Tr().name === "high" ? 0.5 : 0.35) * Math.min(2, devicePixelRatio || 1); water.getRenderTarget().setSize(Math.max(64, Math.round(w * k)), Math.max(64, Math.round(h * k))); } }
   sunArch();
   if (onReady) onReady();
-  return { V, scene, camera, setRun, prebuild, render, resize, get chunks() { return chunks.size; }, update, hAt, floorY };
+  return { V, scene, camera, setRun, prebuild, render, resize, modelReady, get chunks() { return chunks.size; }, update, hAt, floorY };
 }
