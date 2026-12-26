@@ -236,6 +236,8 @@ function frame(ts) {
   if (mode === "play" || mode === "result") {
     acc += dt; let n = 0;
     while (acc >= STEP && n < 12) { if (mode === "play") input(STEP); sim.step(G, STEP); acc -= STEP; n++; }
+    // finish the frame with a short step, so the car moves exactly as far as the time that passed: whole steps alone moved it 1, 2 or 3 steps a frame, and the world juddered
+    if (n >= 12) acc = 0; else if (acc > 1e-4) { if (mode === "play") input(acc); sim.step(G, acc); acc = 0; }
     const evs = G.events.slice(); sounds(evs); if (mode === "play") hud(dt, evs);
     if (mode === "play") {
       const c = G.car; engine.set(G.state === "count" ? 0.35 : 0.55 + 0.45 * (c.boosting ? 1 : c.v / sim.VMAX), 0.55 + (c.v / sim.VMAX) * 1.25 + (c.boosting ? 0.15 : 0)); rumble.set(0.25 + G.quake * 0.8, 0.8 + G.shock * 0.3);

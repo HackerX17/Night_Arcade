@@ -592,10 +592,10 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const P = carPose(G);
     // --- the car: yaw, pitch on slopes, body roll and dive, a little shiver from the quake
     kes.group.position.set(P.x, P.y, P.z);
-    const slope = Math.atan(road.slope(c.s)), q = G.quake * (window.ARCADE_CALM ? 0.2 : 1);
+    const slope = Math.atan(road.slope(c.s)), q = G.shock * (window.ARCADE_CALM ? 0.2 : 1);   // the body only shivers in an aftershock
     kes.group.rotation.set(0, P.yaw - c.slip * 0.6, 0, "YXZ");
-    kes.body.rotation.set(-slope + (c.air ? -c.vy * 0.012 : 0) + kick.x * 0.004 + (G.input.brake ? 0.025 : 0) - (c.boosting ? 0.015 : 0), 0, -c.steer * 0.045 * (c.v / VMAX) + Math.sin(tAcc * 31) * 0.004 * q, "XYZ");
-    kes.body.position.y = Math.sin(tAcc * 23) * 0.012 * q + kick.step(dt) * 0.01;
+    kes.body.rotation.set(-slope + (c.air ? -c.vy * 0.012 : 0) + kick.x * 0.004 + (G.input.brake ? 0.025 : 0) - (c.boosting ? 0.015 : 0), 0, -c.steer * 0.045 * (c.v / VMAX) + Math.sin(tAcc * 9.3) * 0.006 * q, "XYZ");
+    kes.body.position.y = Math.sin(tAcc * 11) * 0.015 * q + kick.step(dt) * 0.01;
     kes.wheels.rotation.x = -slope;
     if (car3d) car3d.update(dt, G.state === "run" ? c.v : 0, c.steer, !!G.input.brake);
     const brakeK = G.input.brake ? 3.2 : 1; CM.tail.color.setRGB(1, 0.05, 0.04).multiplyScalar(2.3 * brakeK);
@@ -736,8 +736,10 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     camPos.set(P.x - fwd.x * dist, camY, P.z - fwd.z * dist);
     camLook.set(P.x + fwd.x * 7, P.y + 0.3, P.z + fwd.z * 7);
     shake = Math.max(0, shake - dt * 1.6); flash = Math.max(0, flash - dt * 1.8);
-    const amp = (0.03 + G.quake * 0.09 + shake * 0.22) * calm * prefShake;
-    const n1 = Math.sin(tAcc * 37.1) * 0.6 + Math.sin(tAcc * 23.7) * 0.4, n2 = Math.sin(tAcc * 31.3 + 1) * 0.6 + Math.sin(tAcc * 19.1) * 0.4;
+    // a smooth chase camera like the reel: only a slow sway in the steady rumble, a real shake in aftershocks and crashes
+    // (the old 20-37 Hz wobble aliased at phone frame rates and made the car look like it was shaking)
+    const amp = (0.004 + G.quake * 0.012 + G.shock * 0.06 + shake * 0.2) * calm * prefShake;
+    const n1 = Math.sin(tAcc * 7.3) * 0.6 + Math.sin(tAcc * 4.1) * 0.4, n2 = Math.sin(tAcc * 6.1 + 1) * 0.6 + Math.sin(tAcc * 3.7) * 0.4;
     camera.position.set(camPos.x + n1 * amp, camPos.y + n2 * amp, camPos.z);
     camera.lookAt(camLook.x, camLook.y + n2 * amp * 0.5, camLook.z);
     camera.rotateZ(n1 * amp * 0.03);

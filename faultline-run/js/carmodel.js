@@ -92,11 +92,14 @@ function build(src, env, paintHex) {
     const axle = X.clone().applyQuaternion(pq).normalize(), up = Y.clone().applyQuaternion(pq).normalize();
     wheels.push({ o, q0: o.quaternion.clone(), axle, up, front: m[1] === "Front" });
   });
+  // brake calipers stay put while the wheel turns: lift them out of the spinning wheel node
+  const pads = []; src.traverse((o) => { if (/BrakePad$/.test(o.name)) pads.push(o); });
+  for (const p of pads) p.parent.parent.attach(p);
   const box2 = new THREE.Box3().setFromObject(root);
   let spin = 0; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   function update(dt, v, steer, braking) {
     root.updateWorldMatrix(true, false); uCarInv.value.copy(root.matrixWorld).invert();
-    spin -= (v * dt) / (0.38 * k);
+    spin -= Math.min((v * dt) / (0.38 * k), 0.5);   // capped per frame: faster spokes strobe and look like the wheels judder or run backwards
     for (const w of wheels) {
       qa.setFromAxisAngle(w.axle, spin);
       if (w.front) { qb.setFromAxisAngle(w.up, -steer * 0.35); qa.premultiply(qb); }
