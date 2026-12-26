@@ -22,7 +22,7 @@ export function createFlat({ canvas, course }) {
   const P = [0, 0, 0], Q = [0, 0, 0];
   let cam = { s: 0, x: 0, y: 14, h: 0, px: 0, pz: 0, roll: 0 }, sparks = [], time = 0, shake = 0;
   function setCam(G) {
-    const c = G.craft; cam.x += (c.x - cam.x) * 0.12; cam.y += (c.y + 3 - cam.y) * 0.12; cam.s = c.s - 16; cam.h = course.heading(c.s);
+    const c = G.craft; cam.x += (c.x - cam.x) * 0.12; cam.y += (c.y + 3 - cam.y) * 0.12; cam.s = c.s - 18; cam.h = course.heading(c.s);
     course.point(cam.s, cam.x, P); cam.px = P[0]; cam.pz = P[2]; cam.roll += (c.bank * 0.3 - cam.roll) * 0.1;
   }
   // world (from course coordinates) → screen; returns false if behind the camera
@@ -94,7 +94,7 @@ export function createFlat({ canvas, course }) {
     // the craft
     if (proj(c.s, c.x, c.y)) {
       const k = out.k, F = FORMS[c.form], col = F.col, X = out.x, Y = out.y;
-      ctx.save(); ctx.translate(X, Y); ctx.rotate(-c.bank * 0.9 + cam.roll); ctx.scale(k, k);
+      ctx.save(); ctx.translate(X, Y); ctx.rotate(-c.bank * 0.9 + cam.roll); ctx.scale(k * 0.68, k * 0.68);
       ctx.beginPath(); for (let i = 0; i < OUTLINE.length; i++) { const [px, py] = OUTLINE[i]; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.closePath();
       ctx.fillStyle = c.form === 1 ? "rgba(60,200,255,.35)" : c.form === 2 ? "rgba(220,244,255,.75)" : c.form === 3 ? "#2a0c06" : "#e8eef2"; ctx.fill();
       ctx.lineWidth = 0.18; ctx.strokeStyle = col; ctx.stroke();

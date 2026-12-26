@@ -39,7 +39,7 @@ $("ui").innerHTML = `
 <div class="hbtns"><button class="iconbtn" data-am-open aria-label="Music and sound">${ICON_MUSIC}</button>
   <button class="iconbtn" id="pauseBtn" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button></div>
 <div class="overlay" id="menu">
-  <h1 class="logo">SHIFT<em>WING</em>${HQPAGE ? '<span class="hq">HQ</span>' : ""}</h1>
+  <h1 class="logo">SHIFT<em>WING</em></h1>
   <p class="tag">Fly a ray-winged jet low through the Four Reaches: the Glass Sea, Falls Fjord, Rime Canyon and the Cinder Rift. Shift between four forms to match each gate and to fly through what would stop anything else.</p>
   <div class="formrow">${sim.FORMS.map((f, i) => `<span style="--c:${f.col}">${ICONS[i]}<b>${f.name}</b>${f.hint}</span>`).join("")}</div>
   <p class="optlbl">Difficulty</p>
