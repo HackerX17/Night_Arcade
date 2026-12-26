@@ -3,6 +3,22 @@
 // Ember: black basalt split by glowing lava cracks. A shift dissolves the old skin into the new one along a noise front.
 import * as THREE from "three";
 
+// ---------- the sculpted model (a GLB made in Blender from the same planform; see tools/shiftwing-model.py) ----------
+// Loaded once; when it can't load, the craft falls back to the shape built in code below.
+export async function loadModel(base = new URL("../models/", import.meta.url).href) {
+  try {
+    const { GLTFLoader } = await import("../../hq/kit/addons/loaders/GLTFLoader.js");
+    const [gltf, ao] = await Promise.all([new GLTFLoader().loadAsync(base + "shiftwing.glb"), new THREE.TextureLoader().loadAsync(base + "shiftwing-ao.jpg").catch(() => null)]);
+    return { scene: gltf.scene, ao };
+  } catch (e) { console.warn("Shiftwing model not loaded, using the built-in shape", e); return null; }
+}
+export async function parseModel(buf, aoImage) {   // for tools: an ArrayBuffer of the GLB
+  const { GLTFLoader } = await import("../../hq/kit/addons/loaders/GLTFLoader.js");
+  const gltf = await new Promise((res, rej) => new GLTFLoader().parse(buf, "", res, rej));
+  let ao = null; if (aoImage) { ao = new THREE.DataTexture(aoImage.data, aoImage.width, aoImage.height); ao.needsUpdate = true; }
+  return { scene: gltf.scene, ao };
+}
+
 export const NOISE3 = `float swH3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float swN3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(swH3(i), swH3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(swH3(i + vec3(0.0, 1.0, 0.0)), swH3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
@@ -70,6 +86,16 @@ function dataTex(w, h, fn, { srgb = true, rep = true } = {}) {
   if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 // Chrome's livery: white with a teal swoosh that sweeps from the spine round the canopy and out along each wing, fine panel lines
+function liveryTexPlan() {
+  return dataTex(512, 512, (u, w, c) => {
+    const x = (u - 0.5) * 2 * SPAN, z = -(w - 0.5) * 12, a = Math.min(1, Math.abs(x) / SPAN), z0 = zLE(a), z1 = zTE(a), v = (z - z0) / Math.max(0.1, z1 - z0);
+    let r = 238, g = 242, b = 245;
+    const curve = 0.075 + 0.24 * Math.pow(Math.max(0, v), 1.4), d = Math.abs(a - curve) - (0.014 + 0.012 * v);
+    if (d < 0 && v > 0.12 && v < 1.05) { const k = Math.min(1, -d * 120); r += (34 - r) * k; g += (196 - g) * k; b += (182 - b) * k; }
+    const pl = Math.abs(((a * 7) % 1) - 0.5); if (pl > 0.496 && v > 0.2 && v < 1) { r *= 0.9; g *= 0.9; b *= 0.92; }
+    c[0] = r; c[1] = g; c[2] = b;
+  });
+}
 function liveryTex() {
   return dataTex(512, 512, (u, w, c) => {
     const a = Math.abs(u - 0.5) * 2, top = w < 0.5, v = top ? 1 - w * 2 : w * 2 - 1;
@@ -140,11 +166,13 @@ function dissolvable(mat, key, { lava = false } = {}) {
 }
 
 // ---------- the craft ----------
-export function makeCraft({ hq = true, glass = hq } = {}) {   // glass: see-through skins (needs WebGL 2's transmission)
+export function makeCraft({ hq = true, glass = hq, model = null } = {}) {   // glass: see-through skins (needs WebGL 2's transmission)
   const group = new THREE.Group(), hull = new THREE.Group(); group.add(hull);
-  const geo = withFuselage(bodyGeometry(hq ? 72 : 48, hq ? 60 : 40));
+  let mHull = null; if (model) model.scene.traverse((o) => { if (o.isMesh && o.name.startsWith("Hull")) mHull = o; });
+  const geo = mHull ? mHull.geometry : withFuselage(bodyGeometry(hq ? 72 : 48, hq ? 60 : 40));
+  if (mHull && geo.attributes.uv1 && model.ao) { model.ao.channel = 1; model.ao.colorSpace = THREE.NoColorSpace; model.ao.flipY = false; }
   const lava = lavaTex(hq ? 256 : 192), ripple = bumpNormal(128, 8, 5, 3.2), frostN = bumpNormal(256, 32, 9, 6);
-  const livery = liveryTex(), veins = frostVeins(hq ? 256 : 192); veins.repeat.set(3, 3);
+  const livery = mHull ? liveryTexPlan() : liveryTex(), veins = frostVeins(hq ? 256 : 192); veins.repeat.set(3, 3);
   const Phys = hq ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const mats = [
     dissolvable(new Phys(Object.assign({ map: livery, roughness: 0.34, metalness: 0.0, envMapIntensity: 0.7 }, hq ? { clearcoat: 0.35, clearcoatRoughness: 0.2, specularIntensity: 0.6 } : {})), "chrome"),
@@ -155,22 +183,22 @@ export function makeCraft({ hq = true, glass = hq } = {}) {   // glass: see-thro
       glass ? { transmission: 0.55, thickness: 2.2, ior: 1.31, attenuationColor: new THREE.Color(0x7fc8ee), attenuationDistance: 3, clearcoat: 0.8, clearcoatRoughness: 0.35, sheen: 0.4, sheenColor: new THREE.Color(0xd8f0ff) } : {})), "frost"),
     dissolvable(new THREE.MeshStandardMaterial({ map: lava.col, color: 0x6a4a40, emissiveMap: lava.em, emissive: 0xffffff, emissiveIntensity: 3.6, roughness: 0.92, metalness: 0, envMapIntensity: 0.3 }), "ember", { lava: true }),
   ];
-  for (const m of mats) { m.map && (m.map.repeat.set(1, 1)); }
+  for (const m of mats) { m.map && (m.map.repeat.set(1, 1)); if (mHull && model.ao && geo.attributes.uv1) { m.aoMap = model.ao; m.aoMapIntensity = 1; } }
   lava.em.repeat.set(3, 3); lava.col.repeat.set(3, 3); ripple.repeat.set(3, 3); frostN.repeat.set(4, 4);
   const bodyA = new THREE.Mesh(geo, mats[0]), bodyB = new THREE.Mesh(geo, mats[1]);
   bodyA.castShadow = bodyB.castShadow = hq; bodyB.visible = false; hull.add(bodyA, bodyB);
 
   // the canopy: dark glass, reflective
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1f6f78, roughness: 0.05, metalness: 0.2, envMapIntensity: 1.6, clearcoat: 1, transparent: true, opacity: 0.94 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1d6670, roughness: 0.05, metalness: 0.2, envMapIntensity: 1.6, clearcoat: 1, transparent: true, opacity: 0.94 });
   const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
-  canopy.scale.set(1.15, 0.55, 2.3); canopy.position.set(0, 0.66, -2.3); canopy.rotation.x = 0.05; hull.add(canopy);
+  canopy.scale.set(1.15, 0.55, 2.3); canopy.position.set(0, 0.66, -2.3); canopy.rotation.x = 0.05; if (!mHull) hull.add(canopy);
   // two intake scoops low on the nose, and two big engine pods at the back: rim, fan blades, the glow behind them, and a long plume
   const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9d2da, metalness: 0.95, roughness: 0.18, envMapIntensity: 1.4 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x0c0f13, metalness: 0.7, roughness: 0.35, envMapIntensity: 0.6 });
   const fanMat = new THREE.MeshStandardMaterial({ color: 0x111418, emissive: 0x7fe9ff, emissiveIntensity: 0.6, roughness: 0.5, metalness: 0.6 });
   const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 0.6, 2.2), toneMapped: false });
   const intakes = [];
-  {
+  if (!mHull) {
     const scoop = new THREE.SphereGeometry(1, 24, 12); scoop.scale(0.45, 0.36, 1.05);
     for (const sx of [-1, 1]) { const m = new THREE.Mesh(scoop, darkMat); m.position.set(sx * 1.08, 0.08, -3.0); m.rotation.y = sx * 0.28; hull.add(m); }
   }
@@ -178,7 +206,11 @@ export function makeCraft({ hq = true, glass = hq } = {}) {   // glass: see-thro
   const rimG = new THREE.TorusGeometry(NZ, 0.1, 12, 40), backG = new THREE.CircleGeometry(NZ * 0.98, 32), hubG = new THREE.ConeGeometry(0.22, 0.5, 16);
   const bladeG = (() => { const parts = []; for (let i = 0; i < 14; i++) { const g = new THREE.BoxGeometry(0.07, NZ * 0.86, 0.05); g.translate(0, NZ * 0.48, 0); g.rotateY(0.5); g.rotateZ(i / 14 * Math.PI * 2); parts.push(g); } return mergeGeos(parts); })();
   const fans = [];
-  for (const sx of [-1, 1]) {
+  if (mHull) model.scene.traverse((o) => {   // the model's own engine parts, canopy and fans
+    if (!o.isMesh || o === mHull) return; const k = o.name.toLowerCase(), m = k.startsWith("rim") ? rimMat : k.startsWith("glow") ? glowMat : k.startsWith("canopy") ? glassMat : darkMat;
+    const mesh = new THREE.Mesh(o.geometry, m); mesh.position.copy(o.position); mesh.quaternion.copy(o.quaternion); mesh.scale.copy(o.scale); hull.add(mesh); if (k.startsWith("fan")) fans.push(mesh);
+  });
+  else for (const sx of [-1, 1]) {
     const rim = new THREE.Mesh(rimG, rimMat); rim.position.set(sx * NX, NY, NZZ); hull.add(rim);
     const back = new THREE.Mesh(backG, glowMat); back.position.set(sx * NX, NY, NZZ + 0.005); hull.add(back);
     const fan = new THREE.Mesh(bladeG, darkMat); fan.position.set(sx * NX, NY, NZZ + 0.04); hull.add(fan); fans.push(fan);
@@ -266,7 +298,7 @@ export function makeCraft({ hq = true, glass = hq } = {}) {   // glass: see-thro
     glowMat.color.copy(FORM_COL[form]).multiplyScalar(c.boosting ? 1.0 : 0.7);
     fanMat.emissive.setHex(FAN_COL[form]); fanMat.emissiveIntensity = form === 3 ? 2.4 : 0.8;
     ripple.offset.x = time * 0.09; ripple.offset.y = time * 0.05;
-    for (const f of fans) f.rotation.z = time * 9;
+    for (const f of fans) f.rotateZ(dt * 9);
     const sk = form === 2 ? Math.min(1, k * 1.4) * (0.13 + 0.8 * Math.max(0, 1 - k) + (c.hitT || 0)) : prev === 2 ? Math.max(0, 0.3 - k * 0.5) : 0; shield.visible = sk > 0.01; shieldU.uA.value = sk;
     const PL = [2.3, 1.1, 0.8, 1.2][form] * (c.boosting ? 1.4 : 1), plen = (c.boosting ? 19 : 14) * [1, 0.8, 0.7, 0.9][form];
     plumeU.uCol.value.copy(PLUME_COL[form]); plumeU.uA.value = PL; for (const m of plumes) m.scale.set(1, 1, plen);

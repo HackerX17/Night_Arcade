@@ -74,8 +74,9 @@ const flatCanvas = document.createElement("canvas"); flatCanvas.id = "flat"; fla
 async function makeRenderer() {
   if (look !== "orig") {
     try {
-      const { createWorld } = await import("./world3d.js");
-      R = createWorld({ edition: look === "hq" ? "hq" : "3d", before: flatCanvas, course }); flatCanvas.hidden = true; return;
+      const [{ createWorld }, { loadModel }] = await Promise.all([import("./world3d.js"), import("./craft.js")]);
+      const model = await loadModel();
+      R = createWorld({ edition: look === "hq" ? "hq" : "3d", before: flatCanvas, course, model }); flatCanvas.hidden = true; return;
     } catch (e) { console.info("3D unavailable here, playing the Original look:", e && e.message); GFX.fallback(e && e.message); look = "orig"; }
   }
   const { createFlat } = await import("./flat.js"); R = createFlat({ canvas: flatCanvas, course });

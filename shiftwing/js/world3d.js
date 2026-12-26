@@ -57,7 +57,7 @@ vec3 skyCol(vec3 d, float clouds){
   return c;
 }`;
 
-export function createWorld({ edition = "hq", parent = document.body, before = null, course, onReady = null } = {}) {
+export function createWorld({ edition = "hq", parent = document.body, before = null, course, onReady = null, model = null } = {}) {
   const HQ = edition === "hq";
   const V = K.view({ parent, before, tier: HQ ? K.startTier() : "low", lockTier: !HQ });
   const renderer = V.renderer, tierName = () => V.tier.name, fxK = () => (HQ ? V.tier.fx : 0.35);
@@ -419,7 +419,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   })();
 
   // ---------- the craft ----------
-  const craft = makeCraft({ hq: HQ, glass: HQ && renderer.capabilities.isWebGL2 }); scene.add(craft.group);
+  const craft = makeCraft({ hq: HQ, glass: HQ && renderer.capabilities.isWebGL2, model }); scene.add(craft.group);
   const shadowBlob = 0;
 
   // ---------- gates: teal glass bubbles with a segmented rim, and the wanted form's sign inside ----------
