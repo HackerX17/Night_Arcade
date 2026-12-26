@@ -27,7 +27,7 @@ function build(src, env, paintHex) {
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.02, 0.012) * uTail * barK;");
   };
   yellow.customProgramCacheKey = () => "fr-yellow-tail";
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a0d11, roughness: 0.22, metalness: 0, transparent: true, opacity: 0.72, specularIntensity: 0.12, envMap: env, envMapIntensity: 1.6 });   // no mirror-sharp sun spark on the engine-cover glass
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a0d11, roughness: 0.3, metalness: 0, transparent: true, opacity: 0.74, specularIntensity: 0.035, envMap: env, envMapIntensity: 1.6 });   // no mirror-sharp sun spark on the engine-cover glass
   let brake = null, head = null, signal = null;
   const swap = new Map();
   src.traverse((o) => {

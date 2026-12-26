@@ -87,12 +87,12 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       float hs(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main(){ vec3 d = normalize(vD); float y = d.y, s = max(dot(d, sun), 0.0);
-        vec3 zen = vec3(0.36, 0.44, 0.54), mid = vec3(0.62, 0.62, 0.6), hor = vec3(0.86, 0.74, 0.56);
+        vec3 zen = vec3(0.1, 0.14, 0.2), mid = vec3(0.2, 0.22, 0.24), hor = vec3(0.36, 0.33, 0.27);   // the reel's sky is a muted blue-grey, not white
         vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, y)); c = mix(c, zen, smoothstep(0.15, 0.7, y));
         vec2 cp = d.xz / max(0.06, y + 0.1) * 1.4; float cl = vn(cp) * 0.55 + vn(cp * 2.3 + 1.7) * 0.3 + vn(cp * 5.1) * 0.15;
-        c = mix(c, vec3(0.86, 0.84, 0.8), smoothstep(0.35, 0.8, cl) * smoothstep(0.02, 0.2, y) * 0.75);    // thin overcast
-        c += vec3(1.0, 0.78, 0.45) * pow(s, 8.0) * 0.55 + vec3(1.0, 0.9, 0.7) * pow(s, 90.0) * 1.6;       // the sun behind the haze
-        c = mix(c, vec3(0.74, 0.63, 0.48), dust * (1.0 - smoothstep(-0.05, 0.3, y)) * 0.7);              // dust from the quake
+        c = mix(c, vec3(0.32, 0.32, 0.32), smoothstep(0.35, 0.8, cl) * smoothstep(0.02, 0.2, y) * 0.75);    // thin overcast
+        c += vec3(1.0, 0.8, 0.5) * pow(s, 6.0) * 0.12 + vec3(1.0, 0.9, 0.7) * pow(s, 60.0) * 0.35;   // a soft sun behind the overcast: the old glow turned the whole sky ahead white       // the sun behind the haze
+        c = mix(c, vec3(0.34, 0.3, 0.23), dust * (1.0 - smoothstep(-0.05, 0.3, y)) * 0.7);              // dust from the quake
         if (y < 0.0) c = mix(hor * 0.9, vec3(0.5, 0.46, 0.4), smoothstep(0.0, -0.2, y));
         gl_FragColor = vec4(c, 1.0); }` }));
   sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
