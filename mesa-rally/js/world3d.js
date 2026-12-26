@@ -525,7 +525,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const yawT = P.yaw - c.slip * 0.3; if (!camInit) { camYaw = yawT; camY = P.y + 2.6; camInit = true; }
     let dy = yawT - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * (1 - Math.exp(-dt * 4.5));
     const fwd = tmpV.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-    const dist = 8.6 + sp * 0.1 + (c.boosting ? 0.15 : 0), hgt = 3.9 + (c.air ? 0.4 : 0);
+    const dist = 9.4 + sp * 0.1 + (c.boosting ? 0.15 : 0), hgt = 3.9 + (c.air ? 0.4 : 0);
     camY += (Math.max(P.y, hAt(c.s - dist, c.x) + 0.6) + hgt - camY) * (1 - Math.exp(-dt * 6));
     camPos.set(P.x - fwd.x * dist, camY, P.z - fwd.z * dist);
     const wideK = clamp((camera.aspect - 0.5625) / 1.2, 0, 1); camLook.set(P.x + fwd.x * 30, camY - 7.6 + wideK * 3.2, P.z + fwd.z * 30);
