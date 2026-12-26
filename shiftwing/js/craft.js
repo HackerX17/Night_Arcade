@@ -11,18 +11,19 @@ const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
 
 // ---------- the planform: leading and trailing edges across the span, thickness, upturned tips ----------
 export const SPAN = 6.4;   // half span, metres
-const zLE = (a) => -4.3 + 5.9 * Math.pow(a, 1.6);
-const zTE = (a) => 3.3 - 4.5 * Math.pow(a, 0.9) + 2.95 * a * a * a;
-const thick = (a) => 1.3 * Math.pow(1 - a, 2.1) + 0.07;
-const tipUp = (a) => 1.7 * Math.pow(sm(0.7, 1, a), 2);
+// a manta: sharp nose, convex leading edge sweeping back to tall horn tips, a deep scooped trailing edge, a thick middle
+const zLE = (a) => -5.3 + 8.1 * Math.pow(a, 1.45);
+const zTE = (a) => 3.05 - 6.6 * a * Math.pow(1 - a, 1.45) + 0.05 * a;
+const thick = (a) => 1.55 * Math.pow(1 - a, 2.6) + 0.045;
+const tipUp = (a) => 2.9 * Math.pow(sm(0.6, 1, a), 1.5);
 const foil = (v) => 1.4 * (0.2969 * Math.sqrt(v) - 0.126 * v - 0.3516 * v * v + 0.2843 * v * v * v - 0.1036 * v * v * v * v);   // a NACA-style section, 0 at both ends
 // surface point for span u in [-1, 1] and w in [0, 1] (top from trailing edge to leading edge, then the bottom back again)
 function surf(u, w, out) {
   const a = Math.abs(u), top = w < 0.5, vl = top ? 1 - w * 2 : w * 2 - 1, v = 0.5 - 0.5 * Math.cos(Math.PI * vl);   // cosine spacing: more rows at the nose
   const z0 = zLE(a), z1 = zTE(a), f = foil(Math.max(0, Math.min(1, v))) / 0.14, T = thick(a);
-  const hump = Math.exp(-((u / 0.22) ** 2)) * Math.exp(-(((v - 0.35) / 0.32) ** 2)) * 0.45;   // the spine
+  const hump = Math.exp(-((u / 0.2) ** 2)) * Math.exp(-(((v - 0.42) / 0.36) ** 2)) * 0.55;   // the spine
   out.x = u * SPAN; out.z = z0 + (z1 - z0) * v;
-  out.y = tipUp(a) + (top ? (T * 0.62 + hump) * f : -T * 0.36 * f) - 0.12 * a;
+  out.y = tipUp(a) + (top ? (T * 0.62 + hump) * f : -T * 0.36 * f) + 0.1 * a;
   return out;
 }
 export function bodyGeometry(NU = 64, NW = 56) {
@@ -32,6 +33,33 @@ export function bodyGeometry(NU = 64, NW = 56) {
   for (let i = 0; i < NU; i++) for (let j = 0; j < NW; j++) { const a = i * (NW + 1) + j, b = a + NW + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g.computeVertexNormals(); return g;
+}
+
+// the fuselage: a rounded, boxy body from the nose to a broad back that holds the two engines.
+// Its uv is the wing's own planform projection, so the livery's stripes run over it from above.
+const FUSE = { z0: -5.3, z1: 3.2, n: 2.6, yc: 0.1 };
+function fuseSec(t) {   // half width, height above and depth below the centre line, at t along the body
+  const w = 2.4 * Math.pow(Math.sin(Math.min(1, t * 1.35) * Math.PI / 2), 0.85) + 0.01;
+  const ht = 0.12 + 0.92 * sm(0, 0.75, t), hb = 0.1 + 0.68 * sm(0, 0.65, t);
+  return [w, ht, hb];
+}
+function planUV(x, y, z, up, out) {
+  const a = Math.min(1, Math.abs(x) / SPAN), z0 = zLE(a), z1 = zTE(a), v = Math.min(1, Math.max(0, (z - z0) / Math.max(0.1, z1 - z0)));
+  out[0] = 0.5 + x / (2 * SPAN); out[1] = up ? (1 - v) / 2 : (1 + v) / 2; return out;
+}
+function withFuselage(body) {
+  const NT = 44, NA = 48, pos = [], uv = [], idx = [], q = [0, 0];
+  const ring = (t, th) => { const [w, ht, hb] = fuseSec(t), c = Math.cos(th), sn = Math.sin(th), e = 2 / FUSE.n;
+    return [w * Math.sign(c) * Math.pow(Math.abs(c), e), FUSE.yc + (sn > 0 ? ht : hb) * Math.sign(sn) * Math.pow(Math.abs(sn), e), FUSE.z0 + (FUSE.z1 - FUSE.z0) * t]; };
+  for (let i = 0; i <= NT; i++) { const t = Math.pow(i / NT, 0.8);
+    for (let j = 0; j <= NA; j++) { const th = j / NA * Math.PI * 2, p = ring(t, th); pos.push(...p); planUV(p[0], p[1], p[2], Math.sin(th) > -0.2, q); uv.push(q[0], q[1]); } }
+  for (let i = 0; i < NT; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  // the flat back, where the engines sit
+  const c0 = pos.length / 3; pos.push(0, FUSE.yc, FUSE.z1); planUV(0, 0, FUSE.z1, true, q); uv.push(q[0], q[1]);
+  for (let j = 0; j <= NA; j++) { const p = ring(1, j / NA * Math.PI * 2); pos.push(...p); planUV(p[0], p[1], p[2], true, q); uv.push(q[0], q[1]); }
+  for (let j = 0; j < NA; j++) idx.push(c0, c0 + 1 + j, c0 + 2 + j);
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  return mergeGeos([body, g], true);
 }
 
 // ---------- textures, painted in code ----------
@@ -47,12 +75,10 @@ function liveryTex() {
     const a = Math.abs(u - 0.5) * 2, top = w < 0.5, v = top ? 1 - w * 2 : w * 2 - 1;
     let r = 238, g = 242, b = 245;
     if (top) {
-      const curve = 0.22 + 0.55 * Math.pow(a, 0.8), d = Math.abs(v - curve) - (0.03 + 0.03 * (1 - a));
-      if (d < 0 && a > 0.08 && a < 0.78) { const k = Math.min(1, -d * 80); r += (40 - r) * k; g += (200 - g) * k; b += (190 - b) * k; }
-      if (Math.abs(v - curve - 0.07) < 0.004 && a > 0.1 && a < 0.7) { r *= 0.8; g *= 0.85; b *= 0.85; }
-      const pl = Math.abs(((a * 7) % 1) - 0.5); if (pl > 0.495 && v > 0.15) { r *= 0.86; g *= 0.86; b *= 0.88; }
+      const curve = 0.075 + 0.24 * Math.pow(v, 1.4), d = Math.abs(a - curve) - (0.014 + 0.012 * v);
+      if (d < 0 && v > 0.12) { const k = Math.min(1, -d * 120); r += (34 - r) * k; g += (196 - g) * k; b += (182 - b) * k; }
+      const pl = Math.abs(((a * 7) % 1) - 0.5); if (pl > 0.496 && v > 0.2) { r *= 0.9; g *= 0.9; b *= 0.92; }
     } else { r = 200; g = 206; b = 212; if (Math.abs(((v * 5) % 1) - 0.5) > 0.493) { r *= 0.85; g *= 0.85; b *= 0.85; } }
-    if (a > 0.9) { r += (40 - r) * 0.8; g += (200 - g) * 0.8; b += (190 - b) * 0.8; }   // teal tips
     c[0] = r; c[1] = g; c[2] = b;
   });
 }
@@ -68,10 +94,15 @@ function voronoiField(n, cells, seed) {
   }
   return out;
 }
+function frostVeins(n = 256) {
+  const A = voronoiField(n, 7, 13), B = voronoiField(n, 19, 57);
+  return dataTex(n, n, (x, y, c) => { const i = Math.floor(y * n) * n + Math.floor(x * n), k = Math.max(Math.max(0, 1 - A[i] / 0.06), 0.6 * Math.max(0, 1 - B[i] / 0.045));
+    c[0] = 255 * Math.min(1, k * 0.85); c[1] = 255 * Math.min(1, k * 0.95); c[2] = 255 * Math.min(1, k); });
+}
 function lavaTex(n = 256) {
   const A = voronoiField(n, 9, 31), B = voronoiField(n, 23, 77);
-  const em = dataTex(n, n, (x, y, c) => { const i = Math.floor(y * n) * n + Math.floor(x * n), k = Math.max(Math.max(0, 1 - A[i] / 0.1), 0.55 * Math.max(0, 1 - B[i] / 0.07));
-    const hot = k * k; c[0] = 255 * Math.min(1, hot * 1.3); c[1] = 255 * Math.min(1, hot * 0.62); c[2] = 255 * hot * 0.12; });
+  const em = dataTex(n, n, (x, y, c) => { const i = Math.floor(y * n) * n + Math.floor(x * n), k = Math.max(Math.max(0, 1 - A[i] / 0.12), 0.6 * Math.max(0, 1 - B[i] / 0.08));
+    const hot = k * k, base = 0.28 + 0.3 * Math.min(1, B[i] / 0.4); c[0] = 255 * Math.min(1, base * 0.9 + hot * 1.2); c[1] = 255 * Math.min(1, base * 0.2 + hot * 0.7); c[2] = 255 * Math.min(1, base * 0.02 + hot * 0.22); });
   const col = dataTex(n, n, (x, y, c) => { const i = Math.floor(y * n) * n + Math.floor(x * n), k = Math.min(1, A[i] / 0.35), v = 22 + 30 * k + 14 * Math.min(1, B[i] / 0.3);
     c[0] = v * 1.15; c[1] = v * 0.8; c[2] = v * 0.62; });
   return { em, col };
@@ -111,18 +142,18 @@ function dissolvable(mat, key, { lava = false } = {}) {
 // ---------- the craft ----------
 export function makeCraft({ hq = true, glass = hq } = {}) {   // glass: see-through skins (needs WebGL 2's transmission)
   const group = new THREE.Group(), hull = new THREE.Group(); group.add(hull);
-  const geo = bodyGeometry(hq ? 72 : 48, hq ? 60 : 40);
+  const geo = withFuselage(bodyGeometry(hq ? 72 : 48, hq ? 60 : 40));
   const lava = lavaTex(hq ? 256 : 192), ripple = bumpNormal(128, 8, 5, 3.2), frostN = bumpNormal(256, 32, 9, 6);
-  const livery = liveryTex();
+  const livery = liveryTex(), veins = frostVeins(hq ? 256 : 192); veins.repeat.set(3, 3);
   const Phys = hq ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const mats = [
-    dissolvable(new Phys(Object.assign({ map: livery, roughness: 0.16, metalness: 0.2, envMapIntensity: 1.25 }, hq ? { clearcoat: 1, clearcoatRoughness: 0.06 } : {})), "chrome"),
+    dissolvable(new Phys(Object.assign({ map: livery, roughness: 0.34, metalness: 0.0, envMapIntensity: 0.7 }, hq ? { clearcoat: 0.35, clearcoatRoughness: 0.2, specularIntensity: 0.6 } : {})), "chrome"),
     dissolvable(new Phys(Object.assign({ color: 0x9ff0ff, roughness: 0.04, metalness: 0, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.4 },
       glass ? { transmission: 1, thickness: 1.6, ior: 1.33, attenuationColor: new THREE.Color(0x0a9cb8), attenuationDistance: 2.2, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.02 }
-        : { transparent: true, opacity: 0.62 })), "tide"),
-    dissolvable(new Phys(Object.assign({ color: 0xe3f5ff, roughness: 0.42, metalness: 0, normalMap: frostN, normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 1.1, emissive: 0x10283a, emissiveIntensity: 0.4 },
+        : { transparent: true, opacity: 0.78, color: 0x2fb4c4, emissive: 0x0a3a44, emissiveIntensity: 0.8 })), "tide"),
+    dissolvable(new Phys(Object.assign({ color: 0xd4eef8, roughness: 0.28, metalness: 0, normalMap: frostN, normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 1.2, emissive: 0xd8f4ff, emissiveMap: veins, emissiveIntensity: 1.7 },
       glass ? { transmission: 0.55, thickness: 2.2, ior: 1.31, attenuationColor: new THREE.Color(0x7fc8ee), attenuationDistance: 3, clearcoat: 0.8, clearcoatRoughness: 0.35, sheen: 0.4, sheenColor: new THREE.Color(0xd8f0ff) } : {})), "frost"),
-    dissolvable(new THREE.MeshStandardMaterial({ map: lava.col, emissiveMap: lava.em, emissive: 0xffffff, emissiveIntensity: 3.2, roughness: 0.92, metalness: 0, envMapIntensity: 0.5 }), "ember", { lava: true }),
+    dissolvable(new THREE.MeshStandardMaterial({ map: lava.col, color: 0x6a4a40, emissiveMap: lava.em, emissive: 0xffffff, emissiveIntensity: 3.6, roughness: 0.92, metalness: 0, envMapIntensity: 0.3 }), "ember", { lava: true }),
   ];
   for (const m of mats) { m.map && (m.map.repeat.set(1, 1)); }
   lava.em.repeat.set(3, 3); lava.col.repeat.set(3, 3); ripple.repeat.set(3, 3); frostN.repeat.set(4, 4);
@@ -130,21 +161,65 @@ export function makeCraft({ hq = true, glass = hq } = {}) {   // glass: see-thro
   bodyA.castShadow = bodyB.castShadow = hq; bodyB.visible = false; hull.add(bodyA, bodyB);
 
   // the canopy: dark glass, reflective
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1b5a64, roughness: 0.04, metalness: 0.5, envMapIntensity: 2.2, clearcoat: 1, transparent: true, opacity: 0.9 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1f6f78, roughness: 0.05, metalness: 0.2, envMapIntensity: 1.6, clearcoat: 1, transparent: true, opacity: 0.94 });
   const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
-  canopy.scale.set(0.9, 0.42, 1.9); canopy.position.set(0, 0.62, -1.75); canopy.rotation.x = 0.06; hull.add(canopy);
-  // two round intakes under the nose, and two nozzles at the back
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, metalness: 0.9, roughness: 0.25, envMapIntensity: 1.2 });
+  canopy.scale.set(1.15, 0.55, 2.3); canopy.position.set(0, 0.66, -2.3); canopy.rotation.x = 0.05; hull.add(canopy);
+  // two intake scoops low on the nose, and two big engine pods at the back: rim, fan blades, the glow behind them, and a long plume
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9d2da, metalness: 0.95, roughness: 0.18, envMapIntensity: 1.4 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0c0f13, metalness: 0.7, roughness: 0.35, envMapIntensity: 0.6 });
   const fanMat = new THREE.MeshStandardMaterial({ color: 0x111418, emissive: 0x7fe9ff, emissiveIntensity: 0.6, roughness: 0.5, metalness: 0.6 });
   const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 0.6, 2.2), toneMapped: false });
-  const rimG = new THREE.TorusGeometry(0.38, 0.09, 10, 28), fanG = new THREE.CircleGeometry(0.36, 24), noz = new THREE.CylinderGeometry(0.34, 0.42, 0.9, 20, 1, true), nozGlow = new THREE.CircleGeometry(0.32, 20);
   const intakes = [];
-  for (const sx of [-1, 1]) {
-    const rim = new THREE.Mesh(rimG, rimMat); rim.position.set(sx * 0.8, -0.38, -3.25); hull.add(rim);
-    const fan = new THREE.Mesh(fanG, fanMat); fan.position.set(sx * 0.8, -0.38, -3.19); fan.rotation.y = Math.PI; hull.add(fan); intakes.push(fan);
-    const n = new THREE.Mesh(noz, rimMat); n.rotation.x = Math.PI / 2; n.position.set(sx * 0.7, 0.18, 2.95); hull.add(n);
-    const gl = new THREE.Mesh(nozGlow, glowMat); gl.position.set(sx * 0.7, 0.18, 3.35); hull.add(gl);
+  {
+    const scoop = new THREE.SphereGeometry(1, 24, 12); scoop.scale(0.45, 0.36, 1.05);
+    for (const sx of [-1, 1]) { const m = new THREE.Mesh(scoop, darkMat); m.position.set(sx * 1.08, 0.08, -3.0); m.rotation.y = sx * 0.28; hull.add(m); }
   }
+  const NZ = 0.78, NZZ = 3.22, NX = 1.24, NY = 0.16;   // nozzle radius, the z of its exit, its x and y
+  const rimG = new THREE.TorusGeometry(NZ, 0.1, 12, 40), backG = new THREE.CircleGeometry(NZ * 0.98, 32), hubG = new THREE.ConeGeometry(0.22, 0.5, 16);
+  const bladeG = (() => { const parts = []; for (let i = 0; i < 14; i++) { const g = new THREE.BoxGeometry(0.07, NZ * 0.86, 0.05); g.translate(0, NZ * 0.48, 0); g.rotateY(0.5); g.rotateZ(i / 14 * Math.PI * 2); parts.push(g); } return mergeGeos(parts); })();
+  const fans = [];
+  for (const sx of [-1, 1]) {
+    const rim = new THREE.Mesh(rimG, rimMat); rim.position.set(sx * NX, NY, NZZ); hull.add(rim);
+    const back = new THREE.Mesh(backG, glowMat); back.position.set(sx * NX, NY, NZZ + 0.005); hull.add(back);
+    const fan = new THREE.Mesh(bladeG, darkMat); fan.position.set(sx * NX, NY, NZZ + 0.04); hull.add(fan); fans.push(fan);
+    const hub = new THREE.Mesh(hubG, darkMat); hub.rotation.x = Math.PI / 2; hub.position.set(sx * NX, NY, NZZ + 0.1); hull.add(hub);
+  }
+  // the plumes: open cones of light, brightest along their core (where you look through the most glow), fading down their length
+  const plumeU = { uCol: { value: new THREE.Color(0.75, 0.45, 2.2) }, uA: { value: 1 }, uTime: shared.time, uLen: { value: 1 } };
+  const plumeMat = new THREE.ShaderMaterial({ uniforms: plumeU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `varying vec3 vN, vV; varying float vT; varying vec3 vP; void main(){ vT = 1.0 - uv.y; vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uCol; uniform float uA, uTime, uLen; varying vec3 vN, vV, vP; varying float vT;
+      ${NOISE3}
+      void main(){ float f = abs(dot(normalize(vN), normalize(vV))); f = pow(f, 1.6);
+        float n = swN3(vec3(vP.x * 3.0, vP.y * 0.9 - uTime * 14.0, vP.z * 3.0)) * 0.55 + 0.45;
+        float along = smoothstep(0.0, 0.04, vT) * pow(1.0 - vT, 1.6);
+        vec3 c = mix(uCol, vec3(1.6, 1.5, 2.0), pow(1.0 - vT, 8.0) * 0.6);
+        gl_FragColor = vec4(c * f * along * n * uA, 1.0); }` });
+  const plumeG = new THREE.CylinderGeometry(NZ * 0.55, NZ * 0.95, 1, 24, 1, true); plumeG.translate(0, -0.5, 0); plumeG.rotateX(-Math.PI / 2);   // from z = 0 back to z = 1
+  const plumes = [];
+  for (const sx of [-1, 1]) { const m = new THREE.Mesh(plumeG, plumeMat); m.position.set(sx * NX, NY, NZZ + 0.05); m.renderOrder = 8; m.frustumCulled = false; hull.add(m); plumes.push(m); }
+  // Ember's flame wings: sheets of fire streaming back off each wing
+  const flameU = { uTime: shared.time, uA: { value: 0 } };
+  const flameMat = new THREE.ShaderMaterial({ uniforms: flameU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uTime, uA; varying vec2 vUv; ${NOISE3}
+      float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a * swN3(p); p *= 2.03; a *= 0.5; } return s; }
+      void main(){ vec2 q = vUv; float n = fbm(vec3(q.x * 5.0, q.y * 3.0 - uTime * 3.2, uTime * 0.6));
+        float body = smoothstep(0.0, 0.12, q.x) * smoothstep(1.0, 0.75, q.x) * (1.0 - q.y);
+        float fl = smoothstep(0.32, 0.85, n * 1.25 * body + (1.0 - q.y) * 0.25 - q.y * 0.35);
+        vec3 c = mix(vec3(1.4, 0.18, 0.01), vec3(2.8, 1.0, 0.12), fl); c = mix(c, vec3(3.2, 2.0, 0.7), smoothstep(0.85, 1.0, fl));
+        gl_FragColor = vec4(c * fl * uA, 1.0); }` });
+  const flames = new THREE.Group(); hull.add(flames);
+  for (const sx of [-1, 1]) for (let L = 0; L < 2; L++) {
+    const g = new THREE.PlaneGeometry(1, 1, 1, 1); const P = g.attributes.position;
+    // a quad whose front edge lies along the wing and whose back edge streams out behind and up
+    const ax = sx * 1.2, bx = sx * (SPAN + 0.6), az = 1.6, bz = 2.6 + L, back = 5 + L * 3.5, up = 3.5 + L * 3;
+    const corners = [[ax, 0.5, az], [bx, 2.2, bz], [ax * 1.4, 0.5 + up, az + back], [bx * 1.3, 2.2 + up * 1.25, bz + back]];
+    for (let i = 0; i < 4; i++) P.setXYZ(i, ...corners[i]);
+    g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+    const m = new THREE.Mesh(g, flameMat); m.renderOrder = 9; m.frustumCulled = false; flames.add(m);
+  }
+  flames.visible = false;
   // Frost's icicles along the trailing edge and the tips, and crystals on the back (only seen in Frost)
   const ice = new THREE.Group(); hull.add(ice);
   const iceMat = new (hq ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)(Object.assign({ color: 0xeaf8ff, roughness: 0.15, envMapIntensity: 1.3, emissive: 0x1a3a52, emissiveIntensity: 0.5 }, glass ? { transmission: 0.7, thickness: 0.6, ior: 1.31 } : {}));
@@ -161,8 +236,20 @@ export function makeCraft({ hq = true, glass = hq } = {}) {   // glass: see-thro
   }
   ice.visible = false;
 
-  const FORM_COL = [new THREE.Color(0.75, 0.55, 2.4), new THREE.Color(0.3, 1.6, 2.4), new THREE.Color(1.6, 2.1, 2.6), new THREE.Color(3.2, 1.2, 0.2)];
+  // Frost's shield: a dome of hexagonal ice cells round the craft
+  const shieldU = { uTime: shared.time, uA: { value: 0 } };
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.ShaderMaterial({ uniforms: shieldU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: "varying vec3 vN, vV, vP; void main(){ vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: `uniform float uTime, uA; varying vec3 vN, vV, vP;
+      vec2 hexD(vec2 p){ const vec2 s = vec2(1.0, 1.7320508); vec2 a = mod(p, s) - s * 0.5, b = mod(p - s * 0.5, s) - s * 0.5; vec2 g = dot(a, a) < dot(b, b) ? a : b; vec2 q = abs(g); return vec2(max(q.x, dot(q, s * 0.5)), 0.0); }
+      void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        vec2 uv = vec2(atan(vP.z, vP.x) * 3.0, vP.y * 5.2); float e = hexD(uv * 2.2).x; float line = smoothstep(0.43, 0.5, e);
+        float a = (line * (0.35 + 0.65 * f) + pow(f, 3.0) * 0.8) * uA * (0.85 + 0.15 * sin(uTime * 3.0 + vP.y * 4.0));
+        gl_FragColor = vec4(vec3(0.75, 0.95, 1.1) * a, 1.0); }` }));
+  shield.scale.set(8.2, 4.2, 7.4); shield.position.set(0, 0.8, 0); shield.renderOrder = 10; shield.visible = false; hull.add(shield);
+  const FORM_COL = [new THREE.Color(0.55, 0.3, 1.6), new THREE.Color(0.3, 1.6, 2.4), new THREE.Color(1.6, 2.1, 2.6), new THREE.Color(3.2, 1.2, 0.2)];
   const FAN_COL = [0x9a7bff, 0x4fe6ff, 0xcfefff, 0xffb020];
+  const PLUME_COL = [new THREE.Color(0.9, 0.42, 2.4), new THREE.Color(0.25, 1.3, 1.8), new THREE.Color(0.9, 1.3, 2.0), new THREE.Color(2.6, 0.9, 0.15)];
   let form = 0, prev = 0;
   function setForm(f) {
     if (f === form) return; prev = form; form = f;
@@ -176,19 +263,23 @@ export function makeCraft({ hq = true, glass = hq } = {}) {   // glass: see-thro
     a.uDis.value = k; a.uDir.value = 1; a.uEdge.value.copy(FORM_COL[form]);
     if (bodyB.visible) { b.uDis.value = k; b.uDir.value = 0; b.uEdge.value.copy(FORM_COL[form]); if (k >= 1) { bodyB.visible = false; b.uDis.value = 1; b.uDir.value = 1; } }
     ice.visible = form === 2 || (prev === 2 && k < 1); ice.scale.setScalar(form === 2 ? Math.min(1, k * 1.3) : Math.max(0.001, 1 - k * 1.6));
-    glowMat.color.copy(FORM_COL[form]).multiplyScalar(c.boosting ? 1.8 : 1);
+    glowMat.color.copy(FORM_COL[form]).multiplyScalar(c.boosting ? 1.0 : 0.7);
     fanMat.emissive.setHex(FAN_COL[form]); fanMat.emissiveIntensity = form === 3 ? 2.4 : 0.8;
     ripple.offset.x = time * 0.09; ripple.offset.y = time * 0.05;
-    for (const f of intakes) f.rotation.z = time * 30;
+    for (const f of fans) f.rotation.z = time * 9;
+    const sk = form === 2 ? Math.min(1, k * 1.4) * (0.13 + 0.8 * Math.max(0, 1 - k) + (c.hitT || 0)) : prev === 2 ? Math.max(0, 0.3 - k * 0.5) : 0; shield.visible = sk > 0.01; shieldU.uA.value = sk;
+    const PL = [2.3, 1.1, 0.8, 1.2][form] * (c.boosting ? 1.4 : 1), plen = (c.boosting ? 19 : 14) * [1, 0.8, 0.7, 0.9][form];
+    plumeU.uCol.value.copy(PLUME_COL[form]); plumeU.uA.value = PL; for (const m of plumes) m.scale.set(1, 1, plen);
+    const fk = form === 3 ? Math.min(1, k * 1.5) : prev === 3 ? Math.max(0, 1 - k * 2) : 0; flames.visible = fk > 0.01; flameU.uA.value = fk * (c.boosting ? 1.3 : 1);
   }
   return { group, hull, update, mats, get form() { return form; }, FORM_COL };
 }
 
-export function mergeGeos(geos) {
+export function mergeGeos(geos, withUV = false) {
   let n = 0, ni = 0; for (const g of geos) { n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), I = new Uint32Array(ni); let o = 0, oi = 0;
-  for (const g of geos) { if (!g.attributes.normal) g.computeVertexNormals(); P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3);
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), I = new Uint32Array(ni); let o = 0, oi = 0;
+  for (const g of geos) { if (!g.attributes.normal) g.computeVertexNormals(); P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); if (withUV && g.attributes.uv) U.set(g.attributes.uv.array, o * 2);
     if (g.index) { const a = g.index.array; for (let k = 0; k < a.length; k++) I[oi++] = a[k] + o; } else for (let k = 0; k < g.attributes.position.count; k++) I[oi++] = o + k;
     o += g.attributes.position.count; }
-  const m = new THREE.BufferGeometry(); m.setAttribute("position", new THREE.BufferAttribute(P, 3)); m.setAttribute("normal", new THREE.BufferAttribute(N, 3)); m.setIndex(new THREE.BufferAttribute(I, 1)); m.computeBoundingSphere(); return m;
+  const m = new THREE.BufferGeometry(); m.setAttribute("position", new THREE.BufferAttribute(P, 3)); m.setAttribute("normal", new THREE.BufferAttribute(N, 3)); if (withUV) m.setAttribute("uv", new THREE.BufferAttribute(U, 2)); m.setIndex(new THREE.BufferAttribute(I, 1)); m.computeBoundingSphere(); return m;
 }

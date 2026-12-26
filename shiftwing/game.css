@@ -102,3 +102,28 @@ body.touch #forms { left: auto; transform: none; right: auto; left: calc(160px +
 @media (max-height: 560px) { .logo { font-size: 40px; } .overlay { gap: 8px; justify-content: flex-start; } .tag, .how, .formrow { display: none; } #map { width: 96px; height: 96px; } #hSpeed b { font-size: 30px; } body.touch #hSpeed { bottom: calc(14px + env(safe-area-inset-bottom)); right: calc(118px + env(safe-area-inset-right)); } .tbtn { bottom: calc(18px + env(safe-area-inset-bottom)); width: 74px; height: 74px; } body.touch #forms { left: calc(120px + env(safe-area-inset-left)); } .fbtn { width: 50px; height: 50px; } }
 @media (max-width: 560px) { #map { width: 92px; height: 92px; } #hForm { min-width: 140px; } #hForm b { font-size: 18px; } #hTime b { font-size: 18px; } body.touch #forms { left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); } #mapBox { bottom: auto; top: calc(96px + env(safe-area-inset-top)); } .fbtn { width: 52px; height: 52px; } body.touch #hSpeed { bottom: calc(244px + env(safe-area-inset-bottom)); } #pop b { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { #banner b { animation-duration: 1.4s; } .fbtn.want { animation: none; } }
+/* reel-style HUD: bare italic text over the picture, a boxed speed readout, a compass strip, the speed ring */
+#ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+#compass { position: absolute; left: 50%; top: calc(6px + env(safe-area-inset-top)); transform: translateX(-50%); width: 300px; height: 32px; }
+#compass canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+#hForm, #hTime { background: none; border: 0; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+#hForm { min-width: 200px; } #hTime { top: calc(14px + env(safe-area-inset-top)); }
+#hForm b { font: italic 800 26px/1 var(--body); color: #fff; letter-spacing: .01em; text-shadow: 0 1px 4px rgba(0, 0, 0, .55); }
+#hForm .brow { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+#hForm #hBoost { flex: 1; margin: 0; height: 5px; }
+#hForm #hChain { font: italic 800 16px/1 var(--body); color: #fff; }
+#hForm .lbl { margin-top: 3px; color: rgba(255, 255, 255, .85); font-size: 9.5px; }
+#hTime b { font: italic 800 26px/1 var(--body); color: #fff; }
+#hTime #hGate { display: block; font: 800 11px/1.4 var(--body); letter-spacing: .06em; color: #3ff0d0; }
+#hTime #hScore { display: block; font: 700 15px/1.2 var(--body); color: #fff; }
+#hSpeed { min-width: 0; text-align: right; } #hSpeed .row { margin-bottom: 4px; } #hSpeed .lbl { text-shadow: 0 1px 2px rgba(0, 0, 0, .6); letter-spacing: .08em; }
+#hSpeed .srow { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 10px; background: rgba(8, 14, 22, .58); transform: skewX(-8deg); }
+#hSpeed .srow > * { transform: skewX(8deg); }
+#hSpeed b { font: italic 800 34px/1 var(--body); }
+#sBar { width: 74px; height: 22px; margin: 0; border-radius: 0; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .14) 0 5px, transparent 5px 10px); }
+#sBar i { background: repeating-linear-gradient(115deg, #3ff0d0 0 5px, transparent 5px 10px); }
+#pop b { font: italic 800 34px/1 var(--body); text-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+#pop small { color: #3ff0d0; letter-spacing: .12em; font-size: 11px; }
+#pop { top: 20%; }
+@media (max-width: 560px) { #compass { width: 200px; top: calc(54px + env(safe-area-inset-top)); } #hForm b, #hTime b { font-size: 20px; } #hSpeed b { font-size: 26px; } #sBar { width: 50px; height: 18px; } }
+

@@ -25,9 +25,11 @@ const formBtns = sim.FORMS.map((f, i) => `<button class="fbtn" data-form="${i}" 
 $("ui").innerHTML = `
 <div id="frost" aria-hidden="true"></div><div id="heat" aria-hidden="true"></div>
 <div id="hud" hidden>
-  <div id="hForm" class="pill"><b id="fName">Chrome</b><span id="hChain">×1</span><div id="hBoost"><i id="bFill"></i></div><span class="lbl">Boost</span></div>
+  <canvas id="ring" aria-hidden="true"></canvas>
+  <div id="compass" aria-hidden="true"><canvas id="cmp" width="440" height="46"></canvas></div>
+  <div id="hForm" class="pill"><b id="fName">Chrome</b><div class="brow"><div id="hBoost"><i id="bFill"></i></div><span id="hChain">×1</span></div><span class="lbl">Boost</span></div>
   <div id="hTime" class="pill"><b id="tVal">0:00.00</b><span id="hGate">GATE 0/${sim.NGATES}</span><span id="hScore">0</span></div>
-  <div id="hSpeed" class="pill"><div class="row"><span class="lbl" id="sMach">MACH 0.00</span><span class="lbl" id="sAlt">ALT 0 m</span></div><b id="sVal">0<small>km/h</small></b><div id="sBar"><i id="sFill"></i></div></div>
+  <div id="hSpeed"><div class="row"><span class="lbl" id="sMach">MACH 0.00</span><span class="lbl" id="sAlt">ALT 0 m</span></div><div class="pill srow"><div id="sBar"><i id="sFill"></i></div><b id="sVal">0<small>km/h</small></b></div></div>
   <div id="mapBox" class="pill"><canvas id="map" width="272" height="272" aria-hidden="true"></canvas></div>
 </div>
 <div id="forms" hidden role="group" aria-label="Forms">${formBtns}</div>
@@ -178,6 +180,42 @@ function toast(text, cls = "cyan", pri = 1, t = 2.2) { if (toastT > 0 && pri < t
 function banner(text) { const b = $("banner"); b.innerHTML = ""; const e = document.createElement("b"); e.textContent = text; b.appendChild(e); }
 function pop(big, small) { const p = $("pop"); $("popB").textContent = big; $("popS").textContent = small; p.classList.remove("on"); void p.offsetWidth; p.classList.add("on"); }
 const P = [0, 0, 0];
+// the speed ring: a thin circle round the craft, with dashes that stream out past it as you go faster (and burst at each gate)
+const ringC = $("ring"), rg = ringC.getContext("2d"), dashes = []; let ringPulse = 0;
+for (let i = 0; i < 90; i++) dashes.push({ a: Math.random() * 6.283, r: Math.random(), l: 0.5 + Math.random(), w: Math.random() });
+function drawRing(dt, c, evs) {
+  const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  if (ringC.width !== Math.round(W * dpr) || ringC.height !== Math.round(H * dpr)) { ringC.width = Math.round(W * dpr); ringC.height = Math.round(H * dpr); }
+  rg.setTransform(dpr, 0, 0, dpr, 0, 0); rg.clearRect(0, 0, W, H);
+  if (G.state !== "run" || ARCADE_CALM_ON()) return;
+  for (const e of evs) if (e.type === "gate" && e.match) ringPulse = 1;
+  ringPulse = Math.max(0, ringPulse - dt * 1.6);
+  const sp = Math.min(1, Math.max(0, (c.v - 150) / 90)) * 0.7 + (c.boosting ? 0.45 : 0) + ringPulse * 0.6, cx = W / 2, cy = H * 0.55, R0 = Math.min(W, H) * 0.42;
+  rg.strokeStyle = `rgba(235,250,255,${(0.3 + ringPulse * 0.5).toFixed(3)})`; rg.lineWidth = 1.5; rg.beginPath(); rg.arc(cx, cy, R0 * (1 + ringPulse * 0.08), 0, 6.283); rg.stroke();
+  if (sp <= 0.02) return;
+  const vmax = Math.hypot(W, H) * 0.6;
+  for (const d of dashes) {
+    d.r += dt * (0.7 + sp * 1.6) * (0.6 + d.w); if (d.r > 1) { d.r = 0; d.a = Math.random() * 6.283; d.w = Math.random(); }
+    if (d.w > sp + 0.15) continue;
+    const r = R0 * 1.06 + d.r * (vmax - R0), len = (10 + 46 * d.r * d.l) * (0.5 + sp), ca = Math.cos(d.a), sa = Math.sin(d.a), al = Math.sin(d.r * Math.PI) * 0.75 * Math.min(1, sp * 1.4);
+    rg.strokeStyle = `rgba(240,252,255,${al.toFixed(3)})`; rg.lineWidth = 2 + d.l * 2.5 * d.r; rg.beginPath(); rg.moveTo(cx + ca * r, cy + sa * r * 0.85); rg.lineTo(cx + ca * (r + len), cy + sa * (r + len) * 0.85); rg.stroke();
+  }
+}
+const ARCADE_CALM_ON = () => !!window.ARCADE_CALM;
+// the compass strip along the top: the course's heading, ticks every 5 degrees, a label every 15
+const cmpC = $("cmp"), cg = cmpC.getContext("2d"), CARD = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" };
+function drawCompass(c) {
+  const W = cmpC.width, H = cmpC.height, deg = ((course.heading(c.s) + Math.atan2(c.vx || 0, Math.max(40, c.v))) * 180 / Math.PI % 360 + 360) % 360, px = 4.2;
+  cg.clearRect(0, 0, W, H); cg.textAlign = "center"; cg.font = "700 13px Jost, system-ui, sans-serif";
+  for (let d = Math.floor((deg - 55) / 5) * 5; d <= deg + 55; d += 5) {
+    const x = W / 2 + (d - deg) * px, fade = 1 - Math.abs(d - deg) / 55, dd = ((d % 360) + 360) % 360; if (fade <= 0) continue;
+    const major = dd % 15 === 0; cg.globalAlpha = fade * (major ? 0.85 : 0.45); cg.fillStyle = "#eaf6ff"; cg.fillRect(x - 0.75, major ? 22 : 26, 1.5, major ? 9 : 5);
+    if (CARD[dd] !== undefined) { cg.font = "800 15px Jost, system-ui, sans-serif"; cg.fillText(CARD[dd], x, 17); cg.font = "700 13px Jost, system-ui, sans-serif"; }
+    else if (dd % 15 === 0) { cg.globalAlpha = fade * 0.55; cg.fillText(String(dd), x, 17); }
+  }
+  cg.globalAlpha = 1; cg.fillStyle = "#3ff0d0"; cg.beginPath(); cg.arc(W / 2, 40, 3.5, 0, 6.283); cg.strokeStyle = "#3ff0d0"; cg.lineWidth = 1.5; cg.stroke();
+  cg.beginPath(); cg.moveTo(W / 2, 32); cg.lineTo(W / 2 - 4, 37); cg.lineTo(W / 2 + 4, 37); cg.fill();
+}
 function drawMap() {
   const c = G.craft, W = map.width, s = W / 2, sc = W / 1800, h = course.heading(c.s), cs = Math.cos(h), sn = Math.sin(h);
   course.point(c.s, c.x, P); const cx = P[0], cz = P[2];
@@ -212,6 +250,7 @@ function hud(dt, evs) {
   const r = sim.reachAt(c.s); if (r.id !== lastReach && G.state === "run") { if (lastReach) toast(r.name, "cyan", 2, 2.6); lastReach = r.id; }
   if (G.state === "count") { const n = Math.ceil(G.count - 0.2); if (n !== hud.lastN && n > 0 && n < 3) { banner(String(n)); SFX("select-item", 0.7, 1 + (3 - n) * 0.1); } hud.lastN = n; }
   $("frost").style.opacity = (c.icing * 0.9).toFixed(2); $("heat").style.opacity = (c.heat * 0.8).toFixed(2);
+  drawRing(dt, c, evs);
   if (hudT > 0) return; hudT = 1 / 20;
   $("tVal").textContent = sim.fmtTime(G.t + G.pen);
   $("hGate").textContent = `GATE ${c.passed}/${sim.NGATES}`; $("hScore").textContent = c.score.toLocaleString();
@@ -222,7 +261,7 @@ function hud(dt, evs) {
   // the form you'll want next pulses: the next gate's form, or the one a hazard ahead needs
   const g = G.gates[G.next]; let want = g ? g.form : -1; if (wantT >= 0 && G.t < wantUntil) want = wantT;
   for (const b of document.querySelectorAll(".fbtn")) b.classList.toggle("want", +b.dataset.form === want && want !== c.form);
-  drawMap();
+  drawMap(); drawCompass(c);
 }
 
 function finish() {
