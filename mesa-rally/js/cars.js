@@ -11,7 +11,7 @@ const sst = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a)))
 const lerpK = (keys, t) => { for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const [t0, v0] = keys[i - 1], [t1, v1] = keys[i], u = (t - t0) / (t1 - t0), s = u * u * (3 - 2 * u); return v0 + (v1 - v0) * s; } return keys[keys.length - 1][1]; };
 
 export const SHAPES = {
-  rustjack: { len: 4.55, bottom: 0.56, shoulder: 1.02, glass: [0.37, 0.6], tumble: 0.26, n: [[0, 5.2], [0.5, 4.4], [0.85, 7], [1, 9]], roof: 0.07, wheels: [-1.4, 1.42], track: 1.0, r: 0.48, notch: 0.84,
+  rustjack: { len: 4.55, bottom: 0.56, shoulder: 1.02, glass: [0.37, 0.6], tumble: 0.26, n: [[0, 5.2], [0.5, 4.4], [0.85, 7], [1, 9]], roof: 0.07, wheels: [-1.4, 1.42], track: 1.16, r: 0.5, notch: 0.84,
     hw: [[0, 0.88], [0.08, 0.97], [0.3, 0.99], [0.55, 0.97], [0.75, 1.04], [0.9, 1.05], [1, 1.02]],
     top: [[0, 0.94], [0.05, 1.03], [0.32, 1.09], [0.38, 1.13], [0.47, 1.44], [0.58, 1.46], [0.84, 1.1], [0.9, 1.06], [1, 1.04]] },
   coupe: { len: 4.5, bottom: 0.42, shoulder: 0.86, glass: [0.36, 0.72], tumble: 0.36, n: [[0, 3.2], [0.5, 3.0], [1, 4.2]], roof: 0.07, wheels: [-1.45, 1.4], track: 0.94, r: 0.4, notch: 0.68,
@@ -64,14 +64,14 @@ const cyl = (r, h, x, y, z, axis = "y", seg = 16, r2 = r) => { const g = new THR
 
 // knobbly off-road tyres: a core with two staggered rows of blocks; the rim a dished steel wheel with a beadlock ring
 const wheelCache = new Map();
-function wheelGeo(r, w, { knobs = 22, rimR = 0.6 } = {}) {
+function wheelGeo(r, w, { knobs = 30, rimR = 0.6 } = {}) {
   const key = r + ":" + w; if (wheelCache.has(key)) return wheelCache.get(key);
-  const parts = [cyl(r - 0.05, w, 0, 0, 0, "x", 32)];
-  const side = new THREE.TorusGeometry(r - 0.06, 0.05, 8, 32); side.rotateY(Math.PI / 2);
+  const parts = [cyl(r - 0.035, w - 0.06, 0, 0, 0, "x", 40)];
+  const side = new THREE.TorusGeometry(r - 0.075, 0.07, 10, 40); side.rotateY(Math.PI / 2);
   parts.push(side.clone().translate(w / 2 - 0.02, 0, 0), side.clone().translate(-w / 2 + 0.02, 0, 0));
   for (let k = 0; k < knobs; k++) for (const row of [-1, 1]) {
-    const th = (k + (row > 0 ? 0.5 : 0)) / knobs * Math.PI * 2, kb = new THREE.BoxGeometry(w * 0.46, 0.075, (Math.PI * 2 * r / knobs) * 0.55);
-    kb.translate(row * w * 0.23, r - 0.035, 0); kb.rotateX(th); parts.push(kb);
+    const th = (k + (row > 0 ? 0.5 : 0)) / knobs * Math.PI * 2, kb = new THREE.BoxGeometry(w * 0.42, 0.05, (Math.PI * 2 * r / knobs) * 0.6);
+    kb.translate(row * w * 0.22, r - 0.02, 0); kb.rotateX(th); parts.push(kb);
     const sk = new THREE.BoxGeometry(0.05, 0.12, 0.08); sk.translate(row * (w / 2 + 0.005), r - 0.1, 0); sk.rotateX(th + 0.1); parts.push(sk);   // shoulder lugs
   }
   const tire = merge(parts);
@@ -96,7 +96,7 @@ function wheels(G, S, M, { rearScale = 1, w = 0.42, rimMat = null } = {}) {
 // ---------- materials ----------
 export function carMaterials(env, { physical = true } = {}) {
   const Mat = physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
-  const tire = new THREE.MeshStandardMaterial({ color: 0x4a3a2e, roughness: 0.95, metalness: 0, envMap: env, envMapIntensity: 0.35 });   // dusty rubber
+  const tire = new THREE.MeshStandardMaterial({ color: 0x2c2724, roughness: 0.95, metalness: 0, envMap: env, envMapIntensity: 0.35 });   // dusty rubber
   const rim = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.6, metalness: 0.7, envMap: env, envMapIntensity: 0.8 });
   const chrome = null;
   const cage = new THREE.MeshStandardMaterial({ color: 0x8c8780, roughness: 0.42, metalness: 0.8, envMap: env, envMapIntensity: 0.9 });
@@ -129,7 +129,7 @@ const rustCache = new Map();
 export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome = false, metal = 0.15 } = {}) {
   const key = rgb + ":" + seed + ":" + rust + ":" + chrome + ":" + metal + ":" + M.physical; if (rustCache.has(key)) return rustCache.get(key);
   const lin = new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace);
-  const o = { color: 0xffffff, roughness: 1, metalness: 1, envMap: M.env, envMapIntensity: chrome ? 1.0 : 0.75 };
+  const o = { color: 0xffffff, roughness: 1, metalness: 1, envMap: M.env, envMapIntensity: chrome ? 1.1 : 0.95 };
   const m = M.physical && !chrome ? new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 0.2, clearcoatRoughness: 0.55 }) : new THREE.MeshStandardMaterial(o);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uPaint: { value: new THREE.Vector3(lin.r, lin.g, lin.b) }, uRust: { value: rust }, uSeed: { value: seed * 7.13 }, uChrome: { value: chrome ? 1 : 0 } });
@@ -137,13 +137,13 @@ export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome 
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + RUST_GLSL)
       .replace("#include <map_fragment>", `
         vec3 rp = vObj * 3.6 + uSeed;
-        float m0 = rfbm(rp) + (1.0 - smoothstep(0.45, 0.95, vObj.y)) * 0.18 * (1.0 - uChrome) + rn3(vec3(vObj.x * 16.0, vObj.y * 0.9, vObj.z * 16.0) + uSeed) * 0.12;
+        float m0 = rfbm(rp) + (1.0 - smoothstep(0.45, 0.95, vObj.y)) * 0.3 * (1.0 - uChrome) + rn3(vec3(vObj.x * 16.0, vObj.y * 0.9, vObj.z * 16.0) + uSeed) * 0.12;
         float th = 1.0 - uRust * 0.55;
         gRust = smoothstep(th, th + 0.025, m0); gDeep = smoothstep(th + 0.06, th + 0.16, m0);
         float fine = rn3(vObj * 40.0 + uSeed), fade = 0.82 + rn3(vObj * 5.0 + uSeed) * 0.3;
         vec3 paint = mix(uPaint * fade * (0.85 + rn3(vec3(vObj.x * 3.0, vObj.y * 30.0, vObj.z * 3.0) + uSeed) * 0.22), vec3(0.6, 0.57, 0.52) * (0.85 + fine * 0.25), uChrome);
-        vec3 rustC = mix(vec3(0.26, 0.1, 0.035), vec3(0.09, 0.04, 0.018), gDeep) * (0.7 + fine * 0.6);
-        rustC = mix(rustC, vec3(0.42, 0.2, 0.08), smoothstep(0.55, 0.9, rn3(vObj * 22.0 + uSeed)) * 0.5);
+        vec3 rustC = mix(vec3(0.19, 0.075, 0.03), vec3(0.07, 0.032, 0.015), gDeep) * (0.7 + fine * 0.6);
+        rustC = mix(rustC, vec3(0.36, 0.15, 0.05), smoothstep(0.6, 0.92, rn3(vObj * 22.0 + uSeed)) * 0.45);
         vec3 col = mix(paint, rustC, gRust);
         gDust = smoothstep(0.7, 0.35, vObj.y) * (0.35 + rn3(vObj * 9.0) * 0.4) * (1.0 - uChrome * 0.5);
         col = mix(col, vec3(0.5, 0.3, 0.18), gDust);
@@ -199,7 +199,7 @@ function addFlag(G, M, { x, z, h = 2.8, col = [196, 26, 22], seed = 3, size = [1
 // ---------- the player's Rustjack ----------
 export function rustjack(M) {
   const S = SHAPES.rustjack, G = new THREE.Group(), body = new THREE.Group(); G.add(body);
-  const paintM = rustyPaint(M, [30, 116, 110], { seed: 5, rust: 0.6, gloss: 0.52 });
+  const paintM = rustyPaint(M, [30, 116, 110], { seed: 5, rust: 0.52, gloss: 0.5 });
   const shell = new THREE.Mesh(bodyGeometry(S, { stations: M.physical ? 70 : 44, ring: M.physical ? 44 : 28 }), [paintM, M.glass]); shell.castShadow = true; shell.receiveShadow = true; body.add(shell);
   const add = (geos, mat, shadow = true) => { const m = new THREE.Mesh(merge(geos), mat); m.castShadow = shadow; m.receiveShadow = true; body.add(m); return m; };
   const L = S.len, zt = (t) => -L / 2 + t * L, yt = (t) => lerpK(S.top, t);
@@ -232,7 +232,7 @@ export function rustjack(M) {
   { const gH = new THREE.PlaneGeometry(0.34, 3.1); gH.rotateX(-Math.PI / 2); const gV = gH.clone().rotateZ(Math.PI / 2);   // two crossed cards per pipe
     for (const x of ex) for (const g of [gH, gV]) { const f = new THREE.Mesh(g, M.flame); f.position.set(x, 0.45, L / 2 + 0.34 + 1.55); f.renderOrder = 4; body.add(f); flames.push(f); } }
   const flagMesh = addFlag(body, M, { x: -0.8, z: 1.78, h: 3.05, col: [150, 16, 22], seed: 3, size: [1.4, 0.95], wood: true });
-  const W = wheels(G, S, M, { w: 0.46, rimMat: M.chrome });
+  const W = wheels(G, S, M, { w: 0.56, rimMat: M.chrome });
   return { group: G, body, wheels: W, flames, tails, flag: flagMesh, S, paint: paintM };
 }
 

@@ -31,7 +31,7 @@ export function sand(size = 512) {
     const f = noiseField(256, { seed: 3, octaves: 4, base: 4 }), f2 = noiseField(256, { seed: 8, octaves: 3, base: 16 });
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const k = (((y * 256 / n) | 0) << 8) | ((x * 256 / n) | 0), m = f[k], fine = f2[k];
-      let r = 214, gg = 116, b = 62;                                    // warm orange sand
+      let r = 224, gg = 142, b = 92;                                    // warm orange sand
       const tone = (m - 0.5) * 34 + (fine - 0.5) * 18;
       r += tone; gg += tone * 0.8; b += tone * 0.55;
       const q = R();
@@ -57,7 +57,7 @@ export function sandNormal(size = 512) {
   });
 }
 // cracked mud: a tileable Voronoi of curled plates. Returns { map (albedo factor, sRGB grey), normal }. One tile = 14 m.
-export const CRACK_TILE = 14;
+export const CRACK_TILE = 9;
 export function cracks(size = 1024) {
   return once("cracks" + size, () => {
     const n = size, R = rng(43), P = [], cells = 11;
@@ -74,7 +74,7 @@ export function cracks(size = 1024) {
       const crack = 1 - sst(0.0, 0.018 + grain[i] * 0.02, e);
       const curl = sst(0.03, 0.16, e);                              // plate edges curl up a little
       h[i] = curl * 0.35 + (1 - curl) * 0.2 - crack * 0.45 + grain[i] * 0.1;
-      alb[i] = 1 - crack * 0.75 + (curl < 0.6 ? 0.04 : 0) - (grain[i] - 0.5) * 0.1;
+      alb[i] = 1 - crack * 0.6 + (curl < 0.6 ? 0.04 : 0) - (grain[i] - 0.5) * 0.1;
     }
     const [c, g] = cv(n, n), im = g.createImageData(n, n);
     for (let i = 0; i < n * n; i++) { const k = clamp(alb[i], 0, 1.1) / 1.1 * 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = k; im.data[i * 4 + 3] = 255; }

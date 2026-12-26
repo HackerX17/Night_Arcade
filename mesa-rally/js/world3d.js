@@ -65,14 +65,14 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   // the sun drifts with the stages: high over the canyon's shoulder, then low and dead ahead over the lake and the pan (into the glare)
   const SUN0 = SUN.clone(), avgFwd = (s0, s1) => { let x = 0, z = 0; for (let s = s0; s <= s1; s += 40) { const h = course.heading(s); x += Math.sin(h); z -= Math.cos(h); } const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
   const sunAhead = ([fx, fz], el, turn) => { const c = Math.cos(turn), sn = Math.sin(turn), x = fx * c - fz * sn, z = fx * sn + fz * c; return new THREE.Vector3(x * Math.cos(el), Math.sin(el), z * Math.cos(el)).normalize(); };
-  const SUN_L = sunAhead(avgFwd(LAKE.from, LAKE.to), 0.16, 0.22), SUN_P = sunAhead(avgFwd(5300, 6300), 0.11, 0.2);
+  const SUN_L = sunAhead(avgFwd(LAKE.from, LAKE.to), 0.16, 0.22), SUN_P = sunAhead(avgFwd(5300, 6300), 0.15, -0.1);
   const sunAt = (s) => SUN.copy(SUN0).lerp(SUN_L, sst(2550, 2900, s)).lerp(SUN_P, sst(4780, 5120, s)).normalize();
   const detail = () => (HQ ? V.tier.detail : 0), fxK = () => (HQ ? V.tier.fx : 0.4);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = HQ ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const FOG = new THREE.Color(0.86, 0.5, 0.27);
-  scene.fog = new THREE.FogExp2(FOG, HQ ? 0.0012 : 0.0015);
+  scene.fog = new THREE.FogExp2(FOG, HQ ? 0.0009 : 0.0012);
   const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 3200);
 
   // ---------- sky: a hazy golden-hour sky, the sun low and blazing, dust thick along the horizon ----------
@@ -84,9 +84,9 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       void main(){ vec3 d = normalize(vD); float y = d.y, s = max(dot(d, sun), 0.0);
         vec3 zen = vec3(0.46, 0.27, 0.13), mid = vec3(0.7, 0.38, 0.17), hor = vec3(0.95, 0.5, 0.2);
         vec3 c = mix(hor, mid, smoothstep(0.0, 0.16, y)); c = mix(c, zen, smoothstep(0.12, 0.7, y));
-        c += vec3(1.0, 0.52, 0.18) * pow(s, 6.0) * 0.8 * (1.0 - smoothstep(-0.1, 0.6, y));       // the glow round the sun
-        c += vec3(2.2, 1.3, 0.55) * pow(s, 48.0) * 1.2;
-        c += vec3(30.0, 22.0, 13.0) * smoothstep(0.99955, 0.99985, s);                          // the disc itself (bloom does the rest)
+        c += vec3(1.0, 0.46, 0.13) * pow(s, 6.0) * 0.55 * (1.0 - smoothstep(-0.1, 0.6, y));       // the glow round the sun
+        c += vec3(2.2, 1.1, 0.35) * pow(s, 48.0) * 0.35 + vec3(3.0, 1.9, 0.8) * pow(s, 900.0);
+        c += vec3(14.0, 10.0, 5.5) * smoothstep(0.99935, 0.99965, s);                          // the disc itself (bloom does the rest)
         c = mix(c, vec3(0.9, 0.54, 0.3), dust * (1.0 - smoothstep(-0.02, 0.22, y)) * 0.5);
         if (y < 0.0) c = mix(c, vec3(0.62, 0.38, 0.24), smoothstep(0.0, -0.15, y));
         gl_FragColor = vec4(c, 1.0); }` });
@@ -121,14 +121,14 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
         vec3 Nw = normalize(vWN); float slope = 1.0 - Nw.y; vec2 xz = vWP.xz; float cs = vCourse.x, cx = vCourse.y, ax = abs(cx);
         float macro = texture2D(tRock, xz / 220.0).r, macro2 = texture2D(tRock, xz / 37.0 + 0.3).r;
         // tyre ruts along the racing line: darker, smoother, packed
-        float trk = 0.0; for (int k = 0; k < 9; k++){ float fk = float(k); float lx = -9.0 + fk * 2.25 + sin(cs * 0.009 + fk * 1.9) * 1.1 + sin(cs * 0.031 + fk) * 0.3; trk += exp(-pow((cx - lx) / 0.62, 2.0)) * (0.7 + 0.3 * sin(cs * 0.023 + fk * 3.0)); }
+        float trk = 0.0; for (int k = 0; k < 12; k++){ float fk = float(k); float lx = -9.6 + fk * 1.75 + sin(cs * 0.009 + fk * 1.9) * 0.9 + sin(cs * 0.031 + fk) * 0.25; float dk = (cx - lx) / (0.26 + 0.08 * sin(fk * 2.3)); dk *= dk; trk += exp(-dk * dk) * (0.7 + 0.3 * sin(cs * 0.023 + fk * 3.0)); }
         gTrack = clamp(trk, 0.0, 1.0) * (1.0 - smoothstep(${HALF.toFixed(1)}, ${(HALF + 3).toFixed(1)}, ax)) * (1.0 - smoothstep(0.1, 0.3, slope));
         gCrack = smoothstep(${(4880).toFixed(1)}, ${(5080).toFixed(1)}, cs) * (1.0 - smoothstep(0.18, 0.4, slope)) * (1.0 - smoothstep(60.0, 95.0, ax)) * (1.0 - gTrack * 0.45);
         gRock = smoothstep(0.3, 0.52, slope + (macro2 - 0.5) * 0.22);
         float lakeK = step(uLake.x - 40.0, cs) * step(cs, uLake.y + 40.0);
         gWet = lakeK * smoothstep(uWaterY + 0.35, uWaterY - 0.05, vWP.y);
         vec3 sandC = dec(texture2D(tSand, xz / ${T.SAND_TILE.toFixed(1)}).rgb) * mix(0.82, 1.14, macro) * mix(0.94, 1.05, macro2);
-        sandC *= 1.0 - gTrack * 0.7;
+        sandC *= 1.0 - gTrack * 0.78;
         float cr = texture2D(tCrack, xz / ${T.CRACK_TILE.toFixed(1)}).r;
         vec3 mud = vec3(0.78, 0.33, 0.15) * mix(0.88, 1.08, macro) * (0.18 + 0.82 * cr) * (1.0 - gTrack * 0.25);
         vec3 rockC = rockColor(vWP, Nw, gDetail);
@@ -141,7 +141,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec3 nS = texture2D(tSandN, xz / ${T.RIPPLE_TILE.toFixed(1)}).xyz * 2.0 - 1.0; nS.xy *= 0.32 * (1.0 - gTrack * 0.65) * (1.0 - gWet * 0.6);
           vec3 nC = texture2D(tCrackN, xz / ${T.CRACK_TILE.toFixed(1)}).xyz * 2.0 - 1.0;
-          vec2 g2 = mix(nS.xy, nC.xy * 0.55, gCrack);
+          vec2 g2 = mix(nS.xy, nC.xy * 0.3, gCrack);
           vec3 ng = normalize(Nw + vec3(g2.x, 0.0, -g2.y));
           vec3 nr = rockNormal(vWP, Nw, 0.9);
           vec3 nW = normalize(mix(ng, nr, gRock));
@@ -194,8 +194,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   }
   function wallTop(s, side) {
     const k = Math.floor(s / 11 + side * 0.37), q = hash2(k, side > 0 ? 7 : 3), n = fbm(s * 0.0031 + side * 9, 4.2, 3), c = canyonW(s), p = panW(s), l = Math.max(0, 1 - c - p);
-    let h = c * (30 + q * 18 + n * 40) + l * (38 + q * 18 + n * 40) + p * (16 + q * 16 + n * 36);
-    if (p > 0.5 && fbm(s * 0.0022 + side * 5, 9.1, 2) < 0.3) h *= 0.2;     // the pan opens out to the mesas here and there
+    let h = c * (30 + q * 18 + n * 40) + l * (38 + q * 18 + n * 40) + p * (30 + q * 20 + n * 40);
+    if (p > 0.5 && fbm(s * 0.0022 + side * 5, 9.1, 2) < 0.24) h *= 0.25;     // the pan opens out to the mesas here and there
     return h;
   }
   function hAt(s, x) {
@@ -284,6 +284,15 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       rocks.add(rockGeos[(R() * 6) | 0], s, x, y + r * 0.25, r * (0.8 + R() * 0.4), r * (0.7 + R() * 0.5), r * (0.8 + R() * 0.4), R() * 6, (R() - 0.5) * 0.3, (R() - 0.5) * 0.3);
       if (big && R() < 0.6) rocks.add(rockGeos[(R() * 6) | 0], s + (R() - 0.5) * r * 3, x + (R() - 0.5) * r * 3, y, r * 0.4, r * 0.35, r * 0.45, R() * 6);
     }
+    // stand-alone buttes and towers in front of the cliffs, and big fallen blocks on the canyon floor (the reel's canyon is broken up, not one wall)
+    { const cw = canyonW(s0 + CH / 2) + panW(s0 + CH / 2) * 0.5, nT = Math.round(cw * (D >= 1 ? 3 : 2));
+      for (let i = 0; i < nT; i++) { const s = s0 + R() * CH, sd = R() < 0.5 ? -1 : 1, wd = wallDist(s, sd), x = sd * Math.max(SOFT + 14, wd - 6 - R() * 16), y = hAt(s, x), rr = 3 + R() * 5, h = 10 + R() * 28;
+        rocks.add(spireGeo, s, x, y + h / 2 - 1, rr * (0.9 + R() * 0.4), h, rr * (0.8 + R() * 0.4), R() * 6);
+        rocks.add(rockGeos[(R() * 6) | 0], s + (R() - 0.5) * rr, x + (R() - 0.5) * rr, y + h - 0.8, rr * 1.0, rr * 0.6, rr * 0.95, R() * 6);   // a caprock
+        rocks.add(rockGeos[(R() * 6) | 0], s + (R() - 0.5) * rr * 3, x - sd * rr, y, rr * 0.7, rr * 0.5, rr * 0.8, R() * 6); }
+      const nB = Math.round(cw * (D >= 1 ? 6 : 3));
+      for (let i = 0; i < nB; i++) { const s = s0 + R() * CH, sd = R() < 0.5 ? -1 : 1, x = sd * (SOFT + 4 + R() * 22), y = hAt(s, x), rr = 1.8 + R() * 2.8;
+        rocks.add(rockGeos[(R() * 6) | 0], s, x, y + rr * 0.3, rr * (0.9 + R() * 0.3), rr * (0.8 + R() * 0.5), rr * (0.9 + R() * 0.3), R() * 6, (R() - 0.5) * 0.3, (R() - 0.5) * 0.3); } }
     // small pebbles on the racing line, only up close in HQ
     for (let i = 0; i < (D >= 1 ? 90 : 40); i++) { const s = s0 + R() * CH, x = (R() - 0.5) * 2 * (R() < 0.5 ? HALF + 4 : 55); if (inLake(s) && Math.abs(x) < 60) continue; const r = 0.07 + R() * R() * 0.3; rocks.add(rockGeos[(R() * 6) | 0], s, x, hAt(s, x) + r * 0.2, r, r * 0.6, r, R() * 6); }
     // course stakes with pennants
@@ -358,7 +367,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
             vec3 Vd = normalize(cameraPosition - vWP); float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0); fr = clamp(0.62 + fr * 0.36, 0.0, 0.97);
             vec2 uv = vUv4.xy / vUv4.w + N.xz * 0.06; vec3 refl = texture2D(tDiffuse, uv).rgb;
             vec3 h = normalize(sunDir + Vd); float spec = pow(max(dot(N, h), 0.0), 900.0) * 25.0 + pow(max(dot(N, h), 0.0), 80.0) * 0.6;
-            vec3 col = refl * fr * vec3(0.8, 0.74, 0.68) + tint * (1.0 - fr) * 0.3 + sunCol * spec; float a = fr + (1.0 - fr) * 0.75;
+            vec3 col = refl * fr * vec3(0.74, 0.64, 0.54) + tint * (1.0 - fr) * 0.3 + sunCol * spec; float a = fr + (1.0 - fr) * 0.75;
             float f = 1.0 - exp(-fogDensity * fogDensity * vFog * vFog); col = mix(col, fogColor * a, f);
             gl_FragColor = vec4(col, a); }` };
       const scaleRT = Tr().name === "high" ? 0.5 : 0.35;
@@ -497,7 +506,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     if (HZ) for (const d of HZ.devils) { if (d.on <= 0 || d.s < pc.s - 60 || d.s > pc.s + 400) continue; course.point(d.s, d.x, P3); const y = hAt(d.s, d.x), n = Math.ceil(5 * fxK() * dt * 60 * d.on);
       for (let i = 0; i < n; i++) { const a = rnd() * 6.28, h = rnd() * rnd() * 26, r = 1 + h * 0.18; dustP.emit({ x: P3[0] + Math.cos(a) * r, y: y + h, z: P3[2] + Math.sin(a) * r, vx: -Math.sin(a) * 8, vy: 3 + rnd() * 4, vz: Math.cos(a) * 8, drag: 0.4, s0: 1.2 + h * 0.08, s1: 3.5 + h * 0.15, r: DUST[0], gc: DUST[1], b: DUST[2], a: 0.18, life: 1.6, rot: rnd() * 6, spin: 2 }); } }
     // a faint haze of drifting dust low over the course ahead
-    if (rnd() < 0.5 * fxK()) { const s = pc.s + 30 + rnd() * 200, x = (rnd() - 0.5) * 60; course.point(s, x, P3); dustP.emit({ x: P3[0], y: hAt(s, x) + 0.5 + rnd() * 2, z: P3[2], vx: 1.5, vy: 0.1, vz: 0, drag: 1, s0: 8, s1: 14, r: DUST[0], gc: DUST[1], b: DUST[2], a: 0.05, life: 6, rot: rnd() * 6, spin: 0.05 }); }
+    if (rnd() < 0.5 * fxK()) { const s = pc.s + 30 + rnd() * 200, x = (rnd() - 0.5) * 60; course.point(s, x, P3); dustP.emit({ x: P3[0], y: hAt(s, x) + 0.5 + rnd() * 2, z: P3[2], vx: 1.5, vy: 0.1, vz: 0, drag: 1, s0: 8, s1: 14, r: DUST[0], gc: DUST[1], b: DUST[2], a: 0.025, life: 6, rot: rnd() * 6, spin: 0.05 }); }
     sunAt(pc.s);
     tmpV.copy(SUN).transformDirection(camera.matrixWorldInverse); C.flagU.sunV.value.copy(tmpV); dustP.mat.uniforms.sunV.value.copy(tmpV);
     dustP.update(dt); fireP.update(dt);
@@ -516,21 +525,21 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const yawT = P.yaw - c.slip * 0.3; if (!camInit) { camYaw = yawT; camY = P.y + 2.6; camInit = true; }
     let dy = yawT - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * (1 - Math.exp(-dt * 4.5));
     const fwd = tmpV.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-    const dist = 7.9 + sp * 0.4 + (c.boosting ? 0.3 : 0), hgt = 2.3 + (c.air ? 0.4 : 0);
+    const dist = 8.6 + sp * 0.1 + (c.boosting ? 0.15 : 0), hgt = 3.9 + (c.air ? 0.4 : 0);
     camY += (Math.max(P.y, hAt(c.s - dist, c.x) + 0.6) + hgt - camY) * (1 - Math.exp(-dt * 6));
     camPos.set(P.x - fwd.x * dist, camY, P.z - fwd.z * dist);
-    const wideK = clamp((camera.aspect - 0.5625) / 1.2, 0, 1); camLook.set(P.x + fwd.x * 30, camY - 5.6 + wideK * 2.6, P.z + fwd.z * 30);
+    const wideK = clamp((camera.aspect - 0.5625) / 1.2, 0, 1); camLook.set(P.x + fwd.x * 30, camY - 7.6 + wideK * 3.2, P.z + fwd.z * 30);
     shake = Math.max(0, shake - dt * 1.6); flash = Math.max(0, flash - dt * 1.8);
     const rough = inLake(c.s) ? 0.4 : 1 + c.soft * 1.5, amp = (0.012 * sp * rough + shake * 0.2) * calm * prefShake;
     const n1 = Math.sin(tAcc * 37.1) * 0.6 + Math.sin(tAcc * 23.7) * 0.4, n2 = Math.sin(tAcc * 31.3 + 1) * 0.6 + Math.sin(tAcc * 19.1) * 0.4;
     camera.position.set(camPos.x + n1 * amp, camPos.y + n2 * amp, camPos.z);
     camera.lookAt(camLook.x, camLook.y + n2 * amp * 0.5, camLook.z);
     camera.rotateZ(n1 * amp * 0.03);
-    const wide = clamp((camera.aspect - 0.5625) / 1.2, 0, 1), fov = 68 - wide * 22 + (sp * 5 + (c.boosting ? 3 : 0)) * (1 - wide * 0.4);;   // tall phones see more sky and road; wide screens get a normal lens
+    const wide = clamp((camera.aspect - 0.5625) / 1.2, 0, 1), fov = 68 - wide * 22 + (sp * 1.5 + (c.boosting ? 1.5 : 0)) * (1 - wide * 0.4);;   // tall phones see more sky and road; wide screens get a normal lens
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
     for (const [mc, mm] of machines) if (!mc.player && mm.group.visible && mm.group.position.distanceToSquared(camera.position) < 16) { mm.group.visible = false; mm.blob.visible = false; }   // never let a rival fill the lens
-    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 18) / 30, 0, 1) * (c.boosting ? 0.7 : 0.15) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.85; pr.bloomK.value = 0.5; pr.sat.value = 1.2;
+    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 18) / 30, 0, 1) * (c.boosting ? 0.35 : 0.06) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.85; pr.bloomK.value = 0.5; pr.sat.value = 1.12;
     pr.lift.value.setRGB(0.012, 0.006, 0.002);
   }
 
