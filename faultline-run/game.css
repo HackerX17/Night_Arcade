@@ -15,7 +15,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #02040a; col
 #hRoute b { font: 700 17px/1 var(--cond); letter-spacing: .04em; text-transform: uppercase; color: #fff; }
 #hRoute em { font: italic 700 15px/1 var(--cond); color: var(--hy); letter-spacing: .04em; }
 #hRoute #tVal { display: block; margin-top: 5px; font: 600 12px/1 var(--cond); color: rgba(255, 255, 255, .72); letter-spacing: .06em; }
-#hTrack { position: absolute; left: calc(260px + env(safe-area-inset-left)); right: calc(24px + env(safe-area-inset-right)); top: calc(30px + env(safe-area-inset-top)); height: 20px; }
+#hTrack { position: absolute; left: calc(310px + env(safe-area-inset-left)); right: calc(124px + env(safe-area-inset-right)); top: calc(30px + env(safe-area-inset-top)); height: 20px; }
 #hTrack .line { position: absolute; left: 0; right: 0; top: 0; height: 1.5px; background: rgba(255, 255, 255, .45); }
 #hTrack #fBar { position: absolute; left: 0; top: -0.5px; height: 2.5px; width: 0; background: #ff3a2e; box-shadow: 0 0 8px rgba(255, 58, 46, .8); }
 #hTrack #carMark { position: absolute; top: -9px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--hy); }
