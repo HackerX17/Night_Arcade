@@ -73,7 +73,17 @@ export function cityEnv(renderer, { sky = [0.02, 0.01, 0.06], horizon = [0.5, 0.
   S.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
     uniforms: { a: { value: new THREE.Vector3(...sky).multiplyScalar(intensity) }, b: { value: new THREE.Vector3(...horizon).multiplyScalar(intensity) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 a, b; varying vec3 vP; void main(){ float y = vP.y; vec3 c = mix(b, a, smoothstep(-0.05, 0.5, y)); c = mix(c, a * 0.4, smoothstep(0.0, -0.4, y)); gl_FragColor = vec4(c, 1.0); }' })));
+    // HQ realism pass: a soft glow along the horizon, thin cloud banks lit from below by the city, and a moon, so
+    // glossy paint, glass and water reflect a believable night sky rather than a flat gradient
+    fragmentShader: `uniform vec3 a, b; varying vec3 vP;
+      float hs(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + vec2(1.0, 1.0)), f.x), f.y); }
+      void main(){ vec3 d = normalize(vP); float y = d.y; vec3 c = mix(b, a, smoothstep(-0.05, 0.5, y));
+        c += b * 0.6 * exp(-abs(y) * 14.0);
+        vec2 cp = d.xz / max(0.08, y + 0.12) * 1.6; float cl = vn(cp) * 0.6 + vn(cp * 2.7 + 3.1) * 0.4;
+        c += (b * 0.55 + a * 0.4) * smoothstep(0.5, 0.85, cl) * smoothstep(0.02, 0.15, y) * (1.0 - smoothstep(0.35, 0.8, y));
+        float m = smoothstep(0.9985, 0.9993, dot(d, normalize(vec3(-0.45, 0.62, -0.64)))); c += vec3(0.85, 0.9, 1.0) * m * 3.0;
+        c = mix(c, a * 0.4 + b * 0.08, smoothstep(0.0, -0.4, y)); gl_FragColor = vec4(c, 1.0); }` })));
   // windows: one canvas of random lit cells shared by every tower
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 128);
   for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) if (r() < 0.32) { g.fillStyle = ['#ffd9a0', '#bfe6ff', '#ffb4e8', '#fff1d0'][Math.floor(r() * 4)]; g.globalAlpha = 0.4 + r() * 0.6; g.fillRect(x * 4 + 1, y * 4 + 1, 2, 2); }
@@ -85,7 +95,10 @@ export function cityEnv(renderer, { sky = [0.02, 0.01, 0.06], horizon = [0.5, 0.
   }
   const strip = (c, k, y, a, len, th) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, th), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k * neon * intensity), side: THREE.DoubleSide }));
     m.position.set(Math.cos(a) * 28, y, Math.sin(a) * 28); m.lookAt(0, y, 0); S.add(m); };
-  [[0xff2bd6, 4], [0x00e5ff, 4], [0xb46bff, 3], [0xffd23f, 3], [0xff2e4d, 3], [0xb6ff00, 2.5]].forEach(([c, k], i) => { for (let j = 0; j < 3; j++) strip(c, k, 2 + r() * 22, r() * 6.28, 6 + r() * 14, 0.4 + r() * 0.8); });
+  [[0xff2bd6, 2.4], [0x00e5ff, 2.4], [0xb46bff, 1.8], [0xffd23f, 2.2], [0xff2e4d, 1.8], [0xb6ff00, 1.4]].forEach(([c, k], i) => { for (let j = 0; j < 3; j++) strip(c, k, 2 + r() * 22, r() * 6.28, 6 + r() * 14, 0.4 + r() * 0.8); });   // signs stay, but no longer drown the reflections in colour
+  // a ring of street lamps at road height (sodium and white LED) and a dim wet street, the light that real night reflections are made of
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + r() * 0.12, d = 14 + r() * 12, warm = r() < 0.7; const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: (warm ? new THREE.Color(1, 0.62, 0.3) : new THREE.Color(0.85, 0.92, 1)).multiplyScalar(9 * intensity) })); l.position.set(Math.cos(a) * d, 4.5 + r() * 2, Math.sin(a) * d); S.add(l); }
+  { const fl = new THREE.Mesh(new THREE.CircleGeometry(60, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(...horizon).multiplyScalar(0.04 * intensity).add(new THREE.Color(0.012, 0.011, 0.01)) })); fl.rotation.x = -Math.PI / 2; fl.position.y = -6; S.add(fl); }
   for (let i = 0; i < 14; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.72, 0.42).multiplyScalar(8 * intensity) })); const a = r() * 6.28; l.position.set(Math.cos(a) * 18, 3 + r() * 3, Math.sin(a) * 18); S.add(l); }
   const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromScene(S, 0.035).texture; pm.dispose();
   S.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); wt.dispose();
@@ -232,9 +245,9 @@ export function makeGrade({ vignette = 0.8, grain = 0.025, lens = false, look = 
     name: 'HQGrade',
     uniforms: { tDiffuse: { value: null }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, speed: { value: 0 }, flash: { value: 0 }, vig: { value: vignette }, grain: { value: grain }, tint: { value: new THREE.Vector3(1, 1, 1) },
       lift: { value: new THREE.Vector3(...L[0]) }, gain: { value: new THREE.Vector3(...L[1]) }, sat: { value: L[2] }, sTint: { value: new THREE.Vector3(...L[3]) }, hTint: { value: new THREE.Vector3(...L[4]) },
-      ca: { value: 0 }, dirt: { value: 0 }, grainK: { value: 1 }, cbOn: { value: 0 }, cbM: { value: new THREE.Matrix3() } },
+      ca: { value: 0 }, dirt: { value: 0 }, grainK: { value: 1 }, cbOn: { value: 0 }, cbM: { value: new THREE.Matrix3() }, film: { value: 0.14 } },
     vertexShader: QUAD_VS,
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float time, speed, flash, vig, grain, sat, ca, dirt, grainK, cbOn; uniform vec2 res; uniform vec3 tint, lift, gain, sTint, hTint; uniform mat3 cbM; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float time, speed, flash, vig, grain, sat, ca, dirt, grainK, cbOn, film; uniform vec2 res; uniform vec3 tint, lift, gain, sTint, hTint; uniform mat3 cbM; varying vec2 vUv;
       float h(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
       // film grain: a sin-free hash of the whole pixel, so it never turns into stripes or blocks on phone GPUs
       float gh(vec2 p){ p = mod(p, 512.0); vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -252,6 +265,7 @@ export function makeGrade({ vignette = 0.8, grain = 0.025, lens = false, look = 
         col = col * gain + lift * (1.0 - col);
         col += sTint * (1.0 - smoothstep(0.0, 0.45, l)) * 0.6 + hTint * smoothstep(0.55, 1.0, l) * 0.6;
         col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, sat);
+        vec3 cc = clamp(col, 0.0, 1.0); col = mix(col, cc * cc * (3.0 - 2.0 * cc), film);   // a gentle film S-curve: deeper blacks, rolled-off highlights
         col *= 1.0 - r2 * vig;
         col += (gh(floor(gl_FragCoord.xy) + floor(time * 24.0) * vec2(37.0, 17.0)) - 0.5) * grain * grainK;
         col = mix(col, vec3(1.0), flash);

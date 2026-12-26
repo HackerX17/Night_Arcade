@@ -81,9 +81,9 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
   const fin = new THREE.ShaderMaterial({ vertexShader: FS_VS, depthTest: false, depthWrite: false,
     uniforms: { scene: { value: null }, bloom: { value: null }, bloomK: { value: 0.5 }, exposure: { value: 1.0 }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 },
       vig: { value: 0.5 }, grain: { value: 0.012 }, flash: { value: 0 }, flashCol: { value: new THREE.Color(1, 1, 1) }, speed: { value: 0 }, lift: { value: new THREE.Color(0.006, 0.008, 0.02) },
-      sat: { value: 1.0 }, ca: { value: 0 }, dirt: { value: 0 }, grainK: { value: 1 }, cbOn: { value: 0 }, cbM: { value: new THREE.Matrix3() } },
+      sat: { value: 1.0 }, ca: { value: 0 }, dirt: { value: 0 }, grainK: { value: 1 }, cbOn: { value: 0 }, cbM: { value: new THREE.Matrix3() }, film: { value: 0.12 } },
     defines: { SPEEDBLUR: 1 },
-    fragmentShader: `uniform sampler2D scene, bloom; uniform float bloomK, exposure, time, vig, grain, flash, speed, sat, ca, dirt, grainK, cbOn; uniform mat3 cbM; uniform vec2 res; uniform vec3 flashCol, lift; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D scene, bloom; uniform float bloomK, exposure, time, vig, grain, flash, speed, sat, ca, dirt, grainK, cbOn, film; uniform mat3 cbM; uniform vec2 res; uniform vec3 flashCol, lift; varying vec2 vUv;
       float h(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
       float gh(vec2 p){ p = mod(p, 512.0); vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -107,6 +107,7 @@ export function view({ parent = document.body, before = null, tier: t0 = startTi
         col *= 1.0 - r2 * vig;
         col = mix(col, flashCol, flash);
         col = srgb(col);
+        vec3 cc = clamp(col, 0.0, 1.0); col = mix(col, cc * cc * (3.0 - 2.0 * cc), film);   // a gentle film S-curve: deeper blacks, rolled-off highlights
         col += (gh(floor(gl_FragCoord.xy) + floor(time * 24.0) * vec2(37.0, 17.0)) - 0.5) * grain * grainK;      // grain after encoding, so it reads the same in shadows and lights
         if (cbOn > 0.5) col = clamp(cbM * col, 0.0, 1.0);
         gl_FragColor = vec4(col, 1.0); }` });
