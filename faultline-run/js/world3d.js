@@ -168,7 +168,12 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   const frondMat = new THREE.MeshStandardMaterial({ map: T.frond(), alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.75, color: 0xb8c49a });
   frondMat.onBeforeCompile = (sh) => { sh.uniforms.swayT = sway; sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float swayT;").replace("#include <begin_vertex>",
     "#include <begin_vertex>\nvec4 wpS = modelMatrix * vec4(position, 1.0); float wk = uv.y; transformed.x += sin(swayT * 1.7 + wpS.x * 0.11 + wpS.z * 0.07) * 0.18 * wk; transformed.z += cos(swayT * 1.3 + wpS.x * 0.09) * 0.12 * wk; transformed.y += sin(swayT * 2.3 + wpS.z * 0.2) * 0.08 * wk;"); };
-  frondMat.customProgramCacheKey = () => "frond";
+  { const prev = frondMat.onBeforeCompile; frondMat.onBeforeCompile = (sh) => { prev(sh); sh.uniforms.sunDir = { value: SUN };   // backlit fronds glow green-gold, like leaves with the sun behind them
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 sunDir;").replace("#include <opaque_fragment>",
+      "vec3 vdW = normalize(cameraPosition - vWorldPosF); float bl = pow(max(dot(-vdW, sunDir), 0.0), 2.5); outgoingLight += diffuseColor.rgb * vec3(1.0, 0.92, 0.6) * bl * 1.6;\n#include <opaque_fragment>");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWorldPosF;").replace("#include <project_vertex>", "#include <project_vertex>\nvWorldPosF = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("uniform vec3 sunDir;", "uniform vec3 sunDir; varying vec3 vWorldPosF;"); }; }
+  frondMat.customProgramCacheKey = () => "frond2";
   const containerMat = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.3, vertexColors: true, map: T.concrete(55, [170, 170, 170]) });
   const craneMat = new THREE.MeshStandardMaterial({ color: 0xb8532b, roughness: 0.55, metalness: 0.4 });
   const redBlink = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.05, 0.03).multiplyScalar(5) });
