@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import * as K from "../../hq/kit/hq.js";
 import { makeCraft, NOISE3, mergeGeos, bumpNormal } from "./craft.js";
-import { FINISH, FORMS, REACHES, halfWidth, wallHeight, reachMix, rockPos, clamp, curvature } from "./sim.js";
+import { FINISH, FORMS, REACHES, halfWidth, wallHeight, reachMix, rockPos, clamp, curvature, CAVES, caveW } from "./sim.js";
 
 const P3 = [0, 0, 0], Q3 = [0, 0, 0], tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpC = new THREE.Color();
 const lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -157,7 +157,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
 
   // ---------- the cliffs: both walls of the corridor, built along the whole course ----------
   const rockN = bumpNormal(256, 24, 44, 9);
-  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, normalMap: rockN, normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 0.9 });
+  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, normalMap: rockN, normalScale: new THREE.Vector2(1.1, 1.1), envMapIntensity: 0.9 });
   terrainMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = skyU.uTime;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aRG; attribute float aBas; varying vec2 vRG; varying float vBas; varying vec2 vU2;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRG = aRG; vBas = aBas; vU2 = uv;");
@@ -183,8 +183,6 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     cover: [[0.2, 0.3, 0.12], [0.26, 0.38, 0.14], [0.9, 0.94, 1.0], [0.22, 0.2, 0.19]],
     rough: [[0.85, 0.9], [0.8, 0.95], [0.28, 0.7], [0.75, 0.95]],
   };
-  const CAVES = [[8900, 9650], [10700, 11250]];
-  const caveW = (s) => { let w = 0; for (const [a, b] of CAVES) w = Math.max(w, sm(a - 60, a + 40, s) * (1 - sm(b - 40, b + 60, s))); return w; };
   function buildWalls() {
     const DSs = HQ ? 8 : 14, ND = HQ ? 34 : 22, CH = 320, Dmax = 900;
     const dRow = []; for (let j = 0; j <= ND; j++) dRow.push(-14 + Math.pow(j / ND, 1.9) * (Dmax + 14));
@@ -261,7 +259,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       const wet = 1 - sm(0, 6, y); C.push(rr * (1 - wet * 0.5), gg * (1 - wet * 0.5), bb * (1 - wet * 0.45)); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); return g;
   }
-  const isleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, normalMap: rockN, normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 0.6 });
+  const isleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, normalMap: rockN, normalScale: new THREE.Vector2(1.2, 1.2), envMapIntensity: 0.6 });
   {
     const islands = new THREE.Group(); scene.add(islands); let sd = 5; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     const put = (s, off, r, h, peak) => { const m = new THREE.Mesh(plateauGeo(r, h, R() * 50, peak), isleMat); course.point(s, off, P3, 0); m.position.set(P3[0], 0, P3[2]); m.rotation.y = R() * 6; m.receiveShadow = HQ; islands.add(m); };
@@ -283,8 +281,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
           gl_FragColor = vec4(c * 1.1, 1.0); }` });
     for (const [a, b] of CAVES) {
       const pos = [], idx = [], NS = Math.round((b - a) / 6), NX = 28;
-      for (let i = 0; i <= NS; i++) { const s = a + (b - a) * i / NS, W = halfWidth(s) + 45;
-        for (let j = 0; j <= NX; j++) { const u = j / NX * 2 - 1, y = 58 + 34 * (1 - u * u) + (fbm(s * 0.02, u * 3, 3) - 0.5) * 16 - sm(0.0, 0.08, i / NS) * 0 ; course.point(s, u * W, P3, y); pos.push(P3[0], y, P3[2]); } }
+      for (let i = 0; i <= NS; i++) { const s = a + (b - a) * i / NS, W = halfWidth(s) + 12;
+        for (let j = 0; j <= NX; j++) { const u = j / NX * 2 - 1, y = 50 + 16 * (1 - u * u) - 30 * Math.pow(Math.abs(u), 6) + (fbm(s * 0.02, u * 3, 3) - 0.5) * 8 - Math.max(0, ridge(s * 0.09, u * 6, 2) - 0.7) * 14; course.point(s, u * W, P3, y); pos.push(P3[0], y, P3[2]); } }
       for (let i = 0; i < NS; i++) for (let j = 0; j < NX; j++) { const q = i * (NX + 1) + j, r = q + NX + 1; idx.push(q, r, q + 1, q + 1, r, r + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       scene.add(new THREE.Mesh(g, caveMat));
@@ -336,9 +334,9 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     fragmentShader: `uniform float uTime, uFogD; uniform vec3 uFogCol, uSunCol; varying vec2 vUv; varying vec3 vW;
       float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
-      void main(){ vec2 q = vec2(vUv.x * 26.0, vUv.y * 3.0 + uTime * ${lava ? "0.35" : "1.6"});
-        float s = n(q) * 0.6 + n(q * vec2(2.3, 3.1) + 7.0) * 0.4, st = n(vec2(vUv.x * 70.0, vUv.y * 9.0 + uTime * ${lava ? "0.8" : "3.4"}));
-        float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x), top = smoothstep(1.0, 0.96, vUv.y);
+      void main(){ float wx = (vW.x + vW.z) * 0.6; vec2 q = vec2(wx, vUv.y * 3.0 + uTime * ${lava ? "0.35" : "1.6"});
+        float s = n(q) * 0.6 + n(q * vec2(2.3, 3.1) + 7.0) * 0.4, st = n(vec2(wx * 2.7, vUv.y * 9.0 + uTime * ${lava ? "0.8" : "3.4"}));
+        float edge = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x), top = smoothstep(1.0, 0.96, vUv.y);
         float a = clamp(s * 0.9 + st * 0.55 - ${lava ? "0.25" : "0.05"}, 0.0, 1.0) * edge * top;
         float base = smoothstep(0.12, 0.0, vUv.y);
         ${lava
@@ -349,15 +347,15 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   const waterFallMat = fallMat(false), lavaFallMat = fallMat(true);
   function sheet(s, xa, xb, ytop, mat) {   // a sheet across the corridor at s, from x = xa to xb, falling from ytop
     const NX = 8, NY = 12, pos = [], uv = [], idx = [];
-    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const t = j / NY, x = lerp(xa, xb, i / NX), y = ytop * (1 - t), bow = Math.sin(Math.PI * t) * 3 + t * 6; course.point(s + bow, x, P3, y); pos.push(P3[0], y, P3[2]); uv.push(i / NX * Math.abs(xb - xa) / 30, 1 - t); }
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const t = j / NY, x = lerp(xa, xb, i / NX), y = ytop * (1 - t), bow = Math.sin(Math.PI * t) * 3 + t * 6; course.point(s + bow, x, P3, y); pos.push(P3[0], y, P3[2]); uv.push(i / NX, 1 - t); }
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + NX + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     return new THREE.Mesh(g, mat);
   }
   // decorative falls down the fjord's walls
   const decorFalls = [];
-  const fallMistMat = (() => { const N = 64, d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N - 0.5, v = y / N - 0.5, r = Math.hypot(u, v) * 2, n = fbm(x / N * 4 + 9, y / N * 4, 4), a = sm(1, 0.2, r + (n - 0.5) * 0.6); const k = (y * N + x) * 4; d[k] = d[k + 1] = d[k + 2] = 245; d[k + 3] = 200 * a; }
-    const t = new THREE.DataTexture(d, N, N); t.needsUpdate = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.3, color: 0xeef4f6 }); })();
+  const fallMistMat = (() => { const N = 64, d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N - 0.5, v = y / N - 0.5, r = Math.hypot(u, v) * 2, n = fbm(x / N * 4 + 9, y / N * 4, 4), a = Math.exp(-r * r * 3.2) * (0.6 + 0.8 * n) * sm(1, 0.7, r); const k = (y * N + x) * 4; d[k] = d[k + 1] = d[k + 2] = 245; d[k + 3] = 200 * a; }
+    const t = new THREE.DataTexture(d, N, N); t.needsUpdate = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.22, color: 0xeef4f6 }); })();
   {
     let sd = 9; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     for (let s = 4150; s < 7900; s += 90 + R() * 130) { const side = R() < 0.5 ? -1 : 1, W = halfWidth(s), H = wallHeight(s), w = 14 + R() * 40;
@@ -368,7 +366,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       for (let j = 0; j < NY; j++) { const a = j * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
       const m = new THREE.Mesh(g, waterFallMat); m.renderOrder = 2; scene.add(m); decorFalls.push({ s, side, x: side * (W + 2), w });
-      for (let k = 0; k < 4; k++) { const sp = new THREE.Sprite(fallMistMat); const sz = w * (1.0 + R() * 0.8); sp.scale.set(sz * 1.6, sz, 1); course.point(s + (R() - 0.5) * w, side * (W - 4 - R() * 10), P3, sz * 0.25 + R() * 8); sp.position.set(...P3); sp.renderOrder = 4; scene.add(sp); } }
+      for (let k = 0; k < 7; k++) { const sp = new THREE.Sprite(fallMistMat); const sz = w * (0.6 + R() * 0.6); sp.scale.set(sz * 1.5, sz, 1); course.point(s + (R() - 0.5) * w, side * (W - 4 - R() * 10), P3, sz * 0.25 + R() * 8); sp.position.set(...P3); sp.renderOrder = 4; scene.add(sp); } }
   }
 
   // ---------- particles: one additive pool (fire, sparks, glints) and one blended pool (spray, mist, smoke, snow) ----------

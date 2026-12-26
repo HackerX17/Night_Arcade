@@ -25,6 +25,11 @@ export const LEVELS = {
   hard: { name: "Hard", cruise: 172, gateR: 8, hazard: 1.3, medals: [112, 101, 94] },
 };
 export const BOOST_V = 72, YMIN = 2.2, YMAX = 62, GATE_PEN = 2;
+// ice caves in Rime Canyon: a vault of ice overhead, so the ceiling drops while you're under it
+export const CAVES = [[8900, 9650], [10700, 11250]];
+const smc = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function caveW(s) { let w = 0; for (const [a, b] of CAVES) w = Math.max(w, smc(a - 60, a + 40, s) * (1 - smc(b - 40, b + 60, s))); return w; }
+export const ceilAt = (s) => YMAX - (YMAX - 45) * caveW(s);
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export function rng(seed = 1) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -160,7 +165,7 @@ export function step(G, dt) {
   if (Math.abs(c.x) > lim) { const sg = Math.sign(c.x); c.x = sg * lim; if (c.vx * sg > 0) c.vx = -c.vx * 0.4; if (wallHeight(c.s) > 30) { c.v *= 1 - 0.35 * dt; if (c.wallT <= 0) { ev(G, "scrape", { side: sg }); c.wallT = 0.5; c.shake = Math.max(c.shake, 0.35); } } }
   if (c.y < YMIN) { c.y = YMIN; if (c.vy < 0) c.vy = -c.vy * 0.3; c.v *= 1 - 0.25 * dt; if (c.splash <= 0) ev(G, "skim"); c.splash = 0.25; }
   c.splash = Math.max(0, c.splash - dt);
-  if (c.y > YMAX) { c.y = YMAX; if (c.vy > 0) c.vy = 0; }
+  { const top = ceilAt(c.s); if (c.y > top) { c.y = top; if (c.vy > 0) c.vy = 0; } }
   c.shake = Math.max(0, c.shake - dt * 1.6);
   if (!run) { stepHazardsIdle(G, dt); return; }
 
