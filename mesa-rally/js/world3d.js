@@ -65,7 +65,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   // the sun drifts with the stages: high over the canyon's shoulder, then low and dead ahead over the lake and the pan (into the glare)
   const SUN0 = SUN.clone(), avgFwd = (s0, s1) => { let x = 0, z = 0; for (let s = s0; s <= s1; s += 40) { const h = course.heading(s); x += Math.sin(h); z -= Math.cos(h); } const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
   const sunAhead = ([fx, fz], el, turn) => { const c = Math.cos(turn), sn = Math.sin(turn), x = fx * c - fz * sn, z = fx * sn + fz * c; return new THREE.Vector3(x * Math.cos(el), Math.sin(el), z * Math.cos(el)).normalize(); };
-  const SUN_L = sunAhead(avgFwd(LAKE.from, LAKE.to), 0.16, 0.22), SUN_P = sunAhead(avgFwd(5300, 6300), 0.1, 0.04);
+  const SUN_L = sunAhead(avgFwd(LAKE.from, LAKE.to), 0.16, 0.22), SUN_P = sunAhead(avgFwd(5300, 6300), 0.11, 0.2);
   const sunAt = (s) => SUN.copy(SUN0).lerp(SUN_L, sst(2550, 2900, s)).lerp(SUN_P, sst(4780, 5120, s)).normalize();
   const detail = () => (HQ ? V.tier.detail : 0), fxK = () => (HQ ? V.tier.fx : 0.4);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = HQ ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -121,14 +121,14 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
         vec3 Nw = normalize(vWN); float slope = 1.0 - Nw.y; vec2 xz = vWP.xz; float cs = vCourse.x, cx = vCourse.y, ax = abs(cx);
         float macro = texture2D(tRock, xz / 220.0).r, macro2 = texture2D(tRock, xz / 37.0 + 0.3).r;
         // tyre ruts along the racing line: darker, smoother, packed
-        float trk = 0.0; for (int k = 0; k < 9; k++){ float fk = float(k); float lx = -9.0 + fk * 2.25 + sin(cs * 0.009 + fk * 1.9) * 1.1 + sin(cs * 0.031 + fk) * 0.3; trk += exp(-pow((cx - lx) / 0.5, 2.0)) * (0.7 + 0.3 * sin(cs * 0.023 + fk * 3.0)); }
+        float trk = 0.0; for (int k = 0; k < 9; k++){ float fk = float(k); float lx = -9.0 + fk * 2.25 + sin(cs * 0.009 + fk * 1.9) * 1.1 + sin(cs * 0.031 + fk) * 0.3; trk += exp(-pow((cx - lx) / 0.62, 2.0)) * (0.7 + 0.3 * sin(cs * 0.023 + fk * 3.0)); }
         gTrack = clamp(trk, 0.0, 1.0) * (1.0 - smoothstep(${HALF.toFixed(1)}, ${(HALF + 3).toFixed(1)}, ax)) * (1.0 - smoothstep(0.1, 0.3, slope));
         gCrack = smoothstep(${(4880).toFixed(1)}, ${(5080).toFixed(1)}, cs) * (1.0 - smoothstep(0.18, 0.4, slope)) * (1.0 - smoothstep(60.0, 95.0, ax)) * (1.0 - gTrack * 0.45);
         gRock = smoothstep(0.3, 0.52, slope + (macro2 - 0.5) * 0.22);
         float lakeK = step(uLake.x - 40.0, cs) * step(cs, uLake.y + 40.0);
         gWet = lakeK * smoothstep(uWaterY + 0.35, uWaterY - 0.05, vWP.y);
         vec3 sandC = dec(texture2D(tSand, xz / ${T.SAND_TILE.toFixed(1)}).rgb) * mix(0.82, 1.14, macro) * mix(0.94, 1.05, macro2);
-        sandC *= 1.0 - gTrack * 0.52;
+        sandC *= 1.0 - gTrack * 0.7;
         float cr = texture2D(tCrack, xz / ${T.CRACK_TILE.toFixed(1)}).r;
         vec3 mud = vec3(0.78, 0.33, 0.15) * mix(0.88, 1.08, macro) * (0.18 + 0.82 * cr) * (1.0 - gTrack * 0.25);
         vec3 rockC = rockColor(vWP, Nw, gDetail);
@@ -390,7 +390,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
         }`,
       fragmentShader: `uniform sampler2D map; uniform vec3 sunCol; varying vec2 vUv; varying vec4 vC; varying float vBack;
         #include <fog_pars_fragment>
-        void main(){ vec4 t = texture2D(map, vUv); vec3 col = vC.rgb * t.rgb ${lit ? "* (1.0 + vBack * 2.2 * sunCol)" : ""}; gl_FragColor = vec4(col, vC.a * t.a);
+        void main(){ vec4 t = texture2D(map, vUv); vec3 col = vC.rgb * t.rgb ${lit ? "* (1.0 + vBack * 1.1 * sunCol)" : ""}; gl_FragColor = vec4(col, vC.a * t.a);
           #include <fog_fragment>
         }` });
     const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = additive ? 5 : 3; scene.add(mesh);
@@ -516,7 +516,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const yawT = P.yaw - c.slip * 0.3; if (!camInit) { camYaw = yawT; camY = P.y + 2.6; camInit = true; }
     let dy = yawT - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * (1 - Math.exp(-dt * 4.5));
     const fwd = tmpV.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-    const dist = 7.9 + sp * 0.4 + (c.boosting ? 0.6 : 0), hgt = 2.3 + (c.air ? 0.4 : 0);
+    const dist = 7.9 + sp * 0.4 + (c.boosting ? 0.3 : 0), hgt = 2.3 + (c.air ? 0.4 : 0);
     camY += (Math.max(P.y, hAt(c.s - dist, c.x) + 0.6) + hgt - camY) * (1 - Math.exp(-dt * 6));
     camPos.set(P.x - fwd.x * dist, camY, P.z - fwd.z * dist);
     const wideK = clamp((camera.aspect - 0.5625) / 1.2, 0, 1); camLook.set(P.x + fwd.x * 30, camY - 5.6 + wideK * 2.6, P.z + fwd.z * 30);
@@ -526,11 +526,11 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     camera.position.set(camPos.x + n1 * amp, camPos.y + n2 * amp, camPos.z);
     camera.lookAt(camLook.x, camLook.y + n2 * amp * 0.5, camLook.z);
     camera.rotateZ(n1 * amp * 0.03);
-    const wide = clamp((camera.aspect - 0.5625) / 1.2, 0, 1), fov = 68 - wide * 22 + (sp * 5 + (c.boosting ? 6 : 0)) * (1 - wide * 0.4);;   // tall phones see more sky and road; wide screens get a normal lens
+    const wide = clamp((camera.aspect - 0.5625) / 1.2, 0, 1), fov = 68 - wide * 22 + (sp * 5 + (c.boosting ? 3 : 0)) * (1 - wide * 0.4);;   // tall phones see more sky and road; wide screens get a normal lens
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
     for (const [mc, mm] of machines) if (!mc.player && mm.group.visible && mm.group.position.distanceToSquared(camera.position) < 16) { mm.group.visible = false; mm.blob.visible = false; }   // never let a rival fill the lens
-    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 18) / 30, 0, 1) * (c.boosting ? 0.8 : 0.3) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.85; pr.bloomK.value = 0.5; pr.sat.value = 1.2;
+    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 18) / 30, 0, 1) * (c.boosting ? 0.7 : 0.15) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.85; pr.bloomK.value = 0.5; pr.sat.value = 1.2;
     pr.lift.value.setRGB(0.012, 0.006, 0.002);
   }
 

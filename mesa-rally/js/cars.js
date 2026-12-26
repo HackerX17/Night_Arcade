@@ -100,11 +100,11 @@ export function carMaterials(env, { physical = true } = {}) {
   const rim = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.6, metalness: 0.7, envMap: env, envMapIntensity: 0.8 });
   const chrome = null;
   const cage = new THREE.MeshStandardMaterial({ color: 0x8c8780, roughness: 0.42, metalness: 0.8, envMap: env, envMapIntensity: 0.9 });
-  const glass = new Mat(physical ? { color: 0x0a0d10, roughness: 0.12, metalness: 0.1, envMap: env, envMapIntensity: 1.2, clearcoat: 1, clearcoatRoughness: 0.25 } : { color: 0x0a0d10, roughness: 0.12, metalness: 0.2, envMap: env, envMapIntensity: 1.2 });
+  const glass = new Mat(physical ? { color: 0x07090b, roughness: 0.3, metalness: 0.1, envMap: env, envMapIntensity: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.4 } : { color: 0x07090b, roughness: 0.3, metalness: 0.2, envMap: env, envMapIntensity: 0.45 });
   const tail = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.02, 0.02).multiplyScalar(0.95) });
   const head = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.92, 0.75).multiplyScalar(3) });
   const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.12).multiplyScalar(3.2) });
-  const soot = new THREE.MeshStandardMaterial({ color: 0x0c0a09, roughness: 0.8, metalness: 0.3 });
+  const soot = new THREE.MeshStandardMaterial({ color: 0x0c0a09, roughness: 1, metalness: 0 });
   const steel = new THREE.MeshStandardMaterial({ color: 0x6d6a66, roughness: 0.48, metalness: 0.85, envMap: env, envMapIntensity: 1 });
   // the exhaust flames: additive, drawn after everything (bloom picks them up)
   const flame = new THREE.MeshBasicMaterial({ map: T.flame(), color: new THREE.Color(1, 0.78, 0.6).multiplyScalar(1.6), transparent: true, opacity: 0, blending: THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -126,10 +126,10 @@ uniform vec3 uPaint; uniform float uRust, uSeed, uChrome;
 float gRust, gDeep, gDust;
 `;
 const rustCache = new Map();
-export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome = false } = {}) {
-  const key = rgb + ":" + seed + ":" + rust + ":" + chrome + ":" + M.physical; if (rustCache.has(key)) return rustCache.get(key);
+export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome = false, metal = 0.15 } = {}) {
+  const key = rgb + ":" + seed + ":" + rust + ":" + chrome + ":" + metal + ":" + M.physical; if (rustCache.has(key)) return rustCache.get(key);
   const lin = new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace);
-  const o = { color: 0xffffff, roughness: 1, metalness: 1, envMap: M.env, envMapIntensity: chrome ? 1.0 : 1.3 };
+  const o = { color: 0xffffff, roughness: 1, metalness: 1, envMap: M.env, envMapIntensity: chrome ? 1.0 : 0.75 };
   const m = M.physical && !chrome ? new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 0.2, clearcoatRoughness: 0.55 }) : new THREE.MeshStandardMaterial(o);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uPaint: { value: new THREE.Vector3(lin.r, lin.g, lin.b) }, uRust: { value: rust }, uSeed: { value: seed * 7.13 }, uChrome: { value: chrome ? 1 : 0 } });
@@ -151,7 +151,7 @@ export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome 
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         roughnessFactor = mix(mix(${gloss.toFixed(2)}, 0.26 + fine * 0.1, uChrome), 0.9, gRust); roughnessFactor = mix(roughnessFactor, 0.92, gDust);`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
-        metalnessFactor = mix(mix(0.15, 0.6, uChrome), 0.0, gRust) * (1.0 - gDust);`)
+        metalnessFactor = mix(mix(${metal.toFixed(2)}, 0.6, uChrome), 0.0, gRust) * (1.0 - gDust);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec2 e = vec2(0.02, 0.0); float a = rfbm(rp + e.xyy), b = rfbm(rp + e.yxy), c = rfbm(rp + e.yyx);
           vec3 g = vec3(a - m0, b - m0, c - m0) / e.x; normal = normalize(normal - mat3(vNM0, vNM1, vNM2) * g * 0.012 * (gRust + 0.15)); }`);
@@ -199,7 +199,7 @@ function addFlag(G, M, { x, z, h = 2.8, col = [196, 26, 22], seed = 3, size = [1
 // ---------- the player's Rustjack ----------
 export function rustjack(M) {
   const S = SHAPES.rustjack, G = new THREE.Group(), body = new THREE.Group(); G.add(body);
-  const paintM = rustyPaint(M, [30, 116, 110], { seed: 5, rust: 0.6, gloss: 0.42 });
+  const paintM = rustyPaint(M, [30, 116, 110], { seed: 5, rust: 0.6, gloss: 0.52 });
   const shell = new THREE.Mesh(bodyGeometry(S, { stations: M.physical ? 70 : 44, ring: M.physical ? 44 : 28 }), [paintM, M.glass]); shell.castShadow = true; shell.receiveShadow = true; body.add(shell);
   const add = (geos, mat, shadow = true) => { const m = new THREE.Mesh(merge(geos), mat); m.castShadow = shadow; m.receiveShadow = true; body.add(m); return m; };
   const L = S.len, zt = (t) => -L / 2 + t * L, yt = (t) => lerpK(S.top, t);
@@ -209,7 +209,7 @@ export function rustjack(M) {
   const tm = (t0 + t1) / 2, len = Math.hypot(yt(t0) - yt(t1), zt(t1) - zt(t0));
   fr.push(box(0.05, 0.05, len + 0.06, -0.53, yt(tm) + 0.035, zt(tm), ang), box(0.05, 0.05, len + 0.06, 0.53, yt(tm) + 0.035, zt(tm), ang), box(1.1, 0.05, 0.05, 0, yt(t0) + 0.035, zt(t0)), box(1.1, 0.05, 0.05, 0, yt(t1) + 0.035, zt(t1)));
   add([box(1.0, 0.012, len, 0, yt(tm) + 0.015, zt(tm), ang)], M.soot, false);
-  const slatM = rustyPaint(M, [150, 128, 100], { seed: 12, rust: 0.45, gloss: 0.82 }); add(sl, slatM); for (const dx of [-0.17, 0.17]) fr.push(box(0.03, 0.05, len, dx, yt(tm) + 0.06, zt(tm), ang)); add(fr, slatM);
+  const slatM = rustyPaint(M, [150, 128, 100], { seed: 12, rust: 0.45, gloss: 0.88, metal: 0 }); add(sl, slatM); for (const dx of [-0.17, 0.17]) fr.push(box(0.03, 0.05, len, dx, yt(tm) + 0.06, zt(tm), ang)); add(fr, slatM);
   // rear: round tail lights in chrome rings, a wide bumper on two brackets, four exhausts in a row underneath
   const tails = add([cyl(0.09, 0.04, -0.72, 0.86, L / 2 + 0.02, "z", 24), cyl(0.09, 0.04, 0.72, 0.86, L / 2 + 0.02, "z", 24)], M.tail, false);
   const ring = new THREE.TorusGeometry(0.1, 0.013, 8, 24);
