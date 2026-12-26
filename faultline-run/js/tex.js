@@ -63,36 +63,62 @@ export function grainNormal(n = 256, { seed = 5, base = 32, strength = 2.2 } = {
 // facades: one albedo and one matching glow map on the same grid (8 bays by 16 floors); style 0 is glass and steel,
 // style 1 plaster with deep windows, style 2 brick warehouses
 export function facade(style = 0) {
-  return once("fac" + style, () => {
+  // daytime facades, 8 bays x 16 floors per tile: 0 glass-and-steel office, 1 limestone with deep windows and cornices,
+  // 2 red brick with white sash windows and iron fire escapes. The glass catches a pale sky toward the top of each pane.
+  return once("facD" + style, () => {
     const W = 512, H = 1024, cols = 8, rows = 16, cw = W / cols, rh = H / rows, R = rng(101 + style * 17);
-    const [c, g] = cv(W, H), [e, ge] = cv(W, H); ge.fillStyle = "#000"; ge.fillRect(0, 0, W, H);
-    const base = [["#59606b", "#3b4250"], ["#8a8276", "#6f675c"], ["#6b4436", "#52342a"]][style];
+    const [c, g] = cv(W, H), [e, ge] = cv(8, 8); ge.fillStyle = "#000"; ge.fillRect(0, 0, 8, 8);
+    const base = [["#8a9098", "#7c828a"], ["#c4b49a", "#b3a286"], ["#8e4a36", "#7a3e2e"]][style];
     const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, base[0]); gr.addColorStop(1, base[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    const f = noiseField(128, { seed: 3 + style, octaves: 4, base: 4 });
-    const im = g.getImageData(0, 0, W, H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const n = f[((y >> 3) & 127) * 128 + ((x >> 2) & 127)], i = (y * W + x) * 4, k = 0.82 + n * 0.32; im.data[i] *= k; im.data[i + 1] *= k; im.data[i + 2] *= k; }
-    g.putImageData(im, 0, 0);
-    for (let y = 0; y < rows; y++) {
-      const dark = R() < 0.22;
-      for (let x = 0; x < cols; x++) {
-        const gx = x * cw, gy = y * rh, ww = style === 0 ? cw * 0.86 : cw * 0.5, wh = style === 0 ? rh * 0.72 : rh * 0.55, ox = (cw - ww) / 2, oy = style === 0 ? rh * 0.12 : rh * 0.22;
-        // glass: dark with a faint sky reflection toward the top
-        const gg = g.createLinearGradient(0, gy + oy, 0, gy + oy + wh); gg.addColorStop(0, style === 0 ? "#3a4c66" : "#2b3342"); gg.addColorStop(1, "#0d1118");
-        g.fillStyle = gg; g.fillRect(gx + ox, gy + oy, ww, wh);
-        if (style !== 0) { g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(gx + ox - 2, gy + oy + wh, ww + 4, 3); g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(gx + ox, gy + oy, ww, 3); }
-        else { g.fillStyle = "rgba(170,180,195,.35)"; g.fillRect(gx + ox + ww * 0.5 - 1, gy + oy, 2, wh); }
-        if (!dark && R() < (style === 2 ? 0.25 : 0.5)) {
-          const warm = R() < 0.72, col = warm ? ["#ffcf8f", "#ffbe73", "#ffe2b8"][(R() * 3) | 0] : ["#bfe1ff", "#d6dcff"][(R() * 2) | 0];
-          ge.globalAlpha = 0.18 + R() * R() * 0.82; ge.fillStyle = col; ge.fillRect(gx + ox, gy + oy, ww, wh);
-          if (R() < 0.5) { ge.globalAlpha *= 0.55; ge.fillStyle = "#000"; ge.fillRect(gx + ox + (R() < 0.5 ? 0 : ww * 0.5), gy + oy, ww * 0.5, wh); }   // curtains
-          g.fillStyle = col; g.globalAlpha = 0.5; g.fillRect(gx + ox, gy + oy, ww, wh); g.globalAlpha = 1;
-        }
-      }
-      if (style === 0) { g.fillStyle = "rgba(20,24,30,.7)"; g.fillRect(0, y * rh + rh * 0.86, W, rh * 0.1); }
+    if (style === 2) {   // brick courses
+      for (let y = 0; y < H; y += 6) { const off = (y / 6) % 2 ? 0 : 7; for (let x = -off; x < W; x += 14) { const k = 0.85 + R() * 0.3; g.fillStyle = `rgba(${(142 * k) | 0},${(72 * k) | 0},${(52 * k) | 0},1)`; g.fillRect(x + 1, y + 1, 12, 4); } }
     }
-    ge.globalAlpha = 1;
+    const f = noiseField(128, { seed: 3 + style, octaves: 4, base: 4 }), im = g.getImageData(0, 0, W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const n = f[((y >> 3) & 127) * 128 + ((x >> 2) & 127)], i = (y * W + x) * 4, k = 0.84 + n * 0.3 - (y % rh > rh - 3 ? 0.12 : 0); im.data[i] *= k; im.data[i + 1] *= k; im.data[i + 2] *= k; }
+    g.putImageData(im, 0, 0);
+    const pane = (x, y, w, h) => {   // glass: sky reflection fading down into a dim interior, a blind now and then
+      const gg = g.createLinearGradient(0, y, 0, y + h); gg.addColorStop(0, "#9eb0c0"); gg.addColorStop(0.35, "#5d6f80"); gg.addColorStop(1, "#1e252d"); g.fillStyle = gg; g.fillRect(x, y, w, h);
+      if (R() < 0.3) { g.fillStyle = "rgba(225,215,190,.75)"; g.fillRect(x, y, w, h * (0.2 + R() * 0.6)); }
+      g.fillStyle = "rgba(255,255,255,.18)"; g.beginPath(); g.moveTo(x + w * 0.1, y + h); g.lineTo(x + w * 0.45, y); g.lineTo(x + w * 0.6, y); g.lineTo(x + w * 0.25, y + h); g.fill();
+    };
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const gx = x * cw, gy = y * rh;
+      if (style === 0) { pane(gx + 3, gy + 4, cw - 6, rh * 0.74); g.fillStyle = "#c9ced3"; g.fillRect(gx, gy, 3, rh); g.fillRect(gx + cw / 2 - 1, gy + 4, 2, rh * 0.74); g.fillStyle = "#6b7178"; g.fillRect(gx, gy + rh * 0.78, cw, rh * 0.22); }
+      else {
+        const ww = cw * 0.46, wh = rh * 0.62, ox = (cw - ww) / 2, oy = rh * 0.2;
+        g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(gx + ox - 3, gy + oy - 3, ww + 6, wh + 6);            // the reveal's shadow
+        pane(gx + ox, gy + oy, ww, wh);
+        g.strokeStyle = style === 2 ? "#ece6da" : "#e8e0cc"; g.lineWidth = 2.5; g.strokeRect(gx + ox, gy + oy, ww, wh); g.beginPath(); g.moveTo(gx + ox, gy + oy + wh / 2); g.lineTo(gx + ox + ww, gy + oy + wh / 2); g.stroke();
+        g.fillStyle = style === 2 ? "#d9d0bf" : "#ddd3bd"; g.fillRect(gx + ox - 4, gy + oy + wh + 1, ww + 8, 4);   // sill
+        if (style === 1) { g.fillStyle = "#d2c6ab"; g.fillRect(gx + ox - 4, gy + oy - 7, ww + 8, 5); }          // lintel
+      }
+      if (style === 1 && y % 4 === 0) { g.fillStyle = "#ddd2b8"; g.fillRect(0, gy, W, 6); g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, gy + 6, W, 3); }   // cornice bands
+    }
+    if (style === 2) {   // iron fire escapes over two of the bays: landings and zigzag stairs
+      g.strokeStyle = "#1c1c1e"; g.lineWidth = 2; for (const bx of [1, 5]) { const x0 = bx * cw - 6, x1 = (bx + 2) * cw + 6;
+        for (let y = 1; y < rows; y++) { const ly = y * rh + rh * 0.86; g.fillStyle = "#1c1c1e"; g.fillRect(x0, ly, x1 - x0, 3); for (let x = x0; x < x1; x += 6) g.fillRect(x, ly - 12, 1, 12); g.fillRect(x0, ly - 12, x1 - x0, 1.5);
+          g.beginPath(); if (y % 2) { g.moveTo(x0 + 8, ly); g.lineTo(x1 - 20, ly - rh); } else { g.moveTo(x1 - 8, ly); g.lineTo(x0 + 20, ly - rh); } g.stroke(); } }
+    }
     return { map: tx(c), glow: tx(e) };
   });
+}
+// street level: shop windows under a sign band and a striped awning painted flat on the wall; 12 m wide, 3 m tall
+export function shopfront() {
+  return once("shop", () => {
+    const W = 1024, H = 256, [c, g] = cv(W, H), R = rng(77);
+    g.fillStyle = "#2a2724"; g.fillRect(0, 0, W, H);
+    const signs = ["#1f3a2e", "#5a1e1e", "#1d2a44", "#3a2b1a"];
+    for (let k = 0; k < 4; k++) { const x0 = k * 256;
+      g.fillStyle = signs[k]; g.fillRect(x0 + 4, 6, 248, 40); g.fillStyle = "rgba(255,240,210,.85)"; g.font = "bold 24px sans-serif"; g.fillText(["DELI", "PHARMACY", "BOOKS", "CAFE"][k], x0 + 20, 36);
+      const gg = g.createLinearGradient(0, 56, 0, 250); gg.addColorStop(0, "#8d9aa6"); gg.addColorStop(0.4, "#46505a"); gg.addColorStop(1, "#191c20"); g.fillStyle = gg; g.fillRect(x0 + 14, 56, 150, 190);
+      g.fillStyle = "#4a3a2c"; g.fillRect(x0 + 180, 70, 60, 180); g.fillStyle = "#d8cfbf"; g.fillRect(x0 + 10, 52, 236, 4);
+      for (let i = 0; i < 6; i++) { g.fillStyle = `hsl(${(R() * 360) | 0},30%,${30 + R() * 30}%)`; g.fillRect(x0 + 24 + R() * 120, 190 + R() * 40, 12 + R() * 20, 8 + R() * 12); }
+    }
+    return tx(c);
+  });
+}
+export function awning() {
+  return once("awn", () => { const [c, g] = cv(128, 32); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#e9e2d4" : "#a8262a"; g.fillRect(i * 16, 0, 16, 32); } g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 26, 128, 6); return tx(c); });
 }
 export function concrete(seed = 12, tint = [118, 116, 110]) {
   return once("conc" + seed, () => {
@@ -112,13 +138,13 @@ export function bark() {
 }
 // one palm frond: a stem with leaflets, on transparent ground (alpha-tested)
 export function frond() {
-  return once("frond", () => {
+  return once("frond2", () => {
     const W = 128, H = 512, [c, g] = cv(W, H), R = rng(19);
     g.clearRect(0, 0, W, H); g.strokeStyle = "#3e4a22"; g.lineWidth = 5; g.beginPath(); g.moveTo(W / 2, H); g.lineTo(W / 2, 4); g.stroke();
-    for (let y = H - 20; y > 10; y -= 7) {
+    for (let y = H - 20; y > 10; y -= 4) {
       const t = 1 - y / H, len = (W / 2 - 4) * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.05)) * (0.85 + R() * 0.15);
       for (const sd of [-1, 1]) {
-        const col = `rgb(${40 + R() * 25 | 0},${70 + R() * 30 | 0},${28 + R() * 14 | 0})`; g.strokeStyle = col; g.lineWidth = 3.2;
+        const col = `rgb(${52 + R() * 30 | 0},${82 + R() * 34 | 0},${30 + R() * 16 | 0})`; g.strokeStyle = col; g.lineWidth = 5.5;
         g.beginPath(); g.moveTo(W / 2, y); g.quadraticCurveTo(W / 2 + sd * len * 0.6, y - 6, W / 2 + sd * len, y + 14 + R() * 8); g.stroke();
       }
     }

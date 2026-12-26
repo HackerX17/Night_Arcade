@@ -17,10 +17,11 @@ if (MUSIC()) MUSIC().style("battle");
 const ICON_MUSIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V7.1L9 8.8z"/></svg>';
 $("ui").innerHTML = `
 <div id="hud" hidden>
-  <div id="hTime" class="pill"><b id="tVal">0:00.00</b><small id="tSub">Tunnel 7.0 km</small></div>
-  <div id="hFront" class="pill"><span class="lbl">The quake is <b id="fVal">0 m</b> behind</span><div class="bar"><i id="fBar"></i></div></div>
-  <div id="hSpeed" class="pill"><b id="sVal">0<small>km/h</small></b><div id="hBoost"><i id="bFill"></i></div><span class="lbl">Boost</span></div>
-  <div id="mapBox" class="pill"><canvas id="map" width="300" height="300" aria-hidden="true"></canvas></div>
+  <div id="hRoute"><small>Escape route</small><div class="row"><b>Harbor Tunnel</b><em id="tSub">7000 M</em></div><span id="tVal">0:00.00</span></div>
+  <div id="hTrack" aria-hidden="true"><div class="line"></div><i id="fBar"></i><span id="carMark"></span><div id="ticks"></div></div>
+  <div id="hFront" class="sr"><span>The quake is <b id="fVal">0 m</b> behind</span></div>
+  <div id="hSpeed"><div class="rpmrow"><div id="rpm"></div><small>RPM ×1000</small></div><div class="srow"><b id="sVal">0</b><small>KM/H</small><span id="gear">1</span></div><div id="hBoost"><i id="bFill"></i></div></div>
+  <div id="mapBox"><canvas id="map" width="300" height="300" aria-hidden="true"></canvas></div>
 </div>
 <div id="touch" hidden><div id="steerZone"></div><span id="steerHint">Drag left and right to steer</span>
   <button class="tbtn" id="brakeBtn" aria-label="Brake (hold)">Brake</button><button class="tbtn" id="boostBtn" aria-label="Boost (hold)">Boost</button></div>
@@ -141,7 +142,9 @@ function sounds(evs) {
 }
 
 // ---------- HUD ----------
-const map = $("map"), mg = map.getContext("2d");
+const map = $("map"), mg = map.getContext("2d"), rpmEl = $("rpm");
+for (let i = 0; i < 24; i++) rpmEl.appendChild(document.createElement("i"));
+{ const tk = $("ticks"); for (const [s, n] of [[0, "Old town"], [2400, "Seawall"], [4800, "Freeway"], [7200, "Tunnel"]]) { const e = document.createElement("span"); e.style.left = (s / 7200 * 100) + "%"; e.textContent = n; tk.appendChild(e); } }
 let toastT = 0, toastPri = 0;
 function toast(text, cls = "cyan", pri = 1, t = 2.2) { if (toastT > 0 && pri < toastPri) return; const el = $("toast"); el.textContent = text; el.className = "on " + cls; toastT = t; toastPri = pri; }
 function banner(text) { const b = $("banner"); b.innerHTML = ""; const e = document.createElement("b"); e.textContent = text; b.appendChild(e); }
@@ -151,17 +154,19 @@ function drawMap() {
   road.point(c.s, 0, P); const cx = P[0], cz = P[2];
   const to = (x, z) => { const dx = x - cx, dz = z - cz; return [s + (dx * cs + dz * sn) * sc, s * 1.25 + (-dx * sn + dz * cs) * sc]; };
   mg.clearRect(0, 0, W, W); mg.save(); mg.beginPath(); mg.arc(s, s, s - 2, 0, 6.28); mg.clip();
-  mg.fillStyle = "rgba(4,8,20,.85)"; mg.fillRect(0, 0, W, W);
+  mg.fillStyle = "rgba(12,14,18,.62)"; mg.fillRect(0, 0, W, W);
+  mg.strokeStyle = "rgba(255,255,255,.12)"; mg.lineWidth = 2; const gs = 120 * sc, ox = ((-cx * cs - cz * sn) * sc) % gs, oy = ((cx * sn - cz * cs) * sc) % gs;
+  for (let k = -3; k <= 3; k++) { mg.beginPath(); mg.moveTo(s + ox + k * gs, 0); mg.lineTo(s + ox + k * gs, W); mg.stroke(); mg.beginPath(); mg.moveTo(0, s * 1.25 + oy + k * gs); mg.lineTo(W, s * 1.25 + oy + k * gs); mg.stroke(); }
   // the coast: water to the right of the seawall stretch
   mg.lineCap = "round"; mg.lineJoin = "round";
   const seg = (a, b, col, w) => { mg.strokeStyle = col; mg.lineWidth = w; mg.beginPath(); for (let q = a; q <= b; q += 10) { road.point(q, 0, P); const [x, y] = to(P[0], P[2]); q === a ? mg.moveTo(x, y) : mg.lineTo(x, y); } mg.stroke(); };
   const a = Math.max(0, c.s - 300), b = Math.min(sim.FINISH, c.s + 900);
   seg(Math.max(a, 2400), Math.min(b, 4800), "rgba(40,120,220,.35)", 40);
-  seg(a, b, "rgba(230,235,255,.85)", 9); seg(Math.max(a, G.front.s), b, "rgba(20,24,40,1)", 5);
+  seg(a, b, "rgba(255,210,40,.95)", 9);
   if (G.front.s > a) seg(a, Math.min(b, G.front.s), "rgba(255,46,77,.9)", 11);
   for (const g of G.H.gaps) if (g.s > a && g.s < b) { road.point(g.s, 0, P); const [x, y] = to(P[0], P[2]); mg.fillStyle = "#ffb020"; mg.beginPath(); mg.arc(x, y, 6, 0, 6.28); mg.fill(); }
   if (sim.FINISH < b + 200) { road.point(sim.FINISH, 0, P); const [x, y] = to(P[0], P[2]); mg.fillStyle = "#b6ff00"; mg.fillRect(x - 9, y - 9, 18, 18); mg.fillStyle = "#05060f"; mg.font = "800 14px system-ui"; mg.textAlign = "center"; mg.fillText("T", x, y + 5); }
-  mg.fillStyle = "#ffc20a"; mg.beginPath(); mg.moveTo(s, s * 1.25 - 14); mg.lineTo(s + 9, s * 1.25 + 10); mg.lineTo(s, s * 1.25 + 5); mg.lineTo(s - 9, s * 1.25 + 10); mg.closePath(); mg.fill();
+  mg.fillStyle = "#ffffff"; mg.beginPath(); mg.moveTo(s, s * 1.25 - 14); mg.lineTo(s + 9, s * 1.25 + 10); mg.lineTo(s, s * 1.25 + 5); mg.lineTo(s - 9, s * 1.25 + 10); mg.closePath(); mg.fill();
   mg.restore(); mg.strokeStyle = "rgba(255,255,255,.25)"; mg.lineWidth = 2; mg.beginPath(); mg.arc(s, s, s - 2, 0, 6.28); mg.stroke();
 }
 let hudT = 0;
@@ -181,10 +186,15 @@ function hud(dt, evs) {
   if (G.state === "count") { const n = Math.ceil(G.count - 0.2); if (n !== hud.lastN && n > 0 && n < 3) { banner(String(n)); SFX("select-item", 0.7, 1 + (3 - n) * 0.1); } hud.lastN = n; }
   if (hudT > 0) return; hudT = 1 / 20;
   $("tVal").textContent = sim.fmtTime(G.t);
-  $("tSub").textContent = `Tunnel ${Math.max(0, (sim.FINISH - c.s) / 1000).toFixed(1)} km`;
-  const gap = Math.max(0, sim.gapToFront(G)); $("fVal").textContent = `${Math.round(gap)} m`; $("fBar").style.width = Math.min(100, gap / 4) + "%";
-  $("hFront").classList.toggle("danger", gap < 90 && G.state === "run");
-  $("sVal").firstChild.nodeValue = String(Math.round(c.v * 3.6));
+  $("tSub").textContent = `${Math.max(0, Math.round(sim.FINISH - c.s))} M`;
+  const gap = Math.max(0, sim.gapToFront(G)); $("fVal").textContent = `${Math.round(gap)} m`;
+  // the route line along the top: the quake's reach in red, the car as a yellow marker
+  $("fBar").style.width = Math.max(0, Math.min(100, G.front.s / sim.FINISH * 100)) + "%"; $("carMark").style.left = Math.min(100, c.s / sim.FINISH * 100) + "%";
+  $("hTrack").classList.toggle("danger", gap < 90 && G.state === "run");
+  const kmh = c.v * 3.6, gears = [0, 70, 120, 165, 205, 245, 999], gi = Math.max(1, gears.findIndex((g) => kmh < g)), g0 = gears[gi - 1], g1 = Math.min(gears[gi], 300);
+  const rpm = Math.max(0.12, Math.min(1, 0.3 + 0.7 * (kmh - g0) / (g1 - g0)));
+  $("sVal").textContent = String(Math.round(kmh)); $("gear").textContent = String(gi);
+  const segs = rpmEl.children, on = Math.round(rpm * segs.length); for (let i = 0; i < segs.length; i++) segs[i].className = i < on ? (i >= segs.length - 4 ? "on red" : "on") : "";
   $("bFill").style.width = Math.round(c.boost * 100) + "%"; $("hBoost").classList.toggle("full", c.boost > 0.98);
   drawMap();
 }
