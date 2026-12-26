@@ -88,3 +88,6 @@ body.touch #hSpeed { bottom: calc(200px + env(safe-area-inset-bottom)); }
 @media (max-height: 560px) { .logo { font-size: 40px; } .overlay { gap: 8px; justify-content: flex-start; } .tag, .how { display: none; } #map { width: 104px; height: 104px; } #hSpeed b { font-size: 34px; } #hTrack { display: none; } }
 @media (max-width: 560px) { #map { width: 110px; height: 110px; } #hSpeed { min-width: 150px; } #rpm i { width: 3px; } #hSpeed b { font-size: 34px; } #hTrack { left: 16px; right: 16px; top: calc(96px + env(safe-area-inset-top)); } #toast { top: calc(130px + env(safe-area-inset-top)); } }
 @media (prefers-reduced-motion: reduce) { #banner b { animation-duration: 1.4s; } #hTrack.danger #fBar { animation: none; } }
+
+.overlay .credit { font-size: 11px; opacity: 0.55; max-width: 520px; margin: 10px auto 0; line-height: 1.4; }
+.overlay .credit a { color: inherit; }

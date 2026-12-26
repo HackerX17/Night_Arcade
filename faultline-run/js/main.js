@@ -41,6 +41,7 @@ $("ui").innerHTML = `
   <p class="sub" id="bestLine"></p>
   <button class="cta ghost music" data-am-open>${ICON_MUSIC}Music &amp; sound</button>
   <p class="how" id="how"></p>
+  ${HQPAGE ? `<p class="credit">Car model: &ldquo;Car Concept&rdquo; by Eric Chadwick (DGG) for the Khronos Group, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, based on &ldquo;Concept Car 004&rdquo; by Unity Fan (CC0). Repainted and modified.</p>` : ""}
 </div>
 <div class="overlay result" id="pauseMenu" hidden><h2>Paused</h2>
   <button class="cta" id="resume">Keep driving</button><button class="cta ghost" id="restart">Restart the escape</button><button class="cta ghost" id="quit">Main menu</button>
