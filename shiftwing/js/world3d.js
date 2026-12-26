@@ -339,11 +339,11 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       void main(){ vec2 q = vec2(vUv.x * 26.0, vUv.y * 3.0 + uTime * ${lava ? "0.35" : "1.6"});
         float s = n(q) * 0.6 + n(q * vec2(2.3, 3.1) + 7.0) * 0.4, st = n(vec2(vUv.x * 70.0, vUv.y * 9.0 + uTime * ${lava ? "0.8" : "3.4"}));
         float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x), top = smoothstep(1.0, 0.96, vUv.y);
-        float a = clamp(s * 0.9 + st * 0.5 - 0.25, 0.0, 1.0) * edge * top;
+        float a = clamp(s * 0.9 + st * 0.55 - ${lava ? "0.25" : "0.05"}, 0.0, 1.0) * edge * top;
         float base = smoothstep(0.12, 0.0, vUv.y);
         ${lava
           ? "vec3 c = mix(vec3(0.25, 0.04, 0.01), vec3(4.0, 1.3, 0.25), smoothstep(0.35, 0.9, s * 0.7 + st * 0.5)); a = clamp(a * 1.4 + 0.25, 0.0, 1.0) * edge * top;"
-          : "vec3 c = mix(vec3(0.55, 0.66, 0.72), vec3(1.0, 1.04, 1.08), st) * (0.55 + uSunCol * 0.35); a = a * 0.85 + base * 0.6 * edge;"}
+          : "vec3 c = mix(vec3(0.7, 0.78, 0.82), vec3(1.0, 1.04, 1.08), st) * (0.62 + uSunCol * 0.32); a = min(1.0, a * 0.95 + base * 0.7 * edge);"}
         float f = 1.0 - exp(-length(cameraPosition - vW) * uFogD); c = mix(c, uFogCol, f);
         gl_FragColor = vec4(c, a); }` });
   const waterFallMat = fallMat(false), lavaFallMat = fallMat(true);
@@ -364,7 +364,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       // follow the face down: sample the profile to find how far out the wall is at each height
       const pos = [], uv = [], idx = [], NY = 14;
       for (let j = 0; j <= NY; j++) { const t = j / NY, y = H * 0.95 * (1 - t); let d = 0; for (let dd = -8; dd < 200; dd += 2) if (profile(s + side * 997, dd, H) >= y) { d = dd; break; }
-        for (let i = 0; i <= 1; i++) { course.point(s + (i - 0.5) * w, side * (W + d - 2.5), P3, y); pos.push(P3[0], y, P3[2]); uv.push(i * w / 30, 1 - t); } }
+        for (let i = 0; i <= 1; i++) { course.point(s + (i - 0.5) * w, side * (W + d - 2.5), P3, y); pos.push(P3[0], y, P3[2]); uv.push(i, 1 - t); } }
       for (let j = 0; j < NY; j++) { const a = j * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
       const m = new THREE.Mesh(g, waterFallMat); m.renderOrder = 2; scene.add(m); decorFalls.push({ s, side, x: side * (W + 2), w });
@@ -635,7 +635,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     // ---- post: exposure, bloom, flash, speed blur ----
     flash = Math.max(0, flash - dt * 2.2);
     const P = V.params; P.exposure.value = 0.95; P.bloomK.value = 0.28 + look.w[3] * 0.1; P.vig.value = 0.4 + c.icing * 0.5;
-    P.flash.value = flash * (window.ARCADE_CALM ? 0.15 : 1); P.flashCol.value.copy(flashCol); P.speed.value = c.boosting ? 0.55 : sm(180, 240, c.v) * 0.3;
+    P.flash.value = flash * (window.ARCADE_CALM ? 0.15 : 1); P.flashCol.value.copy(flashCol); P.speed.value = c.boosting ? 0.8 : sm(140, 220, c.v) * 0.45;
     P.lift.value.setRGB(0.004, 0.005, 0.008); P.sat.value = 1.05 - c.icing * 0.3;
     V.adapt(dt * 1000); V.render(scene, camera, dt);
   }
