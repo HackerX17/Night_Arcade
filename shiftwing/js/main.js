@@ -95,8 +95,11 @@ for (const b of document.querySelectorAll("[data-lvl]")) b.addEventListener("cli
 $("invBtn").addEventListener("click", () => { invert = !invert; store.set("invert", invert); refreshMenu(); SFX("click-soft-tap", 0.5); });
 
 function newDemo() { demo = sim.newRun({ level: "easy", course }); demo.state = "run"; demo.count = 0; demo.craft.v = demo.L.cruise; demoBot = { skill: 1 }; if (R) R.prebuild(demo); }
+// for testing: ?autopilot flies the run with the demo pilot; &skip=<metres> starts further along the course
+const QS = new URLSearchParams(location.search), AUTO = QS.has("autopilot") ? { skill: 1 } : null, SKIP = +QS.get("skip") || 0;
 function start() {
   G = sim.newRun({ level, course }); lastReach = ""; acc = 0;
+  if (SKIP > 0) { G.craft.s = SKIP; G.next = G.gates.findIndex((g) => g.s > SKIP); if (G.next < 0) G.next = G.gates.length; for (const h of G.hz) if (h.s < SKIP) h.done = true; G.state = "run"; G.count = 0; G.craft.v = G.L.cruise; }
   R.prebuild(G); mode = "play"; show(null); $("hud").hidden = false; $("pauseBtn").hidden = false; $("touch").hidden = !TOUCH; $("forms").hidden = false;
   banner("3"); SFX("select-item", 0.8); if (MUSIC()) MUSIC().play && MUSIC().play();
   jet.set(0.001, 1); wind.set(0.001, 1); setForm(0);
@@ -288,7 +291,7 @@ function frame(ts) {
   if (!R) return;
   if (mode === "play" || mode === "endwait") {
     acc += dt; let n = 0;
-    while (acc >= STEP && n < 12) { if (mode === "play") input(STEP); sim.step(G, STEP); acc -= STEP; n++; }
+    while (acc >= STEP && n < 12) { if (mode === "play") { if (AUTO) sim.botDrive(G, AUTO, STEP); else input(STEP); } sim.step(G, STEP); acc -= STEP; n++; }
     const evs = G.events.slice(); G.events.length = 0; sounds(evs); if (mode === "play") hud(dt, evs);
     if (mode === "play") {
       const c = G.craft; jet.set(G.state === "count" ? 0.35 : 0.5 + 0.5 * (c.boosting ? 1 : c.v / 240), 0.7 + c.v / 300 + (c.boosting ? 0.15 : 0)); wind.set(0.15 + (c.v / 240) * 0.6, 0.8 + c.v / 600);

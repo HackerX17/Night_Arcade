@@ -177,11 +177,11 @@ export function makeCraft({ hq = true, glass = hq, model = null } = {}) {   // g
   const mats = [
     dissolvable(new Phys(Object.assign({ map: livery, roughness: 0.34, metalness: 0.0, envMapIntensity: 0.7 }, hq ? { clearcoat: 0.35, clearcoatRoughness: 0.2, specularIntensity: 0.6 } : {})), "chrome"),
     dissolvable(new Phys(Object.assign({ color: 0x9ff0ff, roughness: 0.04, metalness: 0, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.4 },
-      glass ? { transmission: 1, thickness: 1.6, ior: 1.33, attenuationColor: new THREE.Color(0x0a9cb8), attenuationDistance: 2.2, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.02 }
+      glass ? { color: 0xbff4fa, transmission: 0.82, thickness: 1.4, ior: 1.33, attenuationColor: new THREE.Color(0x2fb8c6), attenuationDistance: 3.2, emissive: 0x0c4a56, emissiveIntensity: 0.9, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.02 }
         : { transparent: true, opacity: 0.78, color: 0x2fb4c4, emissive: 0x0a3a44, emissiveIntensity: 0.8 })), "tide"),
     dissolvable(new Phys(Object.assign({ color: 0xd4eef8, roughness: 0.28, metalness: 0, normalMap: frostN, normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 1.2, emissive: 0xd8f4ff, emissiveMap: veins, emissiveIntensity: 1.7 },
       glass ? { transmission: 0.55, thickness: 2.2, ior: 1.31, attenuationColor: new THREE.Color(0x7fc8ee), attenuationDistance: 3, clearcoat: 0.8, clearcoatRoughness: 0.35, sheen: 0.4, sheenColor: new THREE.Color(0xd8f0ff) } : {})), "frost"),
-    dissolvable(new THREE.MeshStandardMaterial({ map: lava.col, color: 0x6a4a40, emissiveMap: lava.em, emissive: 0xffffff, emissiveIntensity: 3.6, roughness: 0.92, metalness: 0, envMapIntensity: 0.3 }), "ember", { lava: true }),
+    dissolvable(new THREE.MeshStandardMaterial({ map: lava.col, color: 0x8a5034, emissiveMap: lava.em, emissive: 0xffffff, emissiveIntensity: 5.2, roughness: 0.92, metalness: 0, envMapIntensity: 0.3 }), "ember", { lava: true }),
   ];
   for (const m of mats) { m.map && (m.map.repeat.set(1, 1)); if (mHull && model.ao && geo.attributes.uv1) { m.aoMap = model.ao; m.aoMapIntensity = 1; } }
   lava.em.repeat.set(3, 3); lava.col.repeat.set(3, 3); ripple.repeat.set(3, 3); frostN.repeat.set(4, 4);
@@ -202,13 +202,13 @@ export function makeCraft({ hq = true, glass = hq, model = null } = {}) {   // g
     const scoop = new THREE.SphereGeometry(1, 24, 12); scoop.scale(0.45, 0.36, 1.05);
     for (const sx of [-1, 1]) { const m = new THREE.Mesh(scoop, darkMat); m.position.set(sx * 1.08, 0.08, -3.0); m.rotation.y = sx * 0.28; hull.add(m); }
   }
-  const NZ = 0.78, NZZ = 3.22, NX = 1.24, NY = 0.16;   // nozzle radius, the z of its exit, its x and y
+  const NZ = 0.78, NZZ = 3.22, NX = 1.24, NY = mHull ? -0.12 : 0.16;   // nozzle radius, the z of its exit, its x and y
   const rimG = new THREE.TorusGeometry(NZ, 0.1, 12, 40), backG = new THREE.CircleGeometry(NZ * 0.98, 32), hubG = new THREE.ConeGeometry(0.22, 0.5, 16);
   const bladeG = (() => { const parts = []; for (let i = 0; i < 14; i++) { const g = new THREE.BoxGeometry(0.07, NZ * 0.86, 0.05); g.translate(0, NZ * 0.48, 0); g.rotateY(0.5); g.rotateZ(i / 14 * Math.PI * 2); parts.push(g); } return mergeGeos(parts); })();
-  const fans = [];
+  const fans = [], parts = [], tidePart = mats[1].clone(), emberPart = mats[3].clone(); tidePart.aoMap = emberPart.aoMap = null;   // the pods have no second uv set, so no AO map   // parts: the model's pods and rims, which turn to water in Tide form
   if (mHull) model.scene.traverse((o) => {   // the model's own engine parts, canopy and fans
     if (!o.isMesh || o === mHull) return; const k = o.name.toLowerCase(), m = k.startsWith("rim") ? rimMat : k.startsWith("glow") ? glowMat : k.startsWith("canopy") ? glassMat : darkMat;
-    const mesh = new THREE.Mesh(o.geometry, m); mesh.position.copy(o.position); mesh.quaternion.copy(o.quaternion); mesh.scale.copy(o.scale); hull.add(mesh); if (k.startsWith("fan")) fans.push(mesh);
+    const mesh = new THREE.Mesh(o.geometry, m); mesh.position.copy(o.position); mesh.quaternion.copy(o.quaternion); mesh.scale.copy(o.scale); hull.add(mesh); if (k.startsWith("fan")) fans.push(mesh); else if (m === darkMat || m === rimMat) parts.push([mesh, m]);
   });
   else for (const sx of [-1, 1]) {
     const rim = new THREE.Mesh(rimG, rimMat); rim.position.set(sx * NX, NY, NZZ); hull.add(rim);
@@ -278,7 +278,7 @@ export function makeCraft({ hq = true, glass = hq, model = null } = {}) {   // g
         vec2 uv = vec2(atan(vP.z, vP.x) * 3.0, vP.y * 5.2); float e = hexD(uv * 2.2).x; float line = smoothstep(0.43, 0.5, e);
         float a = (line * (0.35 + 0.65 * f) + pow(f, 3.0) * 0.8) * uA * (0.85 + 0.15 * sin(uTime * 3.0 + vP.y * 4.0));
         gl_FragColor = vec4(vec3(0.75, 0.95, 1.1) * a, 1.0); }` }));
-  shield.scale.set(8.2, 4.2, 7.4); shield.position.set(0, 0.8, 0); shield.renderOrder = 10; shield.visible = false; hull.add(shield);
+  shield.scale.set(6.6, 3.0, 6.2); shield.position.set(0, 0.6, 0); shield.renderOrder = 10; shield.visible = false; hull.add(shield);
   const FORM_COL = [new THREE.Color(0.55, 0.3, 1.6), new THREE.Color(0.3, 1.6, 2.4), new THREE.Color(1.6, 2.1, 2.6), new THREE.Color(3.2, 1.2, 0.2)];
   const FAN_COL = [0x9a7bff, 0x4fe6ff, 0xcfefff, 0xffb020];
   const PLUME_COL = [new THREE.Color(0.9, 0.42, 2.4), new THREE.Color(0.25, 1.3, 1.8), new THREE.Color(0.9, 1.3, 2.0), new THREE.Color(2.6, 0.9, 0.15)];
@@ -286,6 +286,7 @@ export function makeCraft({ hq = true, glass = hq, model = null } = {}) {   // g
   function setForm(f) {
     if (f === form) return; prev = form; form = f;
     bodyB.material = mats[prev]; bodyA.material = mats[form]; bodyB.visible = true;
+    for (const [mesh, m] of parts) mesh.material = form === 1 ? tidePart : form === 3 ? emberPart : m; for (const fan of fans) fan.visible = form !== 1;
   }
   function update(dt, c, time) {
     shared.time.value = time;
@@ -299,7 +300,7 @@ export function makeCraft({ hq = true, glass = hq, model = null } = {}) {   // g
     fanMat.emissive.setHex(FAN_COL[form]); fanMat.emissiveIntensity = form === 3 ? 2.4 : 0.8;
     ripple.offset.x = time * 0.09; ripple.offset.y = time * 0.05;
     for (const f of fans) f.rotateZ(dt * 9);
-    const sk = form === 2 ? Math.min(1, k * 1.4) * (0.13 + 0.8 * Math.max(0, 1 - k) + (c.hitT || 0)) : prev === 2 ? Math.max(0, 0.3 - k * 0.5) : 0; shield.visible = sk > 0.01; shieldU.uA.value = sk;
+    const sk = form === 2 ? Math.min(1, k * 1.4) * (0.08 + 0.6 * Math.max(0, 1 - k) + 0.5 * (c.hitT || 0)) : prev === 2 ? Math.max(0, 0.3 - k * 0.5) : 0; shield.visible = sk > 0.01; shieldU.uA.value = sk;
     const PL = [2.3, 1.1, 0.8, 1.2][form] * (c.boosting ? 1.4 : 1), plen = (c.boosting ? 19 : 14) * [1, 0.8, 0.7, 0.9][form];
     plumeU.uCol.value.copy(PLUME_COL[form]); plumeU.uA.value = PL; for (const m of plumes) m.scale.set(1, 1, plen);
     const fk = form === 3 ? Math.min(1, k * 1.5) : prev === 3 ? Math.max(0, 1 - k * 2) : 0; flames.visible = fk > 0.01; flameU.uA.value = fk * (c.boosting ? 1.3 : 1);

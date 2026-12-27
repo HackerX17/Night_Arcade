@@ -19,13 +19,13 @@ function ridge(x, y, o = 4) { let a = 0, f = 1, w = 0.5, t = 0; for (let k = 0; 
 // ---------- the look of each reach: sky, sun, sea, fog ----------
 const LOOKS = [
   { zen: [0.1, 0.27, 0.62], hor: [0.62, 0.74, 0.84], sun: [-0.55, 0.68, 0.18], sunCol: [1.6, 1.45, 1.25], cloud: 0.48, cloudCol: [1.0, 1.02, 1.06], fog: 0.00026,
-    deep: [0.0, 0.075, 0.085], scatter: [0.0, 0.42, 0.37], wave: 1.0, ice: 0, hemiSky: 0x9cc4ff, hemiGnd: 0x3a6a6a, sunK: 1, hemiK: 1.3 },
+    deep: [0.0, 0.06, 0.07], scatter: [0.0, 0.30, 0.28], wave: 0.7, ice: 0, hemiSky: 0x9cc4ff, hemiGnd: 0x3a6a6a, sunK: 1, hemiK: 1.3 },
   { zen: [0.15, 0.18, 0.22], hor: [0.5, 0.55, 0.58], sun: [0.3, 0.5, 0.8], sunCol: [1.15, 1.12, 1.05], cloud: 0.86, cloudCol: [0.62, 0.64, 0.68], fog: 0.0011,
     deep: [0.0, 0.045, 0.05], scatter: [0.02, 0.18, 0.17], wave: 0.42, ice: 0, hemiSky: 0xb8c8d2, hemiGnd: 0x4a5a50, sunK: 0.7, hemiK: 2.3 },
   { zen: [0.14, 0.3, 0.62], hor: [0.62, 0.72, 0.84], sun: [0.55, 0.32, -0.77], sunCol: [1.5, 1.45, 1.4], cloud: 0.36, cloudCol: [1.0, 1.03, 1.08], fog: 0.0008,
     deep: [0.01, 0.04, 0.07], scatter: [0.05, 0.2, 0.3], wave: 0.22, ice: 0.75, hemiSky: 0xc4dcff, hemiGnd: 0x7c8c9c, sunK: 0.9, hemiK: 1.4 },
-  { zen: [0.13, 0.08, 0.18], hor: [0.62, 0.36, 0.33], sun: [-0.2, 0.12, -0.98], sunCol: [1.3, 0.65, 0.4], cloud: 0.88, cloudCol: [0.22, 0.15, 0.2], fog: 0.0008,
-    deep: [0.012, 0.01, 0.012], scatter: [0.05, 0.02, 0.01], wave: 0.45, ice: 0, hemiSky: 0x9a7088, hemiGnd: 0x2a1410, sunK: 0.55, hemiK: 0.9 },
+  { zen: [0.17, 0.13, 0.21], hor: [0.74, 0.58, 0.64], sun: [-0.2, 0.16, -0.98], sunCol: [1.35, 0.95, 0.8], cloud: 0.8, cloudCol: [0.5, 0.36, 0.4], fog: 0.0007,
+    deep: [0.01, 0.03, 0.035], scatter: [0.03, 0.09, 0.09], wave: 0.45, ice: 0, hemiSky: 0x9a92b4, hemiGnd: 0x1c1618, sunK: 0.75, hemiK: 1.1 },
 ];
 for (const L of LOOKS) { const v = new THREE.Vector3(...L.sun).normalize(); L.sun = [v.x, v.y, v.z]; }
 const MIXW = [0, 0, 0, 0];
@@ -179,8 +179,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   }
   const terrain = new THREE.Group(); scene.add(terrain);
   const COLS = {   // per reach: [rock, top cover, wet], roughness of the face and the cover
-    rock: [[0.3, 0.29, 0.27], [0.2, 0.22, 0.2], [0.3, 0.52, 0.7], [0.05, 0.045, 0.05]],
-    cover: [[0.2, 0.3, 0.12], [0.26, 0.38, 0.14], [0.9, 0.94, 1.0], [0.22, 0.2, 0.19]],
+    rock: [[0.3, 0.29, 0.27], [0.2, 0.22, 0.2], [0.3, 0.52, 0.7], [0.085, 0.08, 0.085]],
+    cover: [[0.2, 0.3, 0.12], [0.26, 0.38, 0.14], [0.9, 0.94, 1.0], [0.2, 0.19, 0.2]],
     rough: [[0.85, 0.9], [0.8, 0.95], [0.28, 0.7], [0.75, 0.95]],
   };
   function buildWalls() {
@@ -221,6 +221,22 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     }
   }
   buildWalls();
+  // snow-capped ranges far beyond the walls of Rime Canyon and the Cinder Rift, seen over the crests and down the open stretches
+  (function buildRanges() {
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, flatShading: false });
+    for (const side of [-1, 1]) {
+      const pos = [], col = [], idx = [], DS = 40, NJ = 8, s0 = 8400, s1 = FINISH + 1200, NS = Math.round((s1 - s0) / DS);
+      for (let i = 0; i <= NS; i++) { const s = s0 + i * DS, base = 1050 + 260 * fbm(s * 0.0011 + side * 9, 0.3, 2);
+        for (let j = 0; j <= NJ; j++) { const t = j / NJ, crest = 260 + 360 * Math.pow(ridge(s * 0.0024 + side * 4, 0.7, 4), 2.2);
+          const y = crest * Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5) * (1 - Math.max(0, t - 0.62) * 2.2) - 30;
+          course.point(s, side * (base + t * 520), P3, y); pos.push(P3[0], y, P3[2]);
+          const sn = sm(0.55, 0.75, y / Math.max(1, crest) + (fbm(s * 0.02, t * 6, 3) - 0.5) * 0.35), g = 0.16 + fbm(s * 0.03, t * 4, 2) * 0.08;
+          col.push(lerp(g, 0.86, sn), lerp(g * 1.02, 0.9, sn), lerp(g * 1.1, 0.98, sn)); } }
+      for (let i = 0; i < NS; i++) for (let j = 0; j < NJ; j++) { const a = i * (NJ + 1) + j, b = a + NJ + 1; if (side < 0) idx.push(a, b, a + 1, a + 1, b, b + 1); else idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); terrain.add(m);
+    }
+  })();
 
   // ---------- rock shapes: islands, sea stacks, boulders ----------
   function rockGeo(r, h, seed, det = 3) {
@@ -527,7 +543,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     time += dt; skyU.uTime.value = time; const c = G.craft, s = c.s;
     // ---- the reach's look ----
     blendLook(s, look); setSkyU(skyU, look);
-    waterU.uDeep.value.fromArray(look.deep); waterU.uScatter.value.fromArray(look.scatter); waterU.uWave.value = look.wave; waterU.uIce.value = look.ice; waterU.uReflK.value = 1 - look.w[3] * 0.62; waterU.uGlint.value = look.w[0] * 0.8 + look.w[1] * 0.12 + look.w[2] * 0.5 + look.w[3] * 0.08;
+    waterU.uDeep.value.fromArray(look.deep); waterU.uScatter.value.fromArray(look.scatter); waterU.uWave.value = look.wave; waterU.uIce.value = look.ice; waterU.uReflK.value = 1 - look.w[3] * 0.3; waterU.uGlint.value = look.w[0] * 0.8 + look.w[1] * 0.12 + look.w[2] * 0.5 + look.w[3] * 0.08;
     for (const k of ["uZen", "uHor", "uSunDir", "uSunCol", "uCloudCol"]) waterU[k].value.copy(skyU[k].value); waterU.uCloud.value = skyU.uCloud.value;
     let fogD = look.fog; for (const o of hzObjs) if (o.h.kind === "fog") { const f = sm(o.h.s - 140, o.h.s + 40, s) * (1 - sm(o.h.s1 - 40, o.h.s1 + 160, s)); fogD += f * 0.006; }
     tmpC.setRGB(look.hor[0] * 0.86, look.hor[1] * 0.9, look.hor[2] * 0.95); scene.fog.color.copy(tmpC); scene.fog.density = fogD; waterU.uFogCol.value.copy(tmpC); waterU.uFogD.value = fogD;
@@ -537,7 +553,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     // ---- the craft in the world ----
     const hd = course.heading(s); course.point(s, c.x, P3, c.y); cPos.set(...P3);
     craft.group.position.copy(cPos);
-    const yawOff = Math.atan2(c.vx, Math.max(40, c.v)) * 0.8, pitch = Math.atan2(c.vy, Math.max(40, c.v)) * 1.2 + Math.sin(time * 1.7) * 0.01;
+    const yawOff = Math.atan2(c.vx, Math.max(40, c.v)) * 0.8, pitch = Math.atan2(c.vy, Math.max(40, c.v)) * 1.2 + Math.sin(time * 1.7) * 0.01 + 0.05;
     craft.group.rotation.set(pitch, -(hd + yawOff), c.bank + Math.sin(time * 2.3) * 0.015, "YXZ");
     craft.update(dt, c, time);
     // the light it gives off: Ember glows
@@ -551,7 +567,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     waterU.uShadow.value.set(cPos.x + skyU.uSunDir.value.x * -c.y * 0.6, cPos.z + skyU.uSunDir.value.z * -c.y * 0.6, Math.max(0, 1 - c.y / 30), 4 + c.y * 0.2);
     // lava light: the two lava falls (or the volcano) nearest the craft
     let lv = 0; const lavaNear = []; for (const o of hzObjs) if (o.h.kind === "lava") { const ds = o.h.s - s; if (ds > -60 && ds < 500) lavaNear.push(o.h); }
-    for (let i = 0; i < 2; i++) { const L = lavaL[i], h = lavaNear[i]; if (!h) { L.intensity = 0; continue; } course.point(h.s, (h.xa + h.xb) / 2, P3, 30); L.position.set(...P3); L.intensity = 9000 * sm(500, 200, h.s - s); lv = Math.max(lv, sm(500, 100, h.s - s) * 0.6); }
+    for (let i = 0; i < 2; i++) { const L = lavaL[i], h = lavaNear[i]; if (!h) { L.intensity = 0; continue; } course.point(h.s, (h.xa + h.xb) / 2, P3, 30); L.position.set(...P3); L.intensity = 3500 * sm(500, 200, h.s - s); lv = Math.max(lv, sm(500, 100, h.s - s) * 0.6); }
     lv = Math.max(lv, look.w[3] * 0.25); waterU.uLava.value = lv;
     // ---- gates ----
     for (const o of gateObjs) {
@@ -613,19 +629,19 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     // ---- camera: behind and above, following the line round the bends ----
     const shake = (c.shake + (shakeT = Math.max(0, shakeT - dt))) * (window.ARCADE_CALM ? 0.15 : 1);
     if (!cam.init || Math.abs(cam.s - s) > 200) { cam.x = c.x; cam.y = c.y + 4; cam.roll = 0; cam.init = true; }
-    cam.s = s; cam.x += (c.x - cam.x) * Math.min(1, dt * 4.5); cam.y += (c.y + 5.6 - cam.y) * Math.min(1, dt * 4);
-    const back = 15.5 + (c.boosting ? 2 : 0) + c.v * 0.008;
+    cam.s = s; cam.x += (c.x - cam.x) * Math.min(1, dt * 4.5); cam.y += (c.y + 4.2 - cam.y) * Math.min(1, dt * 4);
+    const back = 11.5 + (c.boosting ? 1.5 : 0) + c.v * 0.006;
     course.point(s - back, cam.x, P3, Math.max(2.2, cam.y)); camera.position.set(P3[0] + (Math.random() - 0.5) * shake * 0.8, P3[1] + (Math.random() - 0.5) * shake * 0.8, P3[2]);
-    course.point(s + 45, c.x * 0.7 + cam.x * 0.3, Q3, c.y + 2.0); cam.look.set(...Q3);
+    course.point(s + 45, c.x * 0.7 + cam.x * 0.3, Q3, c.y - 0.6); cam.look.set(...Q3);
     camera.up.set(0, 1, 0); camera.lookAt(cam.look);
     cam.roll += (c.bank * 0.32 - cam.roll) * Math.min(1, dt * 3); camera.rotateZ(cam.roll);
-    const fovT = 50 + (c.v - 140) * 0.05 + (c.boosting ? 6 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 2.5); camera.fov = cam.fov; camera.updateProjectionMatrix();
+    const fovT = 70 + (c.v - 140) * 0.05 + (c.boosting ? 6 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 2.5); camera.fov = cam.fov; camera.updateProjectionMatrix();
     // speed streaks round the camera at high speed
     {
-      const want = c.boosting ? 1 : sm(170, 230, c.v) * 0.6, St = streakMesh; fwd.set(Math.sin(hd), 0, -Math.cos(hd));
+      const want = c.boosting ? 1 : 0.3 + sm(120, 200, c.v) * 0.45, St = streakMesh; fwd.set(Math.sin(hd), 0, -Math.cos(hd));
       for (let i = 0; i < STRK; i++) { const q = St.st[i]; if (!q.on && Math.random() < want * dt * 25) { q.on = true; q.life = 0; course.point(s + 40 + Math.random() * 70, c.x + (Math.random() * 2 - 1) * 26, P3, c.y + (Math.random() * 2 - 1) * 14); q.p.set(...P3); }
         let a = 0; if (q.on) { q.life += dt; q.p.addScaledVector(fwd, -c.v * 0.25 * dt); if (q.life > 0.55) q.on = false; a = q.on ? Math.sin(q.life / 0.55 * Math.PI) * 0.5 : 0; }
-        vA.copy(q.p).addScaledVector(fwd, -(10 + c.v * 0.05)); tmpV2.subVectors(camera.position, q.p); vB.crossVectors(fwd, tmpV2).normalize().multiplyScalar(0.06);
+        vA.copy(q.p).addScaledVector(fwd, -(10 + c.v * 0.05)); tmpV2.subVectors(camera.position, q.p); vB.crossVectors(fwd, tmpV2).normalize().multiplyScalar(0.075);
         const pts = [q.p.clone().add(vB), q.p.clone().sub(vB), vA.clone().add(vB), vA.clone().sub(vB)], TCc = c.form === 3 ? [1.6, 0.6, 0.2] : [0.85, 0.95, 1.1];
         for (let e = 0; e < 4; e++) { const o = i * 4 + e; St.P[o * 3] = pts[e].x; St.P[o * 3 + 1] = pts[e].y; St.P[o * 3 + 2] = pts[e].z; const aa = a * (e < 2 ? 1 : 0); St.A[o * 4] = TCc[0] * aa; St.A[o * 4 + 1] = TCc[1] * aa; St.A[o * 4 + 2] = TCc[2] * aa; St.A[o * 4 + 3] = aa; } }
       St.g.attributes.position.needsUpdate = St.g.attributes.aCol.needsUpdate = true;

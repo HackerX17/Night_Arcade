@@ -1,4 +1,3 @@
-# Builds shiftwing/models/shiftwing.glb and shiftwing-ao (baked shading) with Blender's Python module: pip install bpy; python3 tools/shiftwing-model.py out.glb --bake
 # Build the Shiftwing jet in Blender (headless) and export a GLB.
 import bpy, bmesh, math, sys
 from mathutils import Vector
@@ -11,7 +10,7 @@ def sm(a, b, v):
 SPAN = 6.4
 zLE = lambda a: -5.3 + 8.1 * a ** 1.45
 zTE = lambda a: 3.05 - 6.6 * a * (1 - a) ** 1.45 + 0.05 * a
-thick = lambda a: min(0.42, 1.55 * (1 - a) ** 2.6) + 0.045   # the fuselage carries the middle, so the wing stays slim there
+thick = lambda a: 1.0 * (1 - sm(0.0, 0.5, a)) ** 1.3 + 0.16 * (1 - a) ** 2 + 0.045   # a broad manta body: thick through the middle, blending out into slim wings
 tipUp = lambda a: 2.9 * sm(0.6, 1, a) ** 1.5
 def foil(v):
     v = min(1, max(0, v)); return 1.4 * (0.2969 * math.sqrt(v) - 0.126 * v - 0.3516 * v * v + 0.2843 * v ** 3 - 0.1036 * v ** 4)
@@ -50,10 +49,10 @@ def wingfn(t, w):
     u = -0.995 + 1.99 * t; us = math.copysign(abs(u) ** 0.85, u); return surf(us, w)
 wing = grid_obj('wing', 90, 72, wingfn)
 # fuselage: rounded boxy body, broad back for the engines
-FZ0, FZ1, N, YC = -5.3, 3.2, 2.6, 0.1
+FZ0, FZ1, N, YC = -4.6, 3.2, 2.6, -0.12
 def fuse(t, th):
-    w = 2.4 * math.sin(min(1, t * 1.35) * math.pi / 2) ** 0.85 + 0.02
-    ht = 0.12 + 0.92 * sm(0, 0.75, t); hb = 0.1 + 0.68 * sm(0, 0.65, t)
+    w = (2.4 * math.sin(min(1, t * 1.35) * math.pi / 2) ** 0.85 + 0.02) * (1 - 0.3 * sm(0.82, 1, t))
+    ht = (0.12 + 0.5 * sm(0, 0.75, t)) * (1 - 0.45 * sm(0.8, 1, t)); hb = (0.1 + 0.62 * sm(0, 0.65, t)) * (1 - 0.4 * sm(0.8, 1, t))
     c, s = math.cos(th), math.sin(th); e = 2 / N
     x = w * math.copysign(abs(c) ** e, c); y = YC + (ht if s > 0 else hb) * math.copysign(abs(s) ** e, s); z = FZ0 + (FZ1 - FZ0) * t
     return (x, -z, y)
@@ -61,7 +60,7 @@ fus = grid_obj('fuse', 50, 64, lambda t, w: fuse(max(0.004, t ** 0.8), w * 2 * m
 # engine pods: cylinders along the body's back
 pods = []
 for sx in (-1, 1):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.9, depth=4.2, location=(sx * 1.24, -(3.2 - 2.1), 0.16), rotation=(math.pi / 2, 0, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.9, depth=4.2, location=(sx * 1.24, -(3.2 - 2.1), -0.12), rotation=(math.pi / 2, 0, 0))
     pods.append(bpy.context.object)
 # join and remesh into one smooth sculpted hull
 # the body (fuselage and engine pods) is remeshed into one smooth sculpted shape; the thin wing keeps its own clean surface
@@ -81,8 +80,7 @@ def cutter(kind, loc, scale, rot=(0, 0, 0)):
     o = bpy.context.object; o.scale = scale; return o
 cuts = []
 for sx in (-1, 1):
-    cuts.append(cutter('cyl', (sx * 1.24, -3.2, 0.16), (0.74, 0.74, 0.9), (math.pi / 2, 0, 0)))   # exhaust bores
-    cuts.append(cutter('sph', (sx * 1.05, 3.15, -0.02), (0.52, 1.05, 0.42), (0, 0, sx * 0.3)))      # intake scoops
+    cuts.append(cutter('cyl', (sx * 1.24, -3.2, -0.12), (0.74, 0.74, 0.9), (math.pi / 2, 0, 0)))   # exhaust bores
 for c in cuts:
     b = hull.modifiers.new('b', 'BOOLEAN'); b.operation = 'DIFFERENCE'; b.object = c; b.solver = 'EXACT'
     bpy.context.view_layer.objects.active = hull; bpy.ops.object.modifier_apply(modifier='b')
@@ -113,9 +111,9 @@ def add(name, op, **kw):
     op(**kw); o = bpy.context.object; o.name = name; return o
 parts = []
 for sx in (-1, 1):
-    r = add('Rim', bpy.ops.mesh.primitive_torus_add, major_radius=0.76, minor_radius=0.07, major_segments=64, minor_segments=12, location=(sx * 1.24, -3.18, 0.16), rotation=(math.pi / 2, 0, 0)); parts.append(r)
-    g = add('Glow', bpy.ops.mesh.primitive_circle_add, vertices=48, radius=0.74, fill_type='NGON', location=(sx * 1.24, -2.77, 0.16), rotation=(math.pi / 2, 0, 0)); parts.append(g)
-    h = add('Hub', bpy.ops.mesh.primitive_cone_add, vertices=24, radius1=0.24, radius2=0.04, depth=0.55, location=(sx * 1.24, -3.0, 0.16), rotation=(-math.pi / 2, 0, 0)); parts.append(h)
+    r = add('Rim', bpy.ops.mesh.primitive_torus_add, major_radius=0.76, minor_radius=0.07, major_segments=64, minor_segments=12, location=(sx * 1.24, -3.18, -0.12), rotation=(math.pi / 2, 0, 0)); parts.append(r)
+    g = add('Glow', bpy.ops.mesh.primitive_circle_add, vertices=48, radius=0.74, fill_type='NGON', location=(sx * 1.24, -2.77, -0.12), rotation=(math.pi / 2, 0, 0)); parts.append(g)
+    h = add('Hub', bpy.ops.mesh.primitive_cone_add, vertices=24, radius1=0.24, radius2=0.04, depth=0.55, location=(sx * 1.24, -3.0, -0.12), rotation=(-math.pi / 2, 0, 0)); parts.append(h)
     # fan: 16 twisted blades
     blades = []
     for i in range(16):
@@ -129,14 +127,11 @@ for sx in (-1, 1):
     for o in S.objects: o.select_set(False)
     for b in blades: b.select_set(True)
     bpy.context.view_layer.objects.active = blades[0]; bpy.ops.object.join(); fan = bpy.context.object; fan.name = 'Fan'
-    fan.location = (sx * 1.24, -2.92, 0.16); parts.append(fan)
-can = add('Canopy', bpy.ops.mesh.primitive_uv_sphere_add, segments=64, ring_count=32, radius=1, location=(0, 2.3, 0.62))
-can.scale = (1.1, 2.25, 0.56); bpy.ops.object.transform_apply(scale=True); bpy.ops.object.shade_smooth()
+    fan.location = (sx * 1.24, -2.92, -0.12); parts.append(fan)
+can = add('Canopy', bpy.ops.mesh.primitive_uv_sphere_add, segments=64, ring_count=32, radius=1, location=(0, 2.1, 0.55))
+can.scale = (0.95, 1.9, 0.5); bpy.ops.object.transform_apply(scale=True); bpy.ops.object.shade_smooth()
 bm = bmesh.new(); bm.from_mesh(can.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.02], context='VERTS'); bm.to_mesh(can.data); bm.free()
 parts.append(can)
-for sx in (-1, 1):   # dark intake mouths filling the scoops
-    it = add('Intake', bpy.ops.mesh.primitive_uv_sphere_add, segments=32, ring_count=16, radius=1, location=(sx * 1.05, 3.15, -0.02))
-    it.scale = (0.49, 1.0, 0.39); it.rotation_euler = (0, 0, sx * 0.3); bpy.ops.object.transform_apply(scale=True); bpy.ops.object.shade_smooth(); parts.append(it)
 for p in parts:
     if p.name.startswith(('Rim', 'Hub', 'Canopy')):
         for o in S.objects: o.select_set(False)
