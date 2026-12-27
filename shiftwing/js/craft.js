@@ -90,7 +90,7 @@ function liveryTexPlan() {
   return dataTex(512, 512, (u, w, c) => {
     const x = (u - 0.5) * 2 * SPAN, z = -(w - 0.5) * 12, a = Math.min(1, Math.abs(x) / SPAN), z0 = zLE(a), z1 = zTE(a), v = (z - z0) / Math.max(0.1, z1 - z0);
     let r = 238, g = 242, b = 245;
-    const curve = 0.075 + 0.24 * Math.pow(Math.max(0, v), 1.4), d = Math.abs(a - curve) - (0.014 + 0.012 * v);
+    const curve = 0.07 + 0.25 * Math.pow(Math.max(0, v), 1.3), d = Math.abs(a - curve) - (0.02 + 0.016 * v);
     if (d < 0 && v > 0.12 && v < 1.05) { const k = Math.min(1, -d * 120); r += (34 - r) * k; g += (196 - g) * k; b += (182 - b) * k; }
     const pl = Math.abs(((a * 7) % 1) - 0.5); if (pl > 0.496 && v > 0.2 && v < 1) { r *= 0.9; g *= 0.9; b *= 0.92; }
     c[0] = r; c[1] = g; c[2] = b;

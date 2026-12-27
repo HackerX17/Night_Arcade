@@ -19,7 +19,7 @@ function ridge(x, y, o = 4) { let a = 0, f = 1, w = 0.5, t = 0; for (let k = 0; 
 // ---------- the look of each reach: sky, sun, sea, fog ----------
 const LOOKS = [
   { zen: [0.1, 0.27, 0.62], hor: [0.62, 0.74, 0.84], sun: [-0.55, 0.68, 0.18], sunCol: [1.6, 1.45, 1.25], cloud: 0.48, cloudCol: [1.0, 1.02, 1.06], fog: 0.00026,
-    deep: [0.0, 0.06, 0.07], scatter: [0.0, 0.30, 0.28], wave: 0.7, ice: 0, hemiSky: 0x9cc4ff, hemiGnd: 0x3a6a6a, sunK: 1, hemiK: 1.3 },
+    deep: [0.0, 0.06, 0.07], scatter: [0.0, 0.33, 0.25], wave: 0.55, ice: 0, hemiSky: 0x9cc4ff, hemiGnd: 0x3a6a6a, sunK: 1, hemiK: 1.3 },
   { zen: [0.15, 0.18, 0.22], hor: [0.5, 0.55, 0.58], sun: [0.3, 0.5, 0.8], sunCol: [1.15, 1.12, 1.05], cloud: 0.86, cloudCol: [0.62, 0.64, 0.68], fog: 0.0011,
     deep: [0.0, 0.045, 0.05], scatter: [0.02, 0.18, 0.17], wave: 0.42, ice: 0, hemiSky: 0xb8c8d2, hemiGnd: 0x4a5a50, sunK: 0.7, hemiK: 2.3 },
   { zen: [0.14, 0.3, 0.62], hor: [0.62, 0.72, 0.84], sun: [0.55, 0.32, -0.77], sunCol: [1.5, 1.45, 1.4], cloud: 0.36, cloudCol: [1.0, 1.03, 1.08], fog: 0.0008,
@@ -264,7 +264,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const edge = (th) => r * (0.72 + 0.4 * fbm(Math.cos(th) * 1.3 + seed, Math.sin(th) * 1.3 + seed * 0.7, 4));
     for (let i = 0; i <= NR; i++) { const t = tAt(i / NR);
       for (let j = 0; j <= NA; j++) { const th = j / NA * Math.PI * 2, e = edge(th), x = Math.cos(th) * t * e, z = Math.sin(th) * t * e;
-        const cliff = 1 - sm(0.94, 1.0, t), top = (0.72 + 0.4 * fbm(x * 0.006 + seed, z * 0.006, 4)) * (1 - 0.25 * sm(0.4, 0.95, t));
+        const cliff = 1 - sm(0.94, 1.0, t), top = (0.72 + 0.4 * fbm(x * 0.006 + seed, z * 0.006, 4)) * (1 - 0.2 * sm(0.4, 0.8, t) - 0.38 * sm(0.8, 0.975, t));   // a grassy shoulder rolling down to the cliff
         let y = h * top * cliff;
         if (peak) y += peak * Math.exp(-((t / 0.42) ** 2)) * (0.55 + 0.6 * ridge(x * 0.004 + seed, z * 0.004, 5)) * cliff;
         const step = 9 + h * 0.03; y += (Math.floor(y / step) * step - y) * 0.45 * (1 - sm(0.5, 0.85, cliff)) ;   // ledges down the cliff
@@ -273,9 +273,9 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const N = g.attributes.normal, C = [], snowLine = h * 0.95 + (peak || 0) * 0.35;
     for (let k = 0; k < pos.length / 3; k++) { const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2], ny = N.getY(k), n = fbm(x * 0.02 + seed, z * 0.02 + y * 0.01, 4);
-      const grass = sm(0.45, 0.7, ny + (n - 0.5) * 0.35), band = 0.78 + 0.22 * Math.sin(y * 0.5 + n * 3) * Math.sin(y * 0.13 + 1.7), moss = sm(0.45, 0.7, fbm(x * 0.05, y * 0.04 + z * 0.05, 3)) * 0.7;
+      const grass = Math.max(sm(0.45, 0.7, ny + (n - 0.5) * 0.35), sm(0.12, 0.32, ny + (n - 0.5) * 0.2) * sm(0.35, 0.55, y / h + (n - 0.5) * 0.2) * 0.95, sm(0.55, 0.8, ((y / (9 + h * 0.03)) % 1 + 1) % 1) * sm(0.3, 0.5, y / h) * 0.5), band = 0.78 + 0.22 * Math.sin(y * 0.5 + n * 3) * Math.sin(y * 0.13 + 1.7), moss = sm(0.55, 0.75, fbm(x * 0.05, y * 0.04 + z * 0.05, 3)) * 0.25;
       const ledge = sm(0.55, 0.8, ((y / (9 + h * 0.03)) % 1 + 1) % 1) * 0.8; let rr = 0.3 * band, gg = 0.28 * band, bb = 0.23 * band; const mz = Math.max(moss, ledge); rr = lerp(rr, 0.22, mz); gg = lerp(gg, 0.32, mz); bb = lerp(bb, 0.11, mz);
-      const gc = [0.3 + n * 0.14, 0.42 + n * 0.12, 0.12 + n * 0.04]; rr = lerp(rr, gc[0], grass); gg = lerp(gg, gc[1], grass); bb = lerp(bb, gc[2], grass);
+      const gc = [0.36 + n * 0.12, 0.5 + n * 0.1, 0.13 + n * 0.04]; rr = lerp(rr, gc[0], grass); gg = lerp(gg, gc[1], grass); bb = lerp(bb, gc[2], grass);
       const snow = sm(snowLine - 20, snowLine + 30, y + n * 40) * sm(0.3, 0.6, ny); rr = lerp(rr, 0.92, snow); gg = lerp(gg, 0.94, snow); bb = lerp(bb, 0.98, snow);
       const wet = 1 - sm(0, 6, y); C.push(rr * (1 - wet * 0.5), gg * (1 - wet * 0.5), bb * (1 - wet * 0.45)); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); return g;
@@ -285,7 +285,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const islands = new THREE.Group(); scene.add(islands); let sd = 5; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     const put = (s, off, r, h, peak) => { const m = new THREE.Mesh(plateauGeo(r, h, R() * 50, peak), isleMat); course.point(s, off, P3, 0); m.position.set(P3[0], 0, P3[2]); m.rotation.y = R() * 6; m.receiveShadow = HQ; islands.add(m); };
     // a long headland down the right of the open sea, and a line of tall islands, some snow-capped, on the left and far ahead
-    for (let s = -300; s < 4300; s += 420 + R() * 200) { const r = 300 + R() * 120; put(s, 170 + r * 1.2 + R() * 120, r, 140 + R() * 90, R() < 0.3 ? 110 : 0); }
+    for (let s = -300; s < 4300; s += 420 + R() * 200) { const r = 300 + R() * 120; put(s, 135 + r * 1.02 + R() * 70, r, 170 + R() * 80, R() < 0.3 ? 110 : 0); }
     for (let k = 0; k < 9; k++) { const r = 160 + R() * 260; put(-200 + R() * 4400, -(200 + r * 1.42 + R() * 1200), r, 40 + R() * 80, R() < 0.6 ? 120 + R() * 160 : 0); }
     // past the finish of the rift, the course comes back out to open water on the way to the volcano: nothing more is needed there
   }
