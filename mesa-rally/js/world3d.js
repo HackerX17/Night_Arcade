@@ -66,7 +66,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   // the sun drifts with the stages: high over the canyon's shoulder, then low and dead ahead over the lake and the pan (into the glare)
   const SUN0 = SUN.clone(), avgFwd = (s0, s1) => { let x = 0, z = 0; for (let s = s0; s <= s1; s += 40) { const h = course.heading(s); x += Math.sin(h); z -= Math.cos(h); } const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
   const sunAhead = ([fx, fz], el, turn) => { const c = Math.cos(turn), sn = Math.sin(turn), x = fx * c - fz * sn, z = fx * sn + fz * c; return new THREE.Vector3(x * Math.cos(el), Math.sin(el), z * Math.cos(el)).normalize(); };
-  const SUN_L = sunAhead(avgFwd(LAKE.from, LAKE.to), 0.16, 0.22), SUN_P = sunAhead(avgFwd(5300, 6300), 0.15, -0.1);
+  const SUN_L = sunAhead(avgFwd(LAKE.from, LAKE.to), 0.24, 0.36), SUN_P = sunAhead(avgFwd(5300, 6300), 0.15, -0.1);
   const sunAt = (s) => SUN.copy(SUN0).lerp(SUN_L, sst(2550, 2900, s)).lerp(SUN_P, sst(4780, 5120, s)).normalize();
   const detail = () => (HQ ? V.tier.detail : 0), fxK = () => (HQ ? V.tier.fx : 0.4);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = HQ ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -138,7 +138,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
         col = mix(col, rockC, gRock);
         diffuseColor.rgb = col;`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = mix(mix(0.96, 0.88, gCrack), 0.82, gRock) - gTrack * 0.1; roughnessFactor = mix(roughnessFactor, 0.32, gWet);`)
+        roughnessFactor = mix(mix(0.96, 0.88, gCrack), 0.82, gRock) - gTrack * 0.1; roughnessFactor = mix(roughnessFactor, 0.55, gWet);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec3 nS = texture2D(tSandN, xz / ${T.RIPPLE_TILE.toFixed(1)}).xyz * 2.0 - 1.0; nS.xy *= 0.32 * (1.0 - gTrack * 0.65) * (1.0 - gWet * 0.6);
           vec3 nC = texture2D(tCrackN, xz / ${T.CRACK_TILE.toFixed(1)}).xyz * 2.0 - 1.0;
@@ -191,7 +191,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   const canyonW = (s) => 1 - sst(LAKE.from - 520, LAKE.from - 120, s), panW = (s) => sst(LAKE.to + 80, LAKE.to + 480, s);
   function wallDist(s, side) {
     const n = fbm(s * 0.0042 + side * 31, 1.7, 3), c = canyonW(s), p = panW(s), l = Math.max(0, 1 - c - p);
-    return c * (44 + n * 32) + l * (130 + n * 60) + p * (85 + n * 70);
+    return c * (44 + n * 32) + l * (92 + n * 40) + p * (85 + n * 70);
   }
   function wallTop(s, side) {
     const k = Math.floor(s / 11 + side * 0.37), q = hash2(k, side > 0 ? 7 : 3), n = fbm(s * 0.0031 + side * 9, 4.2, 3), c = canyonW(s), p = panW(s), l = Math.max(0, 1 - c - p);
@@ -367,7 +367,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
             vec3 N = normalize(vec3((n1.x + n2.x * 0.6) * 0.12, 1.0, (n1.y + n2.y * 0.6) * 0.12));
             vec3 Vd = normalize(cameraPosition - vWP); float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, Vd), 0.0), 5.0); fr = clamp(0.62 + fr * 0.36, 0.0, 0.97);
             vec2 uv = vUv4.xy / vUv4.w + N.xz * 0.06; vec3 refl = texture2D(tDiffuse, uv).rgb;
-            vec3 h = normalize(sunDir + Vd); float spec = pow(max(dot(N, h), 0.0), 900.0) * 25.0 + pow(max(dot(N, h), 0.0), 80.0) * 0.6;
+            vec3 h = normalize(sunDir + Vd); float spec = pow(max(dot(N, h), 0.0), 900.0) * 3.0 + pow(max(dot(N, h), 0.0), 80.0) * 0.12;
             vec3 col = refl * fr * vec3(0.74, 0.64, 0.54) + tint * (1.0 - fr) * 0.3 + sunCol * spec; float a = fr + (1.0 - fr) * 0.75;
             float f = 1.0 - exp(-fogDensity * fogDensity * vFog * vFog); col = mix(col, fogColor * a, f);
             gl_FragColor = vec4(col, a); }` };
@@ -400,7 +400,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
         }`,
       fragmentShader: `uniform sampler2D map; uniform vec3 sunCol; varying vec2 vUv; varying vec4 vC; varying float vBack;
         #include <fog_pars_fragment>
-        void main(){ vec4 t = texture2D(map, vUv); vec3 col = vC.rgb * t.rgb ${lit ? "* (1.0 + vBack * 1.1 * sunCol)" : ""}; gl_FragColor = vec4(col, vC.a * t.a);
+        void main(){ vec4 t = texture2D(map, vUv); vec3 col = vC.rgb * t.rgb ${lit ? "* (1.0 + vBack * 0.6 * sunCol)" : ""}; gl_FragColor = vec4(col, vC.a * t.a);
           #include <fog_fragment>
         }` });
     const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = additive ? 5 : 3; scene.add(mesh);
@@ -421,7 +421,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   const MAXP = HQ ? (Tr().fx >= 1 ? 2600 : 1600) : 700;
   const dustP = particleSystem(MAXP, { tex: T.puff(), lit: true }), fireP = particleSystem(Math.round(MAXP * 0.25), { additive: true, tex: T.dot() });
   const R0 = rng(99), rnd = () => R0();
-  const DUST = [0.86, 0.56, 0.36], SPRAY = [0.86, 0.84, 0.8];
+  const DUST = [0.36, 0.2, 0.11], SPRAY = [0.4, 0.37, 0.33];
   function puff(x, y, z, n, { size = 2, grow = 3, col = DUST, a = 0.5, up = 1.5, spread = 2, life = 2.5, vx = 0, vz = 0 } = {}) {
     n = Math.max(1, Math.round(n * fxK())); for (let i = 0; i < n; i++) dustP.emit({ x: x + (rnd() - 0.5) * spread, y: y + rnd() * 0.4, z: z + (rnd() - 0.5) * spread, vx: vx + (rnd() - 0.5) * spread, vy: up * (0.5 + rnd()), vz: vz + (rnd() - 0.5) * spread, drag: 0.45, s0: size * (0.6 + rnd() * 0.6), s1: size * grow, r: col[0] * (0.92 + rnd() * 0.12), gc: col[1] * (0.92 + rnd() * 0.12), b: col[2] * (0.92 + rnd() * 0.12), a, life: life * (0.7 + rnd() * 0.6), rot: rnd() * 6.28, spin: (rnd() - 0.5) * 0.5, wx: 0.6 });
   }
@@ -482,8 +482,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       for (let i = 0; i < rate; i++) for (const sd of [-1, 1]) {
         const rx = Math.cos(P.yaw) * sd * 1.0, rz = -Math.sin(P.yaw) * sd * 1.0, back = 1.6;
         const wx = P.x - tmpF.x * back + rx, wz = P.z - tmpF.z * back + rz;
-        if (lk) dustP.emit({ x: wx, y: LAKE.y + 0.1, z: wz, vx: -tmpF.x * c.v * 0.12 + rx * 3 + (rnd() - 0.5) * 2, vy: 2.2 + rnd() * 2.5, vz: -tmpF.z * c.v * 0.12 + rz * 3 + (rnd() - 0.5) * 2, g: 9, drag: 0.5, floor: LAKE.y, s0: 0.35, s1: 1.6, r: SPRAY[0], gc: SPRAY[1], b: SPRAY[2], a: 0.3, life: 0.9 + rnd() * 0.4, wx: 0 });
-        else dustP.emit({ x: wx, y: P.ground + 0.3, z: wz, vx: -tmpF.x * c.v * 0.2 + (rnd() - 0.5) * 2.5, vy: 0.6 + rnd() * 1.4, vz: -tmpF.z * c.v * 0.2 + (rnd() - 0.5) * 2.5, drag: 0.35, s0: 0.8, s1: 3.6 + c.soft * 2 + c.v * 0.03, r: DUST[0] * (0.9 + rnd() * 0.15), gc: DUST[1] * (0.9 + rnd() * 0.15), b: DUST[2] * (0.9 + rnd() * 0.15), a: 0.16 + c.soft * 0.12, life: 2.2 + rnd() * 1.6, rot: rnd() * 6, spin: (rnd() - 0.5) * 0.4, wx: 0.8 });
+        if (lk) dustP.emit({ x: wx, y: LAKE.y + 0.1, z: wz, vx: -tmpF.x * c.v * 0.12 + rx * 3 + (rnd() - 0.5) * 2, vy: 2.2 + rnd() * 2.5, vz: -tmpF.z * c.v * 0.12 + rz * 3 + (rnd() - 0.5) * 2, g: 9, drag: 0.5, floor: LAKE.y, s0: 0.3, s1: 1.2, r: SPRAY[0], gc: SPRAY[1], b: SPRAY[2], a: 0.13, life: 0.9 + rnd() * 0.4, wx: 0 });
+        else dustP.emit({ x: wx, y: P.ground + 0.3, z: wz, vx: -tmpF.x * c.v * 0.2 + (rnd() - 0.5) * 2.5, vy: 0.6 + rnd() * 1.4, vz: -tmpF.z * c.v * 0.2 + (rnd() - 0.5) * 2.5, drag: 0.35, s0: 0.8, s1: 3.6 + c.soft * 2 + c.v * 0.03, r: DUST[0] * (0.9 + rnd() * 0.15), gc: DUST[1] * (0.9 + rnd() * 0.15), b: DUST[2] * (0.9 + rnd() * 0.15), a: 0.07 + c.soft * 0.07, life: 2.2 + rnd() * 1.6, rot: rnd() * 6, spin: (rnd() - 0.5) * 0.4, wx: 0.8 });
       }
       // nitro: flames out of the exhausts, embers behind
       if (c.boosting && rnd() < 0.8) { const ex = c.player ? [0, 0.58, 2.6] : (m.exhaust ? m.exhaust[0] : [0, 0.6, 2.3]); tmpV.set(ex[0], ex[1], ex[2]).applyEuler(m.group.rotation).add(m.group.position);
@@ -501,13 +501,13 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     if (player) {
       CM.tail.color.setRGB(1, 0.02, 0.02).multiplyScalar(pc.inBrake ? 3.5 : 0.95);
       const on = pc.boosting ? 1 : 0; CM.flame.opacity += (on - CM.flame.opacity) * Math.min(1, dt * 14);
-      for (const f of player.flames) { f.visible = CM.flame.opacity > 0.02; f.scale.set(1, 1, 0.75 + Math.random() * 0.5); }
+      for (const f of player.flames) { f.visible = CM.flame.opacity > 0.02; f.scale.set(1, 1, 0.85 + Math.random() * 0.3); }
     }
     // dust devils: a twisting column of sand
     if (HZ) for (const d of HZ.devils) { if (d.on <= 0 || d.s < pc.s - 60 || d.s > pc.s + 400) continue; course.point(d.s, d.x, P3); const y = hAt(d.s, d.x), n = Math.ceil(5 * fxK() * dt * 60 * d.on);
       for (let i = 0; i < n; i++) { const a = rnd() * 6.28, h = rnd() * rnd() * 26, r = 1 + h * 0.18; dustP.emit({ x: P3[0] + Math.cos(a) * r, y: y + h, z: P3[2] + Math.sin(a) * r, vx: -Math.sin(a) * 8, vy: 3 + rnd() * 4, vz: Math.cos(a) * 8, drag: 0.4, s0: 1.2 + h * 0.08, s1: 3.5 + h * 0.15, r: DUST[0], gc: DUST[1], b: DUST[2], a: 0.18, life: 1.6, rot: rnd() * 6, spin: 2 }); } }
     // a faint haze of drifting dust low over the course ahead
-    if (rnd() < 0.5 * fxK()) { const s = pc.s + 30 + rnd() * 200, x = (rnd() - 0.5) * 60; course.point(s, x, P3); dustP.emit({ x: P3[0], y: hAt(s, x) + 0.5 + rnd() * 2, z: P3[2], vx: 1.5, vy: 0.1, vz: 0, drag: 1, s0: 8, s1: 14, r: DUST[0], gc: DUST[1], b: DUST[2], a: 0.025, life: 6, rot: rnd() * 6, spin: 0.05 }); }
+    if (rnd() < 0.5 * fxK()) { const s = pc.s + 30 + rnd() * 200, x = (rnd() - 0.5) * 60; course.point(s, x, P3); dustP.emit({ x: P3[0], y: hAt(s, x) + 0.5 + rnd() * 2, z: P3[2], vx: 1.5, vy: 0.1, vz: 0, drag: 1, s0: 8, s1: 14, r: DUST[0], gc: DUST[1], b: DUST[2], a: 0.014, life: 6, rot: rnd() * 6, spin: 0.05 }); }
     sunAt(pc.s);
     tmpV.copy(SUN).transformDirection(camera.matrixWorldInverse); C.flagU.sunV.value.copy(tmpV); dustP.mat.uniforms.sunV.value.copy(tmpV);
     dustP.update(dt); fireP.update(dt);
@@ -539,8 +539,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const wide = clamp((camera.aspect - 0.5625) / 1.2, 0, 1), fov = 68 - wide * 22 + (sp * 1.5 + (c.boosting ? 1.5 : 0)) * (1 - wide * 0.4);;   // tall phones see more sky and road; wide screens get a normal lens
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
-    for (const [mc, mm] of machines) if (!mc.player && mm.group.visible && mm.group.position.distanceToSquared(camera.position) < 16) { mm.group.visible = false; mm.blob.visible = false; }   // never let a rival fill the lens
-    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 18) / 30, 0, 1) * (c.boosting ? 0.35 : 0.06) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.85; pr.bloomK.value = 0.5; pr.sat.value = 1.12;
+    for (const [mc, mm] of machines) if (!mc.player && mm.group.visible && mm.group.position.distanceToSquared(camera.position) < 34) { mm.group.visible = false; mm.blob.visible = false; }   // never let a rival fill the lens
+    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 18) / 30, 0, 1) * (c.boosting ? 0.22 : 0.06) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.85; pr.bloomK.value = 0.34; pr.sat.value = 1.12 + 0.12 * sst(4900, 5200, c.s); pr.exposure.value = 0.85 - 0.06 * sst(4900, 5200, c.s);
     pr.lift.value.setRGB(0.012, 0.006, 0.002);
   }
 

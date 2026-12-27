@@ -243,8 +243,8 @@ export function rustjack(M) {
   // underneath: skid plate, mud flaps behind the wheels
   add([box(1.5, 0.06, 3.6, 0, 0.5, 0), box(0.38, 0.3, 0.02, -1.0, 0.45, 1.85), box(0.38, 0.3, 0.02, 1.0, 0.45, 1.85)], M.soot);
   const flames = [];
-  { const gH = new THREE.PlaneGeometry(0.34, 3.1); gH.rotateX(-Math.PI / 2); const gV = gH.clone().rotateZ(Math.PI / 2);   // two crossed cards per pipe
-    for (const x of ex) for (const g of [gH, gV]) { const f = new THREE.Mesh(g, M.flame); f.position.set(x, 0.41, L / 2 + 0.22 + 1.55); f.renderOrder = 4; body.add(f); flames.push(f); } }
+  { const gH = new THREE.PlaneGeometry(0.27, 4.3); gH.rotateX(-Math.PI / 2); const gV = gH.clone().rotateZ(Math.PI / 2);   // two crossed cards per pipe
+    for (const x of ex) for (const g of [gH, gV]) { const f = new THREE.Mesh(g, M.flame); f.position.set(x, 0.41, L / 2 + 0.22 + 2.15); f.renderOrder = 4; body.add(f); flames.push(f); } }
   const flagMesh = addFlag(body, M, { x: -0.8, z: 1.78, h: 3.05, col: [150, 16, 22], seed: 3, size: [1.4, 0.95], wood: true });
   const W = wheels(G, S, M, { w: 0.5, rimMat: M.chrome });
   const keep = new Set([...flames, flagMesh]); body.children.forEach((o) => { if (o.material === M.cage || o.material === M.steel || (o.material && o.material.color && o.material.color.getHex() === 0x6a4630)) keep.add(o); });   // the flag and its pole stay

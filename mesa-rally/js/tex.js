@@ -176,7 +176,7 @@ export function flame() {
       const u = Math.abs((x / (w - 1) - 0.5) * 2), v = y / (h - 1), n = f[((y >> 2) << 6) | (x & 63)];
       const wid = 0.06 + 0.62 * (1 - Math.pow(v, 1.6)) * (0.9 + n * 0.2), a = sst(wid, wid * 0.55, u) * sst(1.0, 0.82 - n * 0.1, v) * sst(0.0, 0.04, v);
       const core = sst(wid * 0.45, 0.0, u) * (1 - v * 0.7), tip = sst(0.55, 0.95, v);
-      let r = 255, gg = 118 + core * 110 + tip * 80, b = 18 + core * 90 + tip * 20; const i = (y * w + x) * 4;
+      let r = 255, gg = 72 + core * 125 + tip * 70, b = 10 + core * 50 + tip * 10; const i = (y * w + x) * 4;
       im.data[i] = r; im.data[i + 1] = clamp(gg, 0, 255); im.data[i + 2] = clamp(b, 0, 255); im.data[i + 3] = clamp(a * 255, 0, 255); }
     g.putImageData(im, 0, 0); const t = tx(c, { repeat: false }); return t;
   });
