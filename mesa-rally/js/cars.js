@@ -129,17 +129,17 @@ uniform vec3 uPaint; uniform float uRust, uSeed, uChrome;
 float gRust, gDeep, gDust;
 `;
 const rustCache = new Map();
-export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome = false, metal = 0.15 } = {}) {
-  const key = rgb + ":" + seed + ":" + rust + ":" + chrome + ":" + metal + ":" + M.physical; if (rustCache.has(key)) return rustCache.get(key);
+export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome = false, metal = 0.15, grime = 0 } = {}) {
+  const key = rgb + ":" + seed + ":" + rust + ":" + chrome + ":" + metal + ":" + grime + ":" + M.physical; if (rustCache.has(key)) return rustCache.get(key);
   const lin = new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace);
   const o = { color: 0xffffff, roughness: 1, metalness: 1, envMap: M.env, envMapIntensity: chrome ? 1.1 : 0.6 };
   const m = M.physical && !chrome ? new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 0.2, clearcoatRoughness: 0.55 }) : new THREE.MeshStandardMaterial(o);
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uPaint: { value: new THREE.Vector3(lin.r, lin.g, lin.b) }, uRust: { value: rust }, uSeed: { value: seed * 7.13 }, uChrome: { value: chrome ? 1 : 0 } });
+    Object.assign(sh.uniforms, { uPaint: { value: new THREE.Vector3(lin.r, lin.g, lin.b) }, uRust: { value: rust }, uSeed: { value: seed * 7.13 }, uChrome: { value: chrome ? 1 : 0 }, uGrime: { value: grime } });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vObj; varying vec3 vNM0, vNM1, vNM2;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvObj = position; vNM0 = normalMatrix[0]; vNM1 = normalMatrix[1]; vNM2 = normalMatrix[2];");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + RUST_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGrime;\n" + RUST_GLSL)
       .replace("#include <map_fragment>", `
-        vec3 rp = vObj * 3.6 + uSeed;
+        vec3 rp = vObj * mix(vec3(3.6), vec3(1.4, 9.0, 4.0), uGrime) + uSeed;
         float m0 = rfbm(rp) + (1.0 - smoothstep(0.55, 1.0, vObj.y)) * 0.42 * (1.0 - uChrome) + rn3(vec3(vObj.x * 16.0, vObj.y * 0.9, vObj.z * 16.0) + uSeed) * 0.12;
         float th = 1.0 - uRust * 0.55;
         gRust = smoothstep(th, th + 0.025, m0); gDeep = smoothstep(th + 0.06, th + 0.16, m0);
@@ -147,6 +147,7 @@ export function rustyPaint(M, rgb, { seed = 1, rust = 0.5, gloss = 0.45, chrome 
         vec3 paint = mix(uPaint * fade * (0.85 + rn3(vec3(vObj.x * 3.0, vObj.y * 30.0, vObj.z * 3.0) + uSeed) * 0.22), vec3(0.6, 0.57, 0.52) * (0.85 + fine * 0.25), uChrome);
         vec3 rustC = mix(vec3(0.14, 0.055, 0.022), vec3(0.055, 0.025, 0.012), gDeep) * (0.7 + fine * 0.6);
         rustC = mix(rustC, vec3(0.3, 0.12, 0.04), smoothstep(0.66, 0.94, rn3(vObj * 22.0 + uSeed)) * 0.4);
+        rustC = mix(rustC, mix(vec3(0.22, 0.11, 0.05), vec3(0.36, 0.22, 0.12), fine) * (1.0 - gDeep * 0.45), uGrime);
         vec3 col = mix(paint, rustC, gRust);
         gDust = smoothstep(0.7, 0.35, vObj.y) * (0.35 + rn3(vObj * 9.0) * 0.4) * (1.0 - uChrome * 0.5);
         col = mix(col, vec3(0.5, 0.3, 0.18), gDust);
@@ -227,7 +228,7 @@ export function rustjack(M) {
   const tails = add([cyl(0.12, 0.04, -0.7, 0.9, L / 2 + 0.02, "z", 28), cyl(0.12, 0.04, 0.7, 0.9, L / 2 + 0.02, "z", 28)], M.tail, false);
   const ring = new THREE.TorusGeometry(0.13, 0.016, 8, 28);
   add([ring.clone().translate(-0.7, 0.9, L / 2 + 0.03), ring.clone().translate(0.7, 0.9, L / 2 + 0.03)], M.chrome);
-  const bumpM = rustyPaint(M, [178, 154, 122], { seed: 21, rust: 0.5, gloss: 0.62 });
+  const bumpM = rustyPaint(M, [184, 160, 126], { seed: 21, rust: 0.47, gloss: 0.5, grime: 1 });
   add([box(2.12, 0.16, 0.22, 0, 0.62, L / 2 + 0.14), box(2.04, 0.05, 0.26, 0, 0.53, L / 2 + 0.13), cyl(0.08, 0.22, -1.06, 0.62, L / 2 + 0.14, "z", 12), cyl(0.08, 0.22, 1.06, 0.62, L / 2 + 0.14, "z", 12),
     box(0.07, 0.36, 0.06, -0.48, 0.59, L / 2 + 0.26), box(0.07, 0.36, 0.06, 0.48, 0.59, L / 2 + 0.26),
     box(1.96, 0.16, 0.18, 0, 0.6, -L / 2 - 0.1), box(0.08, 0.28, 0.1, -0.45, 0.62, -L / 2 - 0.2), box(0.08, 0.28, 0.1, 0.45, 0.62, -L / 2 - 0.2)], bumpM);

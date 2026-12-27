@@ -28,7 +28,7 @@ $("ui").innerHTML = `
 <div class="hbtns"><button class="iconbtn" data-am-open aria-label="Music and sound">${ICON_MUSIC}</button>
   <button class="iconbtn" id="pauseBtn" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button></div>
 <div class="overlay" id="menu">
-  <h1 class="logo">MESA <em>RALLY</em>${HQPAGE ? '<span class="hq">HQ</span>' : ""}</h1>
+  <h1 class="logo">MESA <em>RALLY</em>${HQPAGE ? '<span class="hq-badge" aria-label="H Q edition">HQ</span>' : ""}</h1>
   <p class="tag">Eight rusted machines, one run across the desert at sundown: through Red Canyon, flat out over the flooded mirror of Glass Lake and across the Cracked Pan to the finish under the Sun Arch. Drive the Rustjack and take the win.</p>
   <p class="optlbl">Difficulty</p>
   <div class="opts" role="group" aria-label="Difficulty" id="lvlRow">

@@ -51,7 +51,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0a04; col
 .overlay.result { background: rgba(24, 8, 2, .88); }
 .logo { margin: 0; font: 400 clamp(42px, 10vw, 92px)/.95 var(--display); letter-spacing: .04em; color: #fff3e2; text-shadow: 0 0 26px rgba(255, 140, 40, .55), 0 3px 0 rgba(90, 30, 6, .6); }
 .logo em { font-style: normal; color: var(--sun); }
-.logo .hq { display: inline-block; margin-left: .25em; padding: 6px 12px 5px; border-radius: 999px; vertical-align: middle; font: 800 .26em/1 var(--body); letter-spacing: .3em; color: #1a0b05; background: linear-gradient(90deg, #ffd23f, #ff8a3d 55%, #2aa79c); text-shadow: none; }
+.logo .hq-badge.hq-badge { display: inline-block; margin-left: .25em; padding: 6px 12px 5px; border-radius: 999px; vertical-align: middle; font: 800 .26em/1 var(--body); letter-spacing: .3em; color: #1a0b05; background: linear-gradient(90deg, #ffd23f, #ff8a3d 55%, #2aa79c); text-shadow: none; }
 .tag { max-width: 56ch; margin: 0; color: rgba(255, 246, 236, .88); }
 .opts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .pick { appearance: none; min-height: 46px; padding: 8px 16px; border-radius: 14px; border: 1px solid rgba(255, 246, 236, .22); background: rgba(40, 14, 4, .72); color: var(--cream); font: 800 13px/1.15 var(--body); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }

@@ -78,10 +78,10 @@ for (const z of S.wheels) for (const sd of [-1, 1]) {
     for (let k = 0; k <= 6; k++) { const a = a0 + (k / 6) * Math.PI / 2; fr.push(at(cx + Math.cos(a) * rc, cv + Math.sin(a) * rc)); } }
   // order the corners round the rectangle
   const order = [...fr.slice(0, 7), ...fr.slice(7, 14), ...fr.slice(14, 21), ...fr.slice(21, 28)];
-  add("slat", tubeAlong(order, 0.028, 8, true, 120));
+  add("slat", tubeAlong(order, 0.036, 8, true, 120));
   const plate = new THREE.BoxGeometry(W - 0.04, 0.012, H - 0.04); plate.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ang)); plate.translate(c.x, c.y - 0.01, c.z); add("soot", plate);
-  for (let i = 0; i < 7; i++) { const v = -H / 2 + 0.07 + i * (H - 0.14) / 6; const g = rbox(W - 0.1, 0.022, 0.1, 0.008, 0, 0, 0); g.rotateX(ang - 0.42); g.translate(...at(0, v, 0.03).toArray()); add("slat", g); }
-  for (const x of [-0.17, 0.17]) { const g = rbox(0.028, 0.05, H - 0.06, 0.008, 0, 0, 0); g.rotateX(ang); g.translate(...at(x, 0, 0.035).toArray()); add("slat", g); }
+  for (let i = 0; i < 8; i++) { const v = -H / 2 + 0.075 + i * (H - 0.15) / 7; const g = rbox(W - 0.09, 0.026, 0.115, 0.01, 0, 0, 0); g.rotateX(ang - 0.55); g.translate(...at(0, v, 0.03).toArray()); add("slat", g); }
+  for (const x of [-0.19, 0.19]) { const g = rbox(0.014, 0.03, H - 0.06, 0.005, 0, 0, 0); g.rotateX(ang); g.translate(...at(x, 0, 0.012).toArray()); add("soot", g); }
   for (const [x, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]]) add("steel", bolt(at(x * (W / 2 - 0.02), v * (H / 2 - 0.02), 0.03), up, 0.016, 0.014));
 }
 
