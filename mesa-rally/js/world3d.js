@@ -138,7 +138,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
         col = mix(col, rockC, gRock);
         diffuseColor.rgb = col;`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = mix(mix(0.96, 0.88, gCrack), 0.82, gRock) - gTrack * 0.1; roughnessFactor = mix(roughnessFactor, 0.55, gWet);`)
+        roughnessFactor = mix(mix(0.96, 0.88, gCrack), 0.82, gRock) - gTrack * 0.1; roughnessFactor = mix(roughnessFactor, 0.97, gWet);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec3 nS = texture2D(tSandN, xz / ${T.RIPPLE_TILE.toFixed(1)}).xyz * 2.0 - 1.0; nS.xy *= 0.32 * (1.0 - gTrack * 0.65) * (1.0 - gWet * 0.6);
           vec3 nC = texture2D(tCrackN, xz / ${T.CRACK_TILE.toFixed(1)}).xyz * 2.0 - 1.0;
@@ -149,7 +149,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
           normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         { float uw = gWet * smoothstep(uWaterY + 0.02, uWaterY - 0.08, vWP.y) * uCaus;
-          if (uw > 0.001) totalEmissiveRadiance += uSunCol * caus(xz * 0.55, uTime * 0.9) * uw * 1.4 * diffuseColor.rgb * 3.0; }`);
+          if (uw > 0.001) totalEmissiveRadiance += uSunCol * caus(xz * 0.55, uTime * 0.9) * uw * 0.7 * diffuseColor.rgb * (1.0 - smoothstep(25.0, 60.0, length(vWP - cameraPosition))); }`);
   };
   groundMat.customProgramCacheKey = () => "mr-ground";
   // rock: boulders, spires, the mesas and the arch
@@ -539,8 +539,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     const wide = clamp((camera.aspect - 0.5625) / 1.2, 0, 1), fov = 68 - wide * 22 + (sp * 1.5 + (c.boosting ? 1.5 : 0)) * (1 - wide * 0.4);;   // tall phones see more sky and road; wide screens get a normal lens
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
-    for (const [mc, mm] of machines) if (!mc.player && mm.group.visible && mm.group.position.distanceToSquared(camera.position) < 34) { mm.group.visible = false; mm.blob.visible = false; }   // never let a rival fill the lens
-    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 18) / 30, 0, 1) * (c.boosting ? 0.22 : 0.06) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.85; pr.bloomK.value = 0.34; pr.sat.value = 1.12 + 0.12 * sst(4900, 5200, c.s); pr.exposure.value = 0.85 - 0.06 * sst(4900, 5200, c.s);
+    for (const [mc, mm] of machines) if (!mc.player && mm.group.visible && mm.group.position.distanceToSquared(camera.position) < 56) { mm.group.visible = false; mm.blob.visible = false; }   // never let a rival fill the lens
+    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 18) / 30, 0, 1) * (c.boosting ? 0.22 : 0.06) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.85; pr.bloomK.value = 0.34 - 0.12 * lakeK(c.s); hemi.intensity = 1.1 - 0.32 * lakeK(c.s); pr.sat.value = 1.12 + 0.12 * sst(4900, 5200, c.s) + 0.1 * lakeK(c.s); pr.exposure.value = 0.85 - 0.06 * sst(4900, 5200, c.s) - 0.05 * lakeK(c.s);
     pr.lift.value.setRGB(0.012, 0.006, 0.002);
   }
 
