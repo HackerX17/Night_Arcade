@@ -6,6 +6,7 @@ import * as K from "../../hq/kit/hq.js";
 import * as T from "./tex.js";
 import { kestrel, carMaterials, trafficKit } from "./cars.js";
 import { loadCar } from "./carmodel.js";
+import { createDebris } from "./debris.js";
 import { HALF, FINISH, VMAX, districtAt, rng } from "./sim.js";
 
 const CH = 120;                 // scenery is built in 120 m chunks along the road
@@ -540,6 +541,9 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   // ---------- the player's car and traffic ----------
   const CM = carMaterials(env);
   const kes = kestrel(env, CM, { physical: HQ }); scene.add(kes.group);
+  // HQ: rigid-body rubble from Jolt Physics (loads in the background; without it the game looks as before)
+  let phys = null, nextCollapse = 2;
+  const startPhysics = () => { if (HQ && !window.FAULTLINE_NO_PHYSICS && !phys) createDebris(scene, rubbleGeo, rubbleMat).then((d) => { phys = d; window.__frPhys = d; }).catch((e) => console.warn("Faultline Run: physics failed to load", e)); };
   // HQ: swap the code-built body for the detailed model once it has loaded (the code car stays as the fallback)
   let car3d = null;
   if (HQ && !window.FAULTLINE_CODE_CAR) loadCar(env).then((m) => {
@@ -548,7 +552,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     kes.wheels.visible = false; kes.body.add(m.root);
     kes.flames.forEach((f, i) => { f.rotation.x = Math.PI / 2 - 0.04; f.position.set((i ? 1 : -1) * 0.1, 0.5, 2.6); });
     if (V.warm) V.warm(scene, camera);
-  }).catch((e) => console.warn("Faultline Run: car model failed to load, using the built-in car", e));
+  }).catch((e) => console.warn("Faultline Run: car model failed to load, using the built-in car", e)).finally(startPhysics);   // physics loads after the car, so the car shows first
+  else startPhysics();
   const shadowBlob = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ map: T.dot(), color: 0x000000, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
   shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.scale.set(3.2, 6, 1); scene.add(shadowBlob);
   const beams = new THREE.Mesh(PLANE, glowMat(0xfff0d8, 0.16, T.streak())); beams.rotation.x = -Math.PI / 2; beams.scale.set(7, 30, 1); scene.add(beams);
@@ -566,7 +571,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   // ---------- frame ----------
   let G_ = null, camYaw = 0, camY = 0, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camInit = false, shake = 0, flash = 0, kick = K.spring(80, 12), tAcc = 0, lastHits = 0;
   const pos = [0, 0, 0];
-  function setRun(G) { G_ = G; camInit = false; for (const [o] of hz) drop(o); for (const [o, c] of carPool) { scene.remove(c); freeCars.push(c); } carPool.clear(); for (const [k, g] of chunks) scene.remove(g); chunks.clear(); smoke.L.length = 0; glow.L.length = 0; }
+  function setRun(G) { G_ = G; camInit = false; if (phys) phys.clear(); for (const [o] of hz) drop(o); for (const [o, c] of carPool) { scene.remove(c); freeCars.push(c); } carPool.clear(); for (const [k, g] of chunks) scene.remove(g); chunks.clear(); smoke.L.length = 0; glow.L.length = 0; }
   function prebuild(G) { setRun(G); let n = 0; while (updateChunks(G.car.s, 99) > 0 && n < 20) n++; V.warm(scene, camera); }
 
   function carPose(G) {
@@ -576,6 +581,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
 
   function consume(G) {
     for (const e of G.events.splice(0)) {
+      if (phys && (e.type === "crash" || e.type === "debrisLand")) { road.point(e.s, e.x || 0, P3); const h = road.heading(e.s); phys.burst(P3[0], P3[1] + 0.8, P3[2], e.type === "debrisLand" ? 22 : e.big ? 16 : 10, { dirX: Math.sin(h), dirZ: -Math.cos(h), speed: e.type === "debrisLand" ? 4 : 9, up: 5 }); }
       if (e.type === "crash") { road.point(e.s, e.x || 0, P3); sparks(P3[0], P3[1] + 0.6, P3[2], e.big ? 40 : 26); dust(P3[0], P3[1] + 0.3, P3[2], e.big ? 18 : 8, { size: 2, grow: 4, a: 0.5 }); flash = Math.max(flash, e.big ? 0.35 : 0.2); shake = Math.max(shake, e.big ? 1 : 0.6); kick.kick(e.big ? -6 : -4); }
       else if (e.type === "scrape") { const c = G.car; road.point(c.s, c.x + e.side * 1, P3); sparks(P3[0], P3[1] + 0.4, P3[2], 14); }
       else if (e.type === "land") { kick.kick(-Math.min(8, e.hard * 0.9)); shake = Math.max(shake, Math.min(0.8, e.hard / 10)); const c = G.car; road.point(c.s, c.x, P3); dust(P3[0], P3[1], P3[2], 10, { size: 1.6, grow: 3, a: 0.4, up: 1 }); }
@@ -599,6 +605,15 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     kes.body.position.y = Math.sin(tAcc * 11) * 0.015 * q + kick.step(dt) * 0.01;
     kes.wheels.rotation.x = -slope;
     if (car3d) car3d.update(dt, G.state === "run" ? c.v : 0, c.steer, !!G.input.brake);
+    if (phys) {
+      // a facade gives way beside the road ahead now and then, and its chunks tumble onto the pavement and road
+      nextCollapse -= dt; const dd = districtAt(c.s + 80).id;
+      if (G.state === "run" && nextCollapse <= 0 && (dd === "old" || dd === "coast")) { nextCollapse = 1.6 + rnd() * 2.2; const sd = dd === "coast" ? -1 : rnd() < 0.5 ? -1 : 1, ss = c.s + 25 + rnd() * 40;
+        road.point(ss, sd * (HALF + 9 + rnd() * 4), P3); const h = road.heading(ss), tx = -Math.cos(h) * sd, tz = -Math.sin(h) * sd;
+        phys.collapse(P3[0], P3[1] + 10 + rnd() * 12, P3[2], tx, tz, 10 + ((rnd() * 8) | 0));
+        dust(P3[0], P3[1] + 8, P3[2], 6, { size: 5, grow: 4, a: 0.35, up: 2, spread: 5, life: 3 }); }
+      road.point(c.s + 20, 0, P3); phys.step(dt, P, P3, -road.heading(c.s + 20), Math.atan(road.slope(c.s + 20)));   // the slab sits a little ahead, tilted with the road
+    }
     const brakeK = G.input.brake ? 3.2 : 1; CM.tail.color.setRGB(1, 0.05, 0.04).multiplyScalar(2.3 * brakeK);
     for (const f of kes.flames) { f.material.opacity = c.boosting ? 0.75 + Math.sin(tAcc * 60) * 0.2 : 0; f.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
     shadowBlob.position.set(P.x, road.y(c.s) + 0.12, P.z); shadowBlob.rotation.z = P.yaw; shadowBlob.material.opacity = 0.75 / (1 + c.hop * 0.6);
