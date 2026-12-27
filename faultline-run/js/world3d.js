@@ -625,7 +625,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     }
     // --- tall dust plumes rising from collapsing buildings beside the road ahead
     if (G.state === "run" && rnd() < 0.9 * fxK() * dt * 60) { const sd = rnd() < 0.5 ? -1 : 1; road.point(c.s + 30 + rnd() * 120, sd * (HALF + 2 + rnd() * 10), P3);
-      smoke.emit({ x: P3[0], y: P3[1] + rnd() * 2, z: P3[2], vx: (rnd() - 0.5) * 1.5, vy: 1.2 + rnd() * 2.2, vz: (rnd() - 0.5) * 1.5, drag: 0.5, s0: 4, s1: 15, r: 0.64, gc: 0.55, b: 0.44, a: 0.3, life: 4 + rnd() * 2, rot: rnd() * 6, spin: 0.15 }); }
+      smoke.emit({ x: P3[0], y: P3[1] + rnd() * 2, z: P3[2], vx: (rnd() - 0.5) * 1.5, vy: 1.2 + rnd() * 2.2, vz: (rnd() - 0.5) * 1.5, drag: 0.5, s0: 4, s1: 15, r: 0.42, gc: 0.33, b: 0.23, a: 0.34, life: 4 + rnd() * 2, rot: rnd() * 6, spin: 0.15 }); }
     // --- the quake front behind you: a wall of dust where the road is falling away
     const fs = G.front.s;
     if (fs > -40 && c.s - fs < 420) { const n = Math.ceil(3 * fxK() * dt * 60); for (let i = 0; i < n; i++) { road.point(fs - rnd() * 8, (rnd() - 0.5) * 30, P3); smoke.emit({ x: P3[0], y: P3[1] - 1, z: P3[2], vx: (rnd() - 0.5) * 3, vy: 3 + rnd() * 6, vz: (rnd() - 0.5) * 3, drag: 0.6, s0: 5, s1: 16, r: 0.34, gc: 0.3, b: 0.27, a: 0.6, life: 3.5, rot: rnd() * 6, spin: 0.2 }); }
