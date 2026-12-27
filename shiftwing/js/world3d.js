@@ -255,9 +255,11 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, normalMap: rockN, envMapIntensity: 0.5 });
   // islands and headlands on the open sea: steep layered cliffs with grass on top, the tall ones snow-capped
   function plateauGeo(r, h, seed, peak) {
-    const NR = HQ ? 44 : 26, NA = HQ ? 120 : 64, pos = [], uv = [], idx = [];
+    const NR = HQ ? 70 : 34, NA = HQ ? 120 : 64, pos = [], uv = [], idx = [];
+    // rings packed into the cliff band (t 0.9 to 1.01), so the face gets its ledges and strata
+    const tAt = (u) => u < 0.4 ? 0.9 * Math.pow(u / 0.4, 0.75) : u < 0.86 ? 0.9 + 0.11 * (u - 0.4) / 0.46 : 1.01 + 0.24 * (u - 0.86) / 0.14;
     const edge = (th) => r * (0.72 + 0.4 * fbm(Math.cos(th) * 1.3 + seed, Math.sin(th) * 1.3 + seed * 0.7, 4));
-    for (let i = 0; i <= NR; i++) { const t = Math.pow(i / NR, 0.75) * 1.25;
+    for (let i = 0; i <= NR; i++) { const t = tAt(i / NR);
       for (let j = 0; j <= NA; j++) { const th = j / NA * Math.PI * 2, e = edge(th), x = Math.cos(th) * t * e, z = Math.sin(th) * t * e;
         const cliff = 1 - sm(0.94, 1.0, t), top = (0.72 + 0.4 * fbm(x * 0.006 + seed, z * 0.006, 4)) * (1 - 0.25 * sm(0.4, 0.95, t));
         let y = h * top * cliff;
