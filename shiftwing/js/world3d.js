@@ -182,7 +182,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   }
   const terrain = new THREE.Group(); scene.add(terrain);
   const COLS = {   // per reach: [rock, top cover, wet], roughness of the face and the cover
-    rock: [[0.3, 0.29, 0.27], [0.2, 0.22, 0.2], [0.3, 0.52, 0.7], [0.085, 0.08, 0.085]],
+    rock: [[0.3, 0.29, 0.27], [0.13, 0.14, 0.14], [0.3, 0.52, 0.7], [0.085, 0.08, 0.085]],
     cover: [[0.2, 0.3, 0.12], [0.26, 0.38, 0.14], [0.9, 0.94, 1.0], [0.2, 0.19, 0.2]],
     rough: [[0.85, 0.9], [0.8, 0.95], [0.28, 0.7], [0.75, 0.95]],
   };
@@ -211,7 +211,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
           let r = 0, gg = 0, b = 0, ro = 0, glow = 0, bas = 0;
           for (let q = 0; q < 4; q++) { const w = MIXW[q]; if (w < 0.001) continue;
             const R = COLS.rock[q], C = COLS.cover[q]; let cov = sm(q === 2 ? 0.38 : 0.55, q === 2 ? 0.62 : 0.8, ny + (n - 0.5) * 0.4) * (q === 0 || q === 1 ? sm(5, 30, y) : 1);
-            if (q === 1) cov = Math.max(cov, sm(0.2, 0.4, y / Math.max(1, wallHeight(s)) + (n - 0.5) * 0.25) * 0.92, sm(0.62, 0.72, fbm(s * 0.012 + 4, y * 0.015, 4)) * sm(8, 40, y) * 0.9);
+            if (q === 1) cov = Math.max(cov * 0.8, sm(0.72, 0.9, y / Math.max(1, wallHeight(s)) + (n - 0.5) * 0.25) * 0.92, sm(0.74, 0.82, fbm(s * 0.012 + 4, y * 0.015, 4)) * sm(8, 40, y) * 0.7);
             const strata = 0.85 + 0.15 * Math.sin(y * 0.21 + n * 5), crev = 0.6 + 0.4 * sm(0.25, 0.55, vn2(s * 0.09, y * 0.02 + j)), v = (0.7 + n * 0.55) * strata * crev; r += w * lerp(R[0] * v, C[0], cov); gg += w * lerp(R[1] * v, C[1], cov); b += w * lerp(R[2] * v, C[2], cov);
             ro += w * lerp(COLS.rough[q][0], COLS.rough[q][1], cov); if (q === 1 || q === 3 || q === 2) bas += w * (1 - cov) * sm(0.6, 0.2, Math.abs(ny)) * (q === 1 ? 1 : q === 2 ? 0.45 : 0.6);
             if (q === 3) glow += w * sm(6, 30, y) * (1 - sm(0.55, 0.8, y / Math.max(1, wallHeight(s)))) * sm(0.35, 0.55, vn2(s * 0.006 + side * 3, 0.5)) * (1 - cov);
