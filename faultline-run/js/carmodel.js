@@ -9,13 +9,13 @@ import { MeshoptDecoder } from "../../hq/kit/addons/libs/meshopt_decoder.module.
 export const CAR_URL = new URL("../models/car.glb", import.meta.url).href;
 const LEN = 4.6;   // the game's car is 4.6 m long, nose toward -z, wheels on y = 0
 
-export function loadCar(env, { paint = 0xffc20e, url = CAR_URL } = {}) {
+export function loadCar(env, { paint = 0xf2b705, url = CAR_URL } = {}) {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   return loader.loadAsync(url).then((gltf) => build(gltf.scene, env, paint));
 }
 
 function build(src, env, paintHex) {
-  const yellow = new THREE.MeshPhysicalMaterial({ color: paintHex, roughness: 0.3, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.035, envMap: env, envMapIntensity: 1.5 });
+  const yellow = new THREE.MeshPhysicalMaterial({ color: paintHex, roughness: 0.34, metalness: 0.0, clearcoat: 0.8, clearcoatRoughness: 0.06, envMap: env, envMapIntensity: 0.75 });   // a deep solid yellow; more reflection read as milky in a real browser
   // the reel's car has a black lower tail with a diffuser under its yellow haunches: paint the rear below the tail lights gloss black
   const uCarInv = { value: new THREE.Matrix4() }, uTail = { value: 1.2 };
   yellow.onBeforeCompile = (sh) => { 
@@ -24,6 +24,7 @@ function build(src, env, paintHex) {
       .replace("#include <project_vertex>", "#include <project_vertex>\nvCarP = (uCarInv * modelMatrix * vec4(transformed, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vCarP; uniform float uTail; float tailK; float barK;")
       .replace("#include <color_fragment>", "#include <color_fragment>\ntailK = smoothstep(1.7, 1.78, vCarP.z) * (1.0 - smoothstep(0.83, 0.845, vCarP.y));\nbarK = smoothstep(1.98, 2.06, vCarP.z) * smoothstep(0.835, 0.845, vCarP.y) * (1.0 - smoothstep(0.868, 0.878, vCarP.y)) * (1.0 - smoothstep(0.78, 0.86, abs(vCarP.x)));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), max(tailK, barK));")
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - 0.85 * tailK; material.roughness = mix(material.roughness, 0.55, tailK);")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.02, 0.012) * uTail * barK;");
   };
   yellow.customProgramCacheKey = () => "fr-yellow-tail";
@@ -83,6 +84,10 @@ function build(src, env, paintHex) {
   for (const sd of [-1, 1]) { const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x3a3836, roughness: 0.35, metalness: 1, envMap: env, side: THREE.DoubleSide })); ex.rotation.x = Math.PI / 2; ex.position.set(sd * 0.1, 0.5, 2.2); dif.add(ex);
     const hole = new THREE.Mesh(new THREE.CircleGeometry(0.055, 18), new THREE.MeshBasicMaterial({ color: 0x050505 })); hole.position.set(sd * 0.1, 0.5, 2.19); dif.add(hole); }
 
+  // an invisible block that only casts shadow: the model's open underbody let sun spots through onto the road under the car
+  const occ = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.6, 4.2), new THREE.MeshBasicMaterial({ color: 0x050505, colorWrite: false, depthWrite: false }));
+  occ.position.set(0, 0.55, 0.05); occ.castShadow = true; occ.renderOrder = -1; root.add(occ);
+
   // wheels: spin about the axle (world X at load time), steer the fronts about the vertical
   const wheels = [];
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
@@ -108,5 +113,5 @@ function build(src, env, paintHex) {
     if (brake) brake.emissiveIntensity = braking ? 6 : 2;
     uTail.value = braking ? 4 : 1.2;
   }
-  return { root, update, brake, head, signal, paint: yellow, size: box2.getSize(new THREE.Vector3()), wheels: wheels.length };
+  return { root, update, occ, brake, head, signal, paint: yellow, size: box2.getSize(new THREE.Vector3()), wheels: wheels.length };
 }

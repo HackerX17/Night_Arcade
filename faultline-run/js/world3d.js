@@ -155,7 +155,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
   const deckMat = new THREE.MeshStandardMaterial({ map: conc, color: 0x77746e, roughness: 0.85 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a0908, roughness: 1 });
   const soilMat = new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 1, map: conc });
-  const rubbleMat = new THREE.MeshStandardMaterial({ color: 0xb3a792, roughness: 0.95, map: conc, flatShading: true });
+  const rubbleMat = new THREE.MeshStandardMaterial({ color: 0xa89a84, roughness: 0.95, map: conc });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.45, metalness: 0.8 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0xa9adb3, roughness: 0.35, metalness: 0.9 });
   const lampHead = new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.3, emissive: 0x302820 });   // daytime: unlit glass globes
@@ -284,8 +284,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     if (dist === "old" || dist === "coast") for (let k = 0; k < (D ? 7 : 3); k++) {
       const s = s0 + R() * CH, sd = R() < 0.5 ? -1 : 1, x = sd * (HALF - 0.6 + R() * 2.6), w = 0.8 + R() * 1.9, y = road.y(s) + 0.1;
       if (cuts.some(([c0, c1]) => s > c0 - 6 && s < c1 + 6)) continue;
-      place(A.rubble, rubbleGeo, s, x, y, w, 0.5 + R() * 0.9, w * (0.8 + R() * 0.8), R() * 6.28);
-      for (let j = 0; j < 3; j++) place(A.rubble, slabGeo, s + (R() - 0.5) * 4, x + (R() - 0.5) * 2.4 - sd * 0.6, y + 0.08, 0.3 + R() * 0.9, 0.12 + R() * 0.2, 0.3 + R() * 0.7, R() * 6.28, null, null, (R() - 0.5) * 0.6, (R() - 0.5) * 0.6);
+      place(A.rubble, rubbleGeo, s, x, y, w * 0.6, 0.35 + R() * 0.4, w * 0.7, R() * 6.28);   // a low mound of dust and grit
+      for (let j = 0; j < 9; j++) { const cs = 0.18 + R() * 0.45; place(A.rubble, j % 3 ? rubbleGeo : slabGeo, s + (R() - 0.5) * w * 1.6, x + (R() - 0.5) * w * 1.2, y + cs * 0.25, cs * (1 + R()), cs * (0.7 + R() * 0.8), cs * (1 + R()), R() * 6.28, null, null, (R() - 0.5) * 0.8, (R() - 0.5) * 0.8); }   // broken chunks on and around it
     }
     // hairline cracks across the asphalt
     for (let k = 0; k < (D ? 12 : 5); k++) { const s = s0 + R() * CH, x = (R() - 0.5) * 12, sz = 4 + R() * 10; if (cuts.some(([c0, c1]) => s > c0 - 6 && s < c1 + 6)) continue; place(A.crack, PLANE, s, x, road.y(s) + 0.105, sz, sz, 1, R() * 6.28, null, null, -Math.PI / 2); }
@@ -355,7 +355,8 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
         while (s < s1) {
           const w = 12 + R() * 16, d = 14 + R() * 18, back = (dist === "coast" ? 22 : 13) + R() * (dist === "coast" ? 20 : 6), hgt = dist === "coast" ? 9 + R() * 22 : 14 + R() * (R() < 0.25 ? 70 : 34);
           const sc = Math.min(s1 - 1, s + w / 2); if (sc - w / 2 < s0 - 1) { s += w; continue; }
-          const style = dist === "coast" ? 1 : R() < 0.45 ? 0 : 1, y0 = road.y(sc) - 0.5, x = sd * (back + d / 2);
+          const style = dist === "coast" ? (R() < 0.35 ? 2 : 1) : (() => { const q = R(); return q < 0.3 ? 0 : q < 0.62 ? 2 : 1; })(), y0 = road.y(sc) - 0.5, x = sd * (back + d / 2);
+          // (style 2 is red brick with fire escapes, like the reel's old town)
           const tint = fallbackCol.setHSL(0.06 + R() * 0.08, 0.08 + R() * 0.1, 0.62 + R() * 0.3).clone();
           const offU = ((R() * 8) | 0) / 8, offV = ((R() * 4) | 0) / 4;
           place(A.fac[style], cellBox(d, hgt, w, 24, 56), sc, x, y0 + hgt / 2, 1, 1, 1, 0, tint, [1, 1, offU, offV]);
@@ -611,13 +612,20 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       for (let i = 0; i < rate; i++) for (const sd of [-1, 1]) {
         const back = 1.55, wx = P.x + (-fwd.x) * back + Math.cos(P.yaw) * sd * 0.86, wz = P.z + (-fwd.z) * back - Math.sin(P.yaw) * sd * 0.86;
         const out = sd * (0.6 + rnd() * 1.6);   // rooster tails of water thrown back and out from each rear tyre
-        smoke.emit({ x: wx, y: road.y(c.s) + 0.2, z: wz, vx: -fwd.x * c.v * 0.32 + Math.cos(P.yaw) * out, vy: 1.0 + rnd() * 1.8, vz: -fwd.z * c.v * 0.32 - Math.sin(P.yaw) * out, drag: 1.4, s0: 0.3, s1: 1.3 + c.wet * 0.7, r: 0.9, gc: 0.92, b: 0.94, a: 0.09 + c.wet * 0.12, life: 0.35 + rnd() * 0.3 });
+        smoke.emit({ x: wx, y: road.y(c.s) + 0.2, z: wz, vx: -fwd.x * c.v * 0.32 + Math.cos(P.yaw) * out, vy: 1.0 + rnd() * 1.8, vz: -fwd.z * c.v * 0.32 - Math.sin(P.yaw) * out, drag: 1.4, s0: 0.25, s1: 1.6 + c.wet * 0.8, r: 0.82, gc: 0.83, b: 0.84, a: 0.035 + c.wet * 0.05, life: 0.3 + rnd() * 0.3 });   // fine mist; bigger puffs read as white balls
       }
       if (c.boosting && rnd() < 0.6) glow.emit({ x: P.x - fwd.x * 2.6, y: P.y + 0.38, z: P.z - fwd.z * 2.6, vx: -fwd.x * 8, vy: 0.3, vz: -fwd.z * 8, drag: 0.3, s0: 0.5, s1: 0.1, r: 0.5, gc: 0.7, b: 1, a: 1.2, life: 0.25 });
     }
+    // --- fires burning by the kerb in the old town (fixed spots, so they stay put as you pass)
+    if (G.state === "run") for (let k = Math.floor((c.s - 30) / 140); k <= Math.floor((c.s + 220) / 140); k++) {
+      const fs0 = k * 140 + 40 + ((k * 7919) % 60); if (fs0 < 80 || districtAt(fs0).id !== "old") continue;
+      const fsd = (k * 31) % 2 ? 1 : -1; road.point(fs0, fsd * (HALF + 1.6), P3);
+      for (let j = 0; j < 2; j++) if (rnd() < 0.9 * fxK() * dt * 60) glow.emit({ x: P3[0] + (rnd() - 0.5) * 3.5, y: P3[1] + 0.4, z: P3[2] + (rnd() - 0.5) * 3.5, vx: (rnd() - 0.5) * 0.8, vy: 2 + rnd() * 2.5, vz: (rnd() - 0.5) * 0.8, drag: 0.6, s0: 2.8, s1: 0.8, r: 1, gc: 0.38 + rnd() * 0.22, b: 0.08, a: 1.5, life: 0.6 + rnd() * 0.6 });
+      if (rnd() < 0.45 * fxK() * dt * 60) smoke.emit({ x: P3[0], y: P3[1] + 1.5, z: P3[2], vx: (rnd() - 0.5), vy: 2.5 + rnd() * 2, vz: (rnd() - 0.5), drag: 0.7, s0: 3, s1: 13, r: 0.2, gc: 0.16, b: 0.14, a: 0.55, life: 3.5 + rnd() * 2, rot: rnd() * 6, spin: 0.2 });
+    }
     // --- tall dust plumes rising from collapsing buildings beside the road ahead
-    if (G.state === "run" && rnd() < 0.5 * fxK() * dt * 60) { const sd = rnd() < 0.5 ? -1 : 1; road.point(c.s + 40 + rnd() * 110, sd * (HALF + 3 + rnd() * 9), P3);
-      smoke.emit({ x: P3[0], y: P3[1] + rnd() * 2, z: P3[2], vx: (rnd() - 0.5) * 1.5, vy: 1.2 + rnd() * 2.2, vz: (rnd() - 0.5) * 1.5, drag: 0.5, s0: 3, s1: 11, r: 0.62, gc: 0.88, b: 0.76, a: 0.32, life: 3.5 + rnd() * 2, rot: rnd() * 6, spin: 0.15 }); }
+    if (G.state === "run" && rnd() < 0.9 * fxK() * dt * 60) { const sd = rnd() < 0.5 ? -1 : 1; road.point(c.s + 30 + rnd() * 120, sd * (HALF + 2 + rnd() * 10), P3);
+      smoke.emit({ x: P3[0], y: P3[1] + rnd() * 2, z: P3[2], vx: (rnd() - 0.5) * 1.5, vy: 1.2 + rnd() * 2.2, vz: (rnd() - 0.5) * 1.5, drag: 0.5, s0: 4, s1: 15, r: 0.64, gc: 0.55, b: 0.44, a: 0.3, life: 4 + rnd() * 2, rot: rnd() * 6, spin: 0.15 }); }
     // --- the quake front behind you: a wall of dust where the road is falling away
     const fs = G.front.s;
     if (fs > -40 && c.s - fs < 420) { const n = Math.ceil(3 * fxK() * dt * 60); for (let i = 0; i < n; i++) { road.point(fs - rnd() * 8, (rnd() - 0.5) * 30, P3); smoke.emit({ x: P3[0], y: P3[1] - 1, z: P3[2], vx: (rnd() - 0.5) * 3, vy: 3 + rnd() * 6, vz: (rnd() - 0.5) * 3, drag: 0.6, s0: 5, s1: 16, r: 0.34, gc: 0.3, b: 0.27, a: 0.6, life: 3.5, rot: rnd() * 6, spin: 0.2 }); }
@@ -745,7 +753,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     camera.rotateZ(n1 * amp * 0.03);
     const fov = 54 + sp * 10 + (c.boosting ? 6 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
-    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 35) / 55, 0, 1) * (c.boosting ? 1 : 0.5) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.45; pr.exposure.value = 0.94; pr.bloomK.value = 0.32; pr.sat.value = 1.05;
+    const pr = V.params; pr.speed.value = HQ ? clamp((c.v - 35) / 55, 0, 1) * (c.boosting ? 1 : 0.5) * calm : 0; pr.flash.value = flash * calm; pr.vig.value = 0.5; pr.exposure.value = 0.9; pr.bloomK.value = 0.28; pr.sat.value = 1.14;
   }
 
   const mBias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), mT = new THREE.Vector3(), mD = new THREE.Vector3();
@@ -759,7 +767,9 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
     mirror.mat.copy(mBias).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
     mirror.clip[0].constant = -(hy + 0.05);
     const prevRT = r.getRenderTarget(), prevClip = r.clippingPlanes, au = r.shadowMap.autoUpdate, rv = roadVis(false);
+    const oc = car3d && car3d.occ; if (oc) { oc.material.colorWrite = true; oc.material.depthWrite = true; }   // in the reflection the car's underside is a plain dark floor
     r.shadowMap.autoUpdate = false; r.clippingPlanes = mirror.clip; r.setRenderTarget(mirror.rt); r.clear(); r.render(scene, mc);
+    if (oc) { oc.material.colorWrite = false; oc.material.depthWrite = false; }
     r.setRenderTarget(prevRT); r.clippingPlanes = prevClip; r.shadowMap.autoUpdate = au; roadVis(rv);
   }
   function roadVis(v) { const was = roadMat.visible; roadMat.visible = v; return was; }   // the road never reflects itself

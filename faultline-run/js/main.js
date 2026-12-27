@@ -84,7 +84,11 @@ $("helpBtn").addEventListener("click", () => { help = !help; store.set("help", h
 function newDemo() { demo = sim.newRun({ level: "easy", seed: 7, road }); demo.state = "run"; demo.count = 0; demo.front.s = -400; demo.car.v = 40; demo.bot = { target: sim.LANES[1], think: 0 }; if (R) R.prebuild(demo); }
 function start() {
   G = sim.newRun({ level, seed: 7, road }); G.help = help; lastHits = 0; lastDistrict = ""; acc = 0;
-  R.prebuild(G); mode = "play"; show(null); $("hud").hidden = false; $("pauseBtn").hidden = false; $("touch").hidden = !TOUCH;
+  // test hook for automated screenshots: #at=3700 starts the run that far along the road
+  const atM = /[#&]at=(\d+)/.exec(location.hash); if (atM) { G.car.s = +atM[1]; G.front.s = G.car.s - 260; G.state = "run"; G.count = 0; G.car.v = 55; }
+  R.prebuild(G); mode = "play";
+  // test hook: #warm=4 plays 4 seconds ahead without drawing, so a slow software renderer shows smoke, fires and spray as they look in play
+  const wm = /[#&]warm=(\d+)/.exec(location.hash); if (wm && R.update) for (let i = 0, n = +wm[1] * 60; i < n; i++) { input(1 / 60); sim.step(G, 1 / 60); R.update(G, 1 / 60); } show(null); $("hud").hidden = false; $("pauseBtn").hidden = false; $("touch").hidden = !TOUCH;
   banner("3"); SFX("select-item", 0.8); if (MUSIC()) MUSIC().play && MUSIC().play();
   engine.set(0.001, 1); rumble.set(0.001, 1);
 }
