@@ -157,7 +157,10 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
 
   // ---------- the cliffs: both walls of the corridor, built along the whole course ----------
   const rockN = bumpNormal(256, 24, 44, 9);
-  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, normalMap: rockN, normalScale: new THREE.Vector2(1.1, 1.1), envMapIntensity: 0.9 });
+  // layered-rock detail made for this game (tools/shiftwing-rock.py): a seamless normal map and a colour map that multiplies the painted rock
+  const texL = new THREE.TextureLoader(), rockTex = (f, srgb) => { const t = texL.load(new URL("../textures/" + f, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; };
+  const rockN2 = HQ ? rockTex("rock-n.jpg", false) : rockN, rockC = HQ ? rockTex("rock-c.jpg", true) : null;
+  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: rockC, roughness: 0.9, metalness: 0, normalMap: rockN2, normalScale: new THREE.Vector2(1.4, 1.4), envMapIntensity: 0.9 });
   terrainMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = skyU.uTime;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aRG; attribute float aBas; varying vec2 vRG; varying float vBas; varying vec2 vU2;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRG = aRG; vBas = aBas; vU2 = uv;");
@@ -252,7 +255,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       C.push(lerp(v * 1.08, 0.28, top) * (1 - wet * 0.5), lerp(v, 0.4, top) * (1 - wet * 0.5), lerp(v * 0.86, 0.13, top) * (1 - wet * 0.45)); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); return g;
   }
-  const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, normalMap: rockN, envMapIntensity: 0.5 });
+  const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: rockC, roughness: 0.88, normalMap: rockN2, envMapIntensity: 0.5 });
   // islands and headlands on the open sea: steep layered cliffs with grass on top, the tall ones snow-capped
   function plateauGeo(r, h, seed, peak) {
     const NR = HQ ? 70 : 34, NA = HQ ? 120 : 64, pos = [], uv = [], idx = [];
@@ -277,7 +280,7 @@ export function createWorld({ edition = "hq", parent = document.body, before = n
       const wet = 1 - sm(0, 6, y); C.push(rr * (1 - wet * 0.5), gg * (1 - wet * 0.5), bb * (1 - wet * 0.45)); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); return g;
   }
-  const isleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, normalMap: rockN, normalScale: new THREE.Vector2(1.2, 1.2), envMapIntensity: 0.6 });
+  const isleMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: rockC, roughness: 0.92, normalMap: rockN2, normalScale: new THREE.Vector2(1.5, 1.5), envMapIntensity: 0.6 });
   {
     const islands = new THREE.Group(); scene.add(islands); let sd = 5; const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     const put = (s, off, r, h, peak) => { const m = new THREE.Mesh(plateauGeo(r, h, R() * 50, peak), isleMat); course.point(s, off, P3, 0); m.position.set(P3[0], 0, P3[2]); m.rotation.y = R() * 6; m.receiveShadow = HQ; islands.add(m); };
